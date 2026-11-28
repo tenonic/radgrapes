@@ -55,7 +55,7 @@ const handmade = [
 const generated = generateMap({ start: 252, end: 1800, seed: 2, profile: PROFILES.insane });
 
 export default {
-  name: "Map 2",
+  name: "mega power ||",
   length: generated.length,   // where the finish line is
   speed: 10,                  // same speed as Map 1, so the jump rules stay the same
   theme: "crimson",           // the colors at the start

@@ -40,7 +40,7 @@ export function createMenu(levels) {
         `;
         card.querySelector(".menu-level-name").textContent = level.name;
         card.querySelector(".menu-level-best").textContent =
-          level.load ? `Best ${loadBest(level.name)}%` : "Coming soon";
+          level.load ? `Best ${loadBest(level.saveKey ?? level.name)}%` : "Coming soon";
         list.appendChild(card);
         if (level.load) {
           card.addEventListener("click", () => choose(level));

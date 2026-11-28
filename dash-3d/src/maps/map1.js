@@ -144,7 +144,7 @@ const handmade = [
 const generated = generateMap({ start: 715, end: 2896, seed: 1 });
 
 export default {
-  name: "Map 1",
+  name: "easy dash",
   length: generated.length,   // where the finish line is
   speed: 10,                  // the normal speed, in units per second; about 4.8 minutes in all
   theme: "purple",            // the colors at the start

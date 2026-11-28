@@ -88,6 +88,8 @@ Instructions for the game, recorded in the order they were given.
 - Cyber Gridlock looks like a neon cyber grid (`src/grid.js`, `grid: true` in the map): the road and walls are dark with glowing cyan grid lines, and the blocks are magenta ("cyber" theme).
 - Song 6 (`src/songs/song6.js`): an original cyber electronic song in F minor at 140 beats per minute: buzzy square-wave lead and arpeggios, punchy drums, pumping bass. It never loops, no section is played in the same key twice, and it ends on a final note right at the finish line.
 - The user wants Song 6 to sound more like DJ-Nate's "Electrodynamix". That song can't be copied (someone else's music), so Song 6 keeps its own melodies but gets the same kind of sound, energetic electro-house / chiptune: a wobble bass that wah-wahs on every 8th note, crunchy bit-crushed square-wave leads and arpeggios, a pounding kick on every beat with off-beat hi-hats and claps. The music engine now has "wobble" (per instrument) and "crush" (bit-crushing, per song part).
+- Level names: Map 1 is now "easy dash", Map 2 is "mega power ||", and Map 4 is "???". Their best % is still saved under the old names, so nothing saved is lost.
+- Map 3 is now named "Overclocked" (best % still saved under the old name).
 - Song 3 (`src/songs/song3.js`): an original, dark electronic song in C minor at 160 beats per minute, in the same instant, electronic style as Song 2.
 - Side walls along both edges of the road, taller than the screen, scrolling with the world. They look like the road: panels in the road's two colors, lined up with the road tiles.
 

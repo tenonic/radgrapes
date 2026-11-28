@@ -45,7 +45,7 @@ const handmade = [
 const generated = generateMap({ start: 307, end: 1600, seed: 3, profile: PROFILES.demon });
 
 export default {
-  name: "Map 3",
+  name: "Overclocked",
   length: generated.length,   // where the finish line is
   speed: 10,                  // same speed as Map 1, so the jump rules stay the same
   theme: "black",             // the colors at the start

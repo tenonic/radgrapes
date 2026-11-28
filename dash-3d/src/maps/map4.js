@@ -54,7 +54,7 @@ const cubePart = generateMap({ start: 784, end: 880, seed: 21, profile: PROFILES
 const bigShip = generateMap({ start: 900, end: 1320, seed: 30, shipOnly: true, profile: PROFILES.extreme });
 
 export default {
-  name: "Map 4",
+  name: "???",
   length: 1399,               // the finish line, right where the song's final note plays
   speed: 10,
   theme: "black",             // the colors at the start

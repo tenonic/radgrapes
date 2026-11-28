@@ -31,7 +31,7 @@ import { LEVELS } from "./maps/levels.js";
 // Show the level selection screen and wait for a level to be picked.
 const menu = createMenu(LEVELS);
 const level = await menu.pickLevel();
-const map = { ...(await level.load()).default, name: level.name };
+const map = { ...(await level.load()).default, name: level.name, saveKey: level.saveKey ?? level.name };
 
 const { scene, renderer, lights: sceneLights } = createScene();
 const camera = createCamera();
@@ -79,7 +79,7 @@ let attempt = 1;
 hud.setAttempt(attempt);
 
 // Best progress on this map, in percent. Saved, so it's remembered next time.
-let best = loadBest(map.name);
+let best = loadBest(map.saveKey);
 hud.setBest(best);
 
 // How far along the map the player is, in percent (0 to 100).
@@ -90,7 +90,7 @@ function currentPercent() {
 function updateBest(percent) {
   if (percent <= best) return;
   best = percent;
-  saveBest(map.name, best);
+  saveBest(map.saveKey, best);
   hud.setBest(best);
 }
 
