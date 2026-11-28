@@ -343,5 +343,5 @@ function frame(now) {
 loadLevel(1);
 player.placeCamera();
 hud.setPlaying(false);
-hud.showOverlay("FPS GAME", "Click to play");
+hud.showOverlay("ROBOT RAMPAGE", "Click to play");
 requestAnimationFrame(frame);
