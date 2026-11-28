@@ -1,0 +1,162 @@
+.hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  color: #e8f4ff;
+  user-select: none;
+}
+
+/* These only show while playing. */
+.hud .crosshair, .hud .info, .hud .health, .hud .weapon { display: none; }
+.hud.playing .crosshair, .hud.playing .info, .hud.playing .health, .hud.playing .weapon { display: block; }
+
+.crosshair {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  background:
+    linear-gradient(#fff, #fff) center / 2px 8px no-repeat,
+    linear-gradient(#fff, #fff) center / 8px 2px no-repeat;
+}
+.crosshair::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  border-radius: 50%;
+}
+
+.hurt-flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  box-shadow: inset 0 0 120px 30px rgba(255, 255, 255, 0.9);
+}
+
+.info {
+  position: absolute;
+  left: 20px;
+  top: 16px;
+  text-shadow: 0 2px 4px #000;
+}
+.info .level { font-size: 22px; font-weight: bold; letter-spacing: 2px; }
+.info .robots-left { font-size: 15px; opacity: 0.85; }
+
+.health {
+  position: absolute;
+  left: 20px;
+  bottom: 20px;
+  width: 260px;
+  text-shadow: 0 2px 4px #000;
+}
+.health .label { font-size: 13px; letter-spacing: 2px; opacity: 0.8; }
+.health .bar {
+  height: 16px;
+  margin: 4px 0;
+  background: rgba(0, 0, 0, 0.55);
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.health .fill { height: 100%; width: 100%; transition: width 0.15s; }
+.health .value { font-size: 20px; font-weight: bold; }
+
+.weapon {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  text-align: right;
+  text-shadow: 0 2px 4px #000;
+}
+.weapon .slots { display: flex; gap: 6px; justify-content: flex-end; margin-bottom: 8px; }
+.weapon .slot {
+  padding: 4px 8px;
+  font-size: 12px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 4px;
+  opacity: 0.7;
+}
+.weapon .slot span { font-weight: bold; margin-right: 6px; color: #8fd3ff; }
+.weapon .slot.active { opacity: 1; border-color: #8fd3ff; background: rgba(30, 80, 130, 0.6); }
+.weapon .gun-name { font-size: 18px; font-weight: bold; }
+.weapon .ammo { font-size: 28px; font-weight: bold; }
+.weapon .ammo.low { color: #ffcc33; }
+
+.prompt {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  font-size: 18px;
+  background: rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 6px;
+}
+
+.big {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%) scale(0.6);
+  font-size: 110px;
+  font-weight: 900;
+  letter-spacing: 6px;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s, transform 0.25s;
+  text-shadow: 0 6px 0 rgba(0, 0, 0, 0.6), 0 0 30px rgba(0, 0, 0, 0.6);
+}
+.big.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.big.ko { color: #ff2222; font-size: 160px; }
+.big.count { color: #fff; font-size: 140px; }
+.big.level { color: #8fe3ff; }
+.big.win { color: #ffe066; }
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(3, 6, 14, 0.82);
+  pointer-events: auto;
+  cursor: pointer;
+  text-align: center;
+}
+.overlay h1 { font-size: 64px; margin: 0 0 10px; letter-spacing: 4px; color: #8fe3ff; }
+.overlay p { font-size: 22px; margin: 0 0 24px; }
+.overlay .controls { font-size: 16px; line-height: 1.9; opacity: 0.85; }
+.overlay .controls b { color: #8fe3ff; }
+
+.credits {
+  display: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+}
+.credits .roll {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  text-align: center;
+}
+.credits .roll.rolling { animation: roll 16s linear forwards; }
+@keyframes roll {
+  from { transform: translateY(0); }
+  to { transform: translateY(calc(-100vh - 100%)); }
+}
+.credits-title { font-size: 56px; font-weight: 900; color: #ffe066; margin-bottom: 60px; letter-spacing: 6px; }
+.credit { margin-bottom: 40px; }
+.credit .role { font-size: 18px; opacity: 0.7; letter-spacing: 3px; text-transform: uppercase; }
+.credit .name { font-size: 34px; font-weight: bold; }
+.credit.thanks { font-size: 30px; margin-top: 80px; color: #8fe3ff; }
