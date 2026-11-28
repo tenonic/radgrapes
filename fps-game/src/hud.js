@@ -49,7 +49,7 @@ export function createHud() {
   const controls = el("div", "controls", overlay);
   controls.innerHTML =
     "<b>WASD</b> move &nbsp; <b>Mouse</b> aim &nbsp; <b>Left-click</b> shoot<br>" +
-    "<b>R</b> reload &nbsp; <b>E</b> equip &nbsp; <b>1 2 3</b> / <b>scroll</b> switch guns";
+    "<b>R</b> reload &nbsp; <b>E</b> equip &nbsp; <b>1 2 3</b> / <b>scroll</b> switch guns &nbsp; <b>M</b> music on/off";
 
   const credits = el("div", "credits", root);
   const creditsRoll = el("div", "roll", credits);

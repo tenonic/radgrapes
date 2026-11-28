@@ -19,6 +19,7 @@ import { createRobots } from "./robots.js";
 import { createPickups } from "./pickups.js";
 import { createEffects } from "./effects.js";
 import { createHud } from "./hud.js";
+import { createMusic } from "./music.js";
 import { buildStation } from "./station.js";
 import { LEVELS } from "./levels.js";
 import { GUNS } from "./guns.js";
@@ -41,6 +42,10 @@ const robots = createRobots(scene, effects);
 const pickups = createPickups(scene);
 const player = createPlayer(camera);
 const weapons = createWeapons(camera, view.weaponScene, projectiles);
+const music = createMusic();
+
+// Levels 1–9 share one song; the boss level has its own.
+const songFor = (n) => (n === LEVELS.length ? "boss" : "main");
 
 let station = null;
 let levelNumber = 1;
@@ -139,6 +144,7 @@ function knockOut(owner) {
   timer = KO_SECONDS;
   killer = owner;
   hud.showBig("K.O.", "ko");
+  music.stop();
   hud.setPlaying(false);
   hud.setPrompt("");
   playKO();
@@ -170,6 +176,7 @@ function startPlaying() {
 
 function pause() {
   paused = true;
+  music.stop();
   hud.showOverlay("PAUSED", "Click to keep playing");
 }
 
@@ -178,6 +185,7 @@ function startLevelBanner(n) {
   state = "banner";
   timer = LEVEL_BANNER_SECONDS;
   hud.showBig("LEVEL " + n, "level");
+  music.play(songFor(n));
   hud.setPlaying(true);
 }
 
@@ -197,6 +205,7 @@ document.addEventListener("pointerlockchange", () => {
     if (paused) {
       paused = false;
       hud.hideOverlay();
+      music.play(songFor(levelNumber));
     }
   } else if (["banner", "playing", "clear"].includes(state)) {
     pause();
@@ -263,6 +272,7 @@ function step(dt) {
           hud.setPlaying(false);
           hud.showBig("YOU WIN", "win");
           playWin();
+          music.stop();
         } else {
           startLevelBanner(levelNumber + 1);
           playLevelUp();
@@ -295,6 +305,7 @@ function step(dt) {
       if (timer <= 0) {
         playBeep(true);
         loadLevel(levelNumber);
+        music.play(songFor(levelNumber));
         startPlaying();
       }
       break;
@@ -305,7 +316,9 @@ function step(dt) {
         hud.hideBig();
         state = "credits";
         input.unlock();
+        music.play("main");
         hud.rollCredits(() => {
+          music.stop();
           state = "end";
           hud.showOverlay("YOU WIN", "Click to play again", false);
         });
@@ -320,6 +333,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (!paused && state !== "start" && state !== "end" && state !== "credits") step(dt);
+  if (input.wasPressed("KeyM")) music.toggleMute();
   hud.update(dt);
   view.render(["banner", "playing", "clear"].includes(state));
   input.endFrame();

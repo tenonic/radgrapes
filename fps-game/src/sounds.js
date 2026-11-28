@@ -20,6 +20,11 @@ export function unlockAudio() {
   if (ctx.state === "suspended") ctx.resume();
 }
 
+// The audio system, for the music (null until the first click).
+export function getAudio() {
+  return ctx ? { ctx, master, noiseBuffer } : null;
+}
+
 function ready(key, gap) {
   if (!ctx) return false;
   if (key) {

@@ -48,6 +48,8 @@ Instructions for the game, recorded in the order they were given.
   - Sound effects: Claude
   - Music: Claude
   - Level design: Claude
+- The game has music: an original song made in code (no music file), like dash-3d. Style: fast, energetic electronic.
+- Levels 1–9 share one song. The boss on level 10 has its own song.
 
 ## Tech and running
 
@@ -59,3 +61,4 @@ Instructions for the game, recorded in the order they were given.
 
 - First playable version: all 10 levels, robots with any of the 10 guns, falling apart with an awkward sound, dropped guns to equip with E, a 3-gun inventory, reloading with R, health bars, the K.O. view and 3-second countdown, "LEVEL n" between levels, the fire-breathing boss on level 10, "YOU WIN" and the credits.
 - The game is placeholder-named "FPS GAME" on the title screen until the user picks a name.
+- Music (`src/music.js`, songs in `src/songs.js`): "Station Rush" for levels 1–9 (A minor, 150 BPM, pumping off-beat bass, arpeggios, a lead melody with echo) and "Firebreather" for the boss (D minor, 168 BPM, rolling 16th-note bass, heavier drums, an aggressive riff). The song keeps playing from level to level, stops on a K.O. and starts over when the level restarts. The credits play the main song. Press M to turn music on or off.
