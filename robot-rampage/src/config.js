@@ -22,6 +22,7 @@ export const KO_SECONDS = 2;              // how long "K.O." shows before the co
 export const COUNTDOWN_SECONDS = 3;       // countdown before the level restarts
 export const LEVEL_CLEAR_DELAY = 1.5;     // pause after the last robot falls
 export const LEVEL_BANNER_SECONDS = 2.5;  // how long "LEVEL n" shows
+export const STAGE_MESSAGE_SECONDS = 1.5; // how long "STAGE n" shows when the doors open
 export const WIN_SECONDS = 3;             // how long "YOU WIN" shows before the credits
 
 // Physics for robot parts falling apart

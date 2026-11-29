@@ -4,12 +4,12 @@
 // and schedules the notes of the next few 16th-note steps. The lead synth goes through
 // an echo (delay) for a bigger sound.
 //
-// play("main") or play("boss") starts a song from the top (if it isn't playing already),
+// play("main"), play("ufo") or play("boss") starts a song from the top (if it isn't playing already),
 // stop() stops it, and toggleMute() turns music on or off (the M key).
 import { getAudio } from "./sounds.js";
-import { MAIN_SONG, BOSS_SONG } from "./songs.js";
+import { MAIN_SONG, BOSS_SONG, UFO_SONG } from "./songs.js";
 
-const SONGS = { main: MAIN_SONG, boss: BOSS_SONG };
+const SONGS = { main: MAIN_SONG, boss: BOSS_SONG, ufo: UFO_SONG };
 const VOLUME = 0.32;
 const LOOKAHEAD = 0.15;     // seconds of notes scheduled ahead
 const SECTION_STEPS = 64;

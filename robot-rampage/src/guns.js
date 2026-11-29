@@ -9,7 +9,8 @@
 //   range     how far the shot flies before fading
 //   spread    how inaccurate it is (0 = perfectly straight)
 //   pellets   shots fired at once
-//   kind      "bolt" (glowing bullet), "flame", "orb" (exploding energy ball) or "rocket"
+//   kind      "bolt" (glowing bullet), "flame", "orb" (exploding energy ball), "rocket"
+//             or "laser" (long glowing beam, only the UFO boss uses it)
 //   splash    explosion radius for orbs and rockets
 //   sound     which shot sound to play (see sounds.js)
 //   keepAway  how far robots holding this gun like to stay from the player
@@ -98,4 +99,9 @@ export const GUNS = {
 // The boss doesn't carry a gun: it breathes fire. Its flames work like shots.
 export const BOSS_FLAME = {
   damage: 2, speed: 15, range: 13, spread: 0.14, pellets: 1, kind: "flame", color: 0xff6a00
+};
+
+// The UFO boss (level 5) shoots quick volleys of laser beams from under its saucer.
+export const UFO_LASER = {
+  damage: 6, speed: 26, range: 60, spread: 0.035, pellets: 1, kind: "laser", color: 0x39ff6a
 };

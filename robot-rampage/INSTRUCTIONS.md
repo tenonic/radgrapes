@@ -51,6 +51,13 @@ Instructions for the game, recorded in the order they were given.
   - Level design: Claude
 - The game has music: an original song made in code (no music file), like dash-3d. Style: fast, energetic electronic.
 - Levels 1–9 share one song. The boss on level 10 has its own song.
+- Every level is split into stages. To move to the next stage, 2 doors open and the player walks through them. Levels 1–9 have 3 stages each. The boss level (10) does not.
+- The stage doors are double doors: one door split into two halves that slide apart.
+- Every 5th level has a boss (levels 5 and 10).
+- The first boss (level 5) floats, has its own song, looks like a UFO with very smooth edges, and shoots lasers.
+- The UFO should look less complex.
+- Every 10 seconds, the UFO flies to a spot 2 m behind the player. (For scale: a single robot is half a metre wide.)
+- Levels 7–9 should be easier.
 
 ## Tech and running
 
@@ -63,3 +70,6 @@ Instructions for the game, recorded in the order they were given.
 - First playable version: all 10 levels, robots with any of the 10 guns, falling apart with an awkward sound, dropped guns to equip with E, a 3-gun inventory, reloading with R, health bars, the K.O. view and 3-second countdown, "LEVEL n" between levels, the fire-breathing boss on level 10, "YOU WIN" and the credits.
 - The title screen and browser tab show the game's name, "Robot Rampage".
 - Music (`src/music.js`, songs in `src/songs.js`): "Station Rush" for levels 1–9 (A minor, 150 BPM, pumping off-beat bass, arpeggios, a lead melody with echo) and "Firebreather" for the boss (D minor, 168 BPM, rolling 16th-note bass, heavier drums, an aggressive riff). The song keeps playing from level to level, stops on a K.O. and starts over when the level restarts. The credits play the main song. Press M to turn music on or off.
+- Stages: levels 1–9 are 3 rooms in a row, joined by double doors. Each door is locked (red light) until every robot in the room is down. Then it turns green, the two halves slide apart with a hiss, "STAGE n" shows, and the player walks through to the next room. The top of the screen shows "LEVEL n · STAGE s/3" and the robots left in this stage. Boss levels (5 and 10) are one big room. A K.O. restarts the level from stage 1.
+- UFO boss (level 5): a simple flying saucer built from one smooth curve spun into a round shape (very smooth edges): a silver body, a glass dome and a glowing core underneath, where the lasers come from. It hovers and bobs, keeps its distance, and dodges sideways. Every 10 seconds it swoops (0.7 s, with a "vwoooom") to a spot 2 m behind the player, kept inside the room, and charges its lasers right away. It charges up (the core glows and a "woooOOO" plays), then fires a volley of 6 green lasers. It has 1000 health (the level 10 boss has 1500), with 2 robot guards. Its song is "Saucer Attack" (E minor, 160 BPM, spacey and bouncy). When it's beaten, it breaks apart in a green burst. Level 5's old 3 stages were replaced by this boss room.
+- Levels 7–9 made easier: robots have less health (110/115/120 instead of 130/140/150), walk slower and aim worse (about like level 4–5), and each level has fewer robots (12 each instead of 13, 14 and 16).

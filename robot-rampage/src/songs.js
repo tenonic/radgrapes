@@ -1,4 +1,4 @@
-// The two original songs. Both are fast, energetic electronic music.
+// The three original songs. All are fast, energetic electronic music.
 //
 // How a song is written:
 // - A "step" is a 16th note. A bar is 16 steps. A section is 4 bars (64 steps).
@@ -82,5 +82,42 @@ export const BOSS_SONG = {
     { play: ["kick", "snare", "hat", "tick", "bass", "arp"], melody: "climb" },
     { play: ["kick", "snare", "hat", "tick", "bass", "arp"], melody: "climb", fill: true },
     { play: ["tick", "arp"], melody: "riff" }
+  ]
+};
+
+// Level 5 boss: "Saucer Attack". E minor, 160 beats per minute. Spacey and bouncy: a
+// syncopated bass, sparkly triangle arpeggios and a smooth, swooping lead with echo.
+export const UFO_SONG = {
+  bpm: 160,
+  chords: [[52, "m"], [48, "M"], [45, "m"], [47, "M"]],      // Em  C  Am  B
+  drums: {
+    kick:  "x.....x...x.....",
+    snare: "....x.......x...",
+    hat:   "..x...x...x...xx",
+    tick:  "x.x.x.x.x.x.x.x."
+  },
+  bass: [0, 3, 6, 8, 11, 14],
+  sounds: { bass: "saw", arp: "triangle", lead: "triangle" },
+  melodies: {
+    beam: [
+      [0, 76, 2], [2, 79, 2], [4, 83, 4], [8, 81, 2], [10, 79, 2], [12, 76, 4],
+      [16, 79, 2], [18, 76, 2], [20, 72, 4], [24, 76, 2], [26, 79, 2], [28, 84, 4],
+      [32, 81, 2], [34, 76, 2], [36, 72, 2], [38, 76, 2], [40, 81, 4], [44, 83, 4],
+      [48, 78, 2], [50, 75, 2], [52, 71, 4], [56, 75, 2], [58, 78, 2], [60, 83, 4]
+    ],
+    abduct: [
+      [0, 88, 1], [1, 83, 1], [2, 79, 1], [3, 76, 1], [4, 88, 2], [6, 86, 2], [8, 83, 4], [12, 79, 4],
+      [16, 84, 1], [17, 79, 1], [18, 76, 1], [19, 72, 1], [20, 84, 2], [22, 83, 2], [24, 79, 4], [28, 76, 4],
+      [32, 81, 1], [33, 76, 1], [34, 72, 1], [35, 69, 1], [36, 81, 2], [38, 83, 2], [40, 84, 4], [44, 81, 4],
+      [48, 87, 2], [50, 83, 2], [52, 78, 2], [54, 75, 2], [56, 78, 4], [60, 83, 4]
+    ]
+  },
+  arrangement: [
+    { play: ["tick", "arp"], fill: true },
+    { play: ["kick", "snare", "hat", "tick", "bass", "arp"], melody: "beam" },
+    { play: ["kick", "snare", "hat", "tick", "bass", "arp"], melody: "beam", fill: true },
+    { play: ["kick", "snare", "hat", "tick", "bass", "arp"], melody: "abduct" },
+    { play: ["kick", "snare", "hat", "tick", "bass", "arp"], melody: "abduct", fill: true },
+    { play: ["hat", "bass", "arp"] }
   ]
 };

@@ -64,7 +64,10 @@ export function createHud() {
   let hurtTimer = 0;
 
   return {
-    setLevel(n) { levelText.textContent = "LEVEL " + n; },
+    // stage is counted from 0. Levels with one stage just show "LEVEL n".
+    setLevel(n, stage = 0, stages = 1) {
+      levelText.textContent = "LEVEL " + n + (stages > 1 ? "  ·  STAGE " + (stage + 1) + "/" + stages : "");
+    },
     setRobotsLeft(n) { robotsText.textContent = n === 1 ? "1 robot left" : n + " robots left"; },
 
     setHealth(value, max) {

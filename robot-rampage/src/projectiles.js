@@ -1,4 +1,4 @@
-// Shots flying through the air: glowing bolts, flames, energy orbs and rockets.
+// Shots flying through the air: glowing bolts, flames, energy orbs, rockets and lasers.
 // Each frame a shot moves forward, and we check if the line it moved along touched
 // a wall, a robot, or the player.
 import * as THREE from "three";
@@ -8,6 +8,7 @@ import { glowTexture, flameTexture } from "./textures.js";
 const BOLT = new THREE.BoxGeometry(0.05, 0.05, 0.8);
 const ROCKET = new THREE.BoxGeometry(0.12, 0.12, 0.45);
 const ORB = new THREE.SphereGeometry(0.22, 14, 10);
+const LASER = new THREE.CapsuleGeometry(0.06, 1.8, 6, 12).rotateX(Math.PI / 2);   // long, round-ended beam
 
 const boltMaterials = {};
 function boltMaterial(color) {
@@ -54,13 +55,15 @@ export function createProjectiles(scene, effects) {
       shot.object = new THREE.Mesh(ORB, boltMaterial(gun.color));
     } else if (gun.kind === "rocket") {
       shot.object = new THREE.Mesh(ROCKET, rocketMaterial);
+    } else if (gun.kind === "laser") {
+      shot.object = new THREE.Mesh(LASER, boltMaterial(gun.color));
     } else {
       shot.object = new THREE.Mesh(BOLT, boltMaterial(gun.color));
     }
-    if (gun.kind === "orb" || gun.kind === "rocket") {
-      // A glow around energy orbs, a burning tail behind rockets.
+    if (gun.kind === "orb" || gun.kind === "rocket" || gun.kind === "laser") {
+      // A glow around energy orbs and lasers, a burning tail behind rockets.
       shot.glow = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: glowTexture(), color: gun.kind === "orb" ? gun.color : 0xff8833,
+        map: glowTexture(), color: gun.kind === "rocket" ? 0xff8833 : gun.color,
         transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
       }));
       shot.glow.scale.setScalar(gun.kind === "orb" ? 1.2 : 0.7);

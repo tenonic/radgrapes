@@ -2,8 +2,9 @@
 //
 //   start      title screen (click to play)
 //   banner     "LEVEL n" on screen; you can look around but not move yet
-//   playing    the fight
-//   clear      every robot is down; short pause before the next level
+//   playing    the fight. Levels 1–9 have 3 stages (rooms): when every robot in a room is
+//              down, the double doors to the next room open and "STAGE n" shows briefly.
+//   clear      every robot in the last stage is down; short pause before the next level
 //   ko         your health ran out: the view turns to the robot that got you, "K.O."
 //   countdown  3, 2, 1, then the level restarts
 //   win        "YOU WIN" after the boss
@@ -25,11 +26,11 @@ import { LEVELS } from "./levels.js";
 import { GUNS } from "./guns.js";
 import { segmentSphere } from "./collision.js";
 import {
-  unlockAudio, playPlayerHurt, playKO, playBeep, playLevelUp, playWin, playExplosion
+  unlockAudio, playPlayerHurt, playKO, playBeep, playLevelUp, playWin, playExplosion, playDoorOpen
 } from "./sounds.js";
 import {
   PLAYER_MAX_HEALTH, PICKUP_RANGE, KO_SECONDS, COUNTDOWN_SECONDS, LEVEL_CLEAR_DELAY,
-  LEVEL_BANNER_SECONDS, WIN_SECONDS
+  LEVEL_BANNER_SECONDS, WIN_SECONDS, STAGE_MESSAGE_SECONDS
 } from "./config.js";
 
 const view = createScene();
@@ -44,11 +45,13 @@ const player = createPlayer(camera);
 const weapons = createWeapons(camera, view.weaponScene, projectiles);
 const music = createMusic();
 
-// Levels 1–9 share one song; the boss level has its own.
-const songFor = (n) => (n === LEVELS.length ? "boss" : "main");
+// The normal levels share one song; each boss level has its own.
+const songFor = (n) => LEVELS[n - 1].song || "main";
 
 let station = null;
 let levelNumber = 1;
+let stage = 0;          // which stage (room) of the level the fight is in, from 0
+let stageMessage = 0;   // seconds left to show "STAGE n"
 let state = "start";
 let timer = 0;
 let paused = false;
@@ -71,18 +74,25 @@ function loadLevel(n) {
 
   const level = LEVELS[n - 1];
   station = buildStation(level, scene);
-  for (const [x, z, gun] of level.robots) {
-    robots.spawn({ x, z, gun, ...level.robot, accent: level.accent }, station.boxes);
-  }
-  if (level.boss) {
-    robots.spawn({ x: level.boss[0], z: level.boss[1], boss: true, accent: 0xff3311, accuracy: 0 }, station.boxes);
-  }
-  player.reset(0, level.size[1] / 2 - 3);
+  // Every stage's robots are placed now. The ones behind closed doors can't see the
+  // player, so they wait until their doors open.
+  level.stages.forEach((s, k) => {
+    const rz = station.roomZ[k];
+    for (const [x, z, gun] of s.robots) {
+      robots.spawn({ x, z: rz + z, gun, ...level.robot, accent: level.accent, stage: k }, station.boxes);
+    }
+    if (s.boss) {
+      robots.spawn({ x: s.boss[0], z: rz + s.boss[1], boss: s.boss[2], accent: level.accent, accuracy: 0, stage: k }, station.boxes);
+    }
+  });
+  player.reset(0, station.startZ);
   weapons.reset();
   killer = null;
+  stage = 0;
+  stageMessage = 0;
 
-  hud.setLevel(n);
-  hud.setRobotsLeft(robots.aliveCount());
+  hud.setLevel(n, stage, level.stages.length);
+  hud.setRobotsLeft(robots.aliveCount(stage));
   hud.setHealth(player.health, PLAYER_MAX_HEALTH);
   hud.setWeapon(weapons.hudInfo());
 }
@@ -93,7 +103,7 @@ function damageRobot(robot, amount) {
   const fellApart = robots.damage(robot, amount, player.pos);
   if (!fellApart) return;
   if (robot.gunId) pickups.drop(robot.gunId, GUNS[robot.gunId].mag, robot.pos.x, robot.pos.z);
-  hud.setRobotsLeft(robots.aliveCount());
+  hud.setRobotsLeft(robots.aliveCount(stage));
 }
 
 function hurtPlayer(amount, owner) {
@@ -143,6 +153,7 @@ function knockOut(owner) {
   state = "ko";
   timer = KO_SECONDS;
   killer = owner;
+  stageMessage = 0;
   hud.showBig("K.O.", "ko");
   music.stop();
   hud.setPlaying(false);
@@ -172,6 +183,18 @@ function startPlaying() {
   hud.hideBig();
   hud.setPlaying(true);
   if (!input.locked) pause();
+}
+
+// Every robot in this stage is down: open the doors to the next room.
+function nextStage() {
+  const stages = LEVELS[levelNumber - 1].stages.length;
+  station.openDoor(stage);
+  stage++;
+  playDoorOpen();
+  hud.setLevel(levelNumber, stage, stages);
+  hud.setRobotsLeft(robots.aliveCount(stage));
+  hud.showBig("STAGE " + (stage + 1), "level");
+  stageMessage = STAGE_MESSAGE_SECONDS;
 }
 
 function pause() {
@@ -240,14 +263,20 @@ function step(dt) {
   robots.update(dt, {
     player, camera, projectiles,
     boxes: station.boxes,
-    bounds: station.bounds,
+    boundsAt: station.boundsAt,
     canAttack: state === "playing",
     frozen: state === "banner" || state === "ko" || state === "countdown"
   });
   projectiles.update(dt, world);
+  station.update(dt);
   pickups.update(dt);
   effects.update(dt);
   hud.setWeapon(weapons.hudInfo());
+
+  if (stageMessage > 0) {
+    stageMessage -= dt;
+    if (stageMessage <= 0 && state === "playing") hud.hideBig();
+  }
 
   // Move between stages.
   timer -= dt;
@@ -257,7 +286,9 @@ function step(dt) {
       break;
 
     case "playing":
-      if (robots.aliveCount() === 0) {
+      if (robots.aliveCount(stage) === 0 && stage < LEVELS[levelNumber - 1].stages.length - 1) {
+        nextStage();
+      } else if (robots.aliveCount() === 0) {
         state = "clear";
         timer = LEVEL_CLEAR_DELAY;
       }

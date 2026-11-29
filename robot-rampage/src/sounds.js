@@ -209,3 +209,36 @@ export function playBossRoar() {
   tone({ type: "sawtooth", f0: 90, f1: 50, dur: 1.0, vol: 0.25, vibrato: 12, vibratoRate: 18 });
   noise({ dur: 1.0, vol: 0.2, f0: 600, f1: 150 });
 }
+
+// The double doors opening: two chimes, an air hiss and a heavy sliding rumble.
+export function playDoorOpen() {
+  if (!ready()) return;
+  tone({ type: "triangle", f0: 880, dur: 0.15, vol: 0.12 });
+  tone({ type: "triangle", f0: 1320, dur: 0.25, vol: 0.12, delay: 0.12 });
+  noise({ dur: 0.5, vol: 0.35, type: "highpass", f0: 3000, f1: 1200, delay: 0.25 });
+  noise({ dur: 1.1, vol: 0.3, f0: 400, f1: 120, delay: 0.3 });
+  tone({ type: "sawtooth", f0: 70, f1: 45, dur: 1.0, vol: 0.12, delay: 0.3 });
+  noise({ dur: 0.15, vol: 0.4, type: "bandpass", f0: 500, q: 2, delay: 1.4 });
+}
+
+// The UFO boss charging its lasers: a rising, wobbly "woooOOO".
+export function playUfoCharge() {
+  if (!ready("ufoCharge", 0.3)) return;
+  tone({ type: "sine", f0: 250, f1: 1100, dur: 0.6, vol: 0.14, vibrato: 40, vibratoRate: 14 });
+  tone({ type: "triangle", f0: 125, f1: 550, dur: 0.6, vol: 0.08, vibrato: 20, vibratoRate: 14 });
+}
+
+// A UFO laser: a bright, falling "pew" with a shimmer.
+export function playUfoLaser() {
+  if (!ready("ufoLaser", 0.05)) return;
+  tone({ type: "square", f0: 2200, f1: 500, dur: 0.16, vol: 0.07, vibrato: 60, vibratoRate: 40 });
+  tone({ type: "sine", f0: 1400, f1: 300, dur: 0.2, vol: 0.1 });
+}
+
+// The UFO swooping behind the player: a fast "vwoooom" that rises and falls.
+export function playUfoSwoop() {
+  if (!ready("ufoSwoop", 0.5)) return;
+  noise({ dur: 0.7, vol: 0.3, type: "bandpass", f0: 300, f1: 2500, q: 3 });
+  tone({ type: "sine", f0: 300, f1: 1400, dur: 0.35, vol: 0.12, vibrato: 30, vibratoRate: 20 });
+  tone({ type: "sine", f0: 1400, f1: 250, dur: 0.4, vol: 0.12, vibrato: 30, vibratoRate: 20, delay: 0.35 });
+}
