@@ -1,6 +1,7 @@
 // Builds a level's part of the space station: one room per stage, in a row going toward -z,
-// joined by double doors. Each room has a floor, walls, ceiling lights, windows looking out
-// at space, glowing strips, and crates/pillars to hide behind.
+// joined by double doors. Each room has a floor, walls, ceiling lights, glowing strips,
+// and crates/pillars to hide behind. The side walls have real windows: openings through
+// the wall with glass, looking out at the space all around the station (see scene.js).
 //
 // Between two rooms is a 1 m thick wall with a doorway in the middle. The doorway is shut
 // by two door halves that slide apart into the wall when openDoor() is called.
@@ -8,7 +9,7 @@ import * as THREE from "three";
 import { WALL_HEIGHT } from "./config.js";
 import { makeBox } from "./collision.js";
 import {
-  floorTexture, wallTexture, ceilingTexture, ceilingGlowTexture, crateTexture, spaceTexture
+  floorTexture, wallTexture, ceilingTexture, ceilingGlowTexture, crateTexture
 } from "./textures.js";
 
 const CRATE_COLORS = ["#4f6d8f", "#8f5a3c", "#5e7d4f", "#7a5a8f", "#8f7d3c"];
@@ -16,6 +17,10 @@ const DOOR_WIDTH = 3.2;
 const DOOR_HEIGHT = 3.6;
 const DOOR_OPEN_SECONDS = 1.2;
 const WALL = 1;               // wall thickness
+const WINDOW_WIDTH = 3.2;
+const WINDOW_BOTTOM = 2.0;
+const WINDOW_TOP = 3.8;
+const WINDOW_SPACING = 8;     // one window for every 8 m of side wall
 
 export function buildStation(level, scene) {
   const group = new THREE.Group();
@@ -33,15 +38,16 @@ export function buildStation(level, scene) {
     t.needsUpdate = true;
     return t;
   }
-  function wallMaterial(len) {
+  function wallMaterial(len, height = WALL_HEIGHT) {
     return own(new THREE.MeshStandardMaterial({
-      map: repeated(wallTexture(), Math.max(len, 0.5) / 4, 1.5), metalness: 0.4, roughness: 0.55
+      map: repeated(wallTexture(), Math.max(len, 0.5) / 4, 1.5 * height / WALL_HEIGHT), metalness: 0.4, roughness: 0.55
     }));
   }
-  // A solid block of wall from (x0, y0, z0) to (x1, y1, z1).
+  // A block of wall from (x0, y0, z0) to (x1, y1, z1). A solid one stops movement and
+  // shots (from floor to ceiling); the others only stop shots.
   function block(x0, y0, z0, x1, y1, z1, solid = true) {
     const w = x1 - x0, h = y1 - y0, d = z1 - z0;
-    const mesh = new THREE.Mesh(own(new THREE.BoxGeometry(w, h, d)), wallMaterial(Math.max(w, d)));
+    const mesh = new THREE.Mesh(own(new THREE.BoxGeometry(w, h, d)), wallMaterial(Math.max(w, d), h));
     mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
     group.add(mesh);
     (solid ? boxes : shotOnly).push(makeBox(x0, solid ? -1 : y0, z0, x1, solid ? WALL_HEIGHT + 1 : y1, z1));
@@ -49,10 +55,61 @@ export function buildStation(level, scene) {
 
   const accent = level.accent;
   const stripMaterial = own(new THREE.MeshStandardMaterial({ color: accent, emissive: accent, emissiveIntensity: 2 }));
-  const windowMaterial = own(new THREE.MeshBasicMaterial({ map: spaceTexture() }));
   const frameMaterial = own(new THREE.MeshStandardMaterial({ color: 0x232936, metalness: 0.6, roughness: 0.4 }));
+  // Window glass: almost clear, with a faint blue tint and shiny reflections.
+  const glassMaterial = own(new THREE.MeshStandardMaterial({
+    color: 0xa8d0ff, metalness: 0.9, roughness: 0.05, transparent: true, opacity: 0.14, depthWrite: false
+  }));
 
-  // Glowing strips and windows on the inside face of a wall.
+  // A side wall at x (the middle of the wall), from z0 to z1, facing the room (face = +1 or
+  // -1 along x), with window openings cut through it.
+  function sideWall(x, z0, z1, face) {
+    const xa = x - WALL / 2, xb = x + WALL / 2;
+    const len = z1 - z0;
+    const count = Math.floor(len / WINDOW_SPACING);
+    const hw = WINDOW_WIDTH / 2;
+    let z = z0;
+    for (let i = 0; i < count; i++) {
+      const wz = z0 + (i + 0.5) * (len / count);
+      block(xa, 0, z, xb, WALL_HEIGHT, wz - hw);                     // wall up to the window
+      block(xa, 0, wz - hw, xb, WINDOW_BOTTOM, wz + hw);             // under the window (stops you walking out)
+      block(xa, WINDOW_TOP, wz - hw, xb, WALL_HEIGHT, wz + hw, false); // above the window
+      z = wz + hw;
+
+      // The glass, in the middle of the wall.
+      const glass = new THREE.Mesh(own(new THREE.PlaneGeometry(WINDOW_WIDTH, WINDOW_TOP - WINDOW_BOTTOM)), glassMaterial);
+      glass.position.set(x, (WINDOW_BOTTOM + WINDOW_TOP) / 2, wz);
+      glass.rotation.y = Math.PI / 2;
+      group.add(glass);
+
+      // A dark metal frame around the opening on the inside, a sill to lean on, and a bar
+      // down the middle splitting it into two panes.
+      const inner = x + face * (WALL / 2 + 0.04);
+      const wh = WINDOW_TOP - WINDOW_BOTTOM;
+      for (const [d, h, y, zz] of [
+        [WINDOW_WIDTH + 0.36, 0.18, WINDOW_TOP + 0.09, wz],     // top
+        [0.18, wh, (WINDOW_BOTTOM + WINDOW_TOP) / 2, wz - hw - 0.09],   // sides
+        [0.18, wh, (WINDOW_BOTTOM + WINDOW_TOP) / 2, wz + hw + 0.09]
+      ]) {
+        const bar = new THREE.Mesh(own(new THREE.BoxGeometry(0.08, h, d)), frameMaterial);
+        bar.position.set(inner, y, zz);
+        group.add(bar);
+      }
+      const sill = new THREE.Mesh(own(new THREE.BoxGeometry(0.3, 0.1, WINDOW_WIDTH + 0.36)), frameMaterial);
+      sill.position.set(x + face * (WALL / 2 + 0.1), WINDOW_BOTTOM - 0.05, wz);
+      group.add(sill);
+      const mullion = new THREE.Mesh(own(new THREE.BoxGeometry(0.1, wh, 0.1)), frameMaterial);
+      mullion.position.set(x, (WINDOW_BOTTOM + WINDOW_TOP) / 2, wz);
+      group.add(mullion);
+      // A glowing line under the sill.
+      const glowLine = new THREE.Mesh(own(new THREE.BoxGeometry(0.05, 0.05, WINDOW_WIDTH)), stripMaterial);
+      glowLine.position.set(x + face * (WALL / 2 + 0.06), WINDOW_BOTTOM - 0.16, wz);
+      group.add(glowLine);
+    }
+    block(xa, 0, z, xb, WALL_HEIGHT, z1);
+  }
+
+  // Glowing strips on the inside face of a wall.
   //   along   "x" for walls across the room, "z" for side walls
   //   at      the face's z (or x), center/len: where along the wall, face: which way it faces
   //   door    true if the wall has a doorway in the middle (x = 0)
@@ -75,15 +132,6 @@ export function buildStation(level, scene) {
       place(new THREE.Mesh(own(new THREE.BoxGeometry(b - a, 0.06, 0.05)), stripMaterial), (a + b) / 2, 0.15, 0.02);
     }
     place(new THREE.Mesh(own(new THREE.BoxGeometry(len, 0.06, 0.05)), stripMaterial), center, WALL_HEIGHT - 0.3, 0.02);
-
-    // Windows every 8 m, but not over a doorway.
-    const count = Math.floor(len / 8);
-    for (let i = 0; i < count; i++) {
-      const u = center - len / 2 + (i + 0.5) * (len / count);
-      if (door && Math.abs(u) < DOOR_WIDTH / 2 + 2) continue;
-      place(new THREE.Mesh(own(new THREE.BoxGeometry(3.5, 1.9, 0.06)), frameMaterial), u, 2.9, 0.01);
-      place(new THREE.Mesh(own(new THREE.PlaneGeometry(3.2, 1.6)), windowMaterial), u, 2.9, 0.05);
-    }
   }
 
   // ---- Rooms ----
@@ -124,10 +172,9 @@ export function buildStation(level, scene) {
     ceiling.position.set(0, WALL_HEIGHT, cz);
     group.add(ceiling);
 
-    // Side walls
+    // Side walls, with windows to space
     for (const side of [-1, 1]) {
-      const x = side * (hw + WALL / 2);
-      block(x - WALL / 2, 0, cz - hd, x + WALL / 2, WALL_HEIGHT, cz + hd);
+      sideWall(side * (hw + WALL / 2), cz - hd, cz + hd, -side);
       decorate("z", side * hw, cz, depth, -side, false);
     }
 
@@ -183,6 +230,14 @@ export function buildStation(level, scene) {
     block(-spanX, 0, z0, -half, WALL_HEIGHT, z1);
     block(half, 0, z0, spanX, WALL_HEIGHT, z1);
     block(-half, DOOR_HEIGHT, z0, half, WALL_HEIGHT, z1, false);
+
+    // The floor of the doorway: a metal plate with a glowing line across the middle.
+    const plate = new THREE.Mesh(own(new THREE.BoxGeometry(DOOR_WIDTH + 0.2, 0.04, WALL + 0.1)), frameMaterial);
+    plate.position.set(0, 0.0, wz);
+    group.add(plate);
+    const line = new THREE.Mesh(own(new THREE.BoxGeometry(DOOR_WIDTH, 0.05, 0.06)), stripMaterial);
+    line.position.set(0, 0.01, wz);
+    group.add(line);
 
     // Glowing frame around the doorway, on both sides.
     for (const face of [-1, 1]) {

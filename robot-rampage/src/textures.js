@@ -1,5 +1,5 @@
 // Pictures drawn in code (on a canvas) and used as textures: floor tiles, wall panels,
-// crates, the star view through the windows, and soft glows for shots and flames.
+// crates, the space sky seen through the windows, and soft glows for shots and flames.
 import * as THREE from "three";
 
 function canvasTexture(width, height, draw, repeat = true) {
@@ -115,27 +115,88 @@ export function crateTexture(color) {
 }
 
 // The view through a window: space, stars and a planet.
-export function spaceTexture() {
-  return cached("space", () => canvasTexture(256, 128, (g, w, h) => {
-    const sky = g.createLinearGradient(0, 0, w, h);
-    sky.addColorStop(0, "#03040c");
-    sky.addColorStop(1, "#0b0f2a");
-    g.fillStyle = sky;
-    g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 140; i++) {
-      const b = 150 + Math.random() * 105;
-      g.fillStyle = `rgb(${b},${b},255)`;
-      g.fillRect(Math.random() * w, Math.random() * h, Math.random() < 0.1 ? 2 : 1, 1);
-    }
-    const planet = g.createRadialGradient(w * 0.78, h * 0.95, 5, w * 0.8, h * 1.1, 70);
-    planet.addColorStop(0, "#7fb6ff");
-    planet.addColorStop(0.7, "#2c4f9e");
-    planet.addColorStop(1, "rgba(20,30,80,0)");
-    g.fillStyle = planet;
-    g.beginPath();
-    g.arc(w * 0.8, h * 1.1, 70, 0, Math.PI * 2);
-    g.fill();
-  }, false));
+// The space all around the station, seen through the windows. It is wrapped around the
+// whole scene like a giant ball, so the view changes as you walk past a window, just
+// like a real one. Through the right-hand windows (+x) there is a big blue planet; through
+// the left-hand ones (-x), a purple nebula and a small grey moon.
+export function spaceSkyTexture() {
+  return cached("spaceSky", () => {
+    const texture = canvasTexture(2048, 1024, (g, w, h) => {
+      g.fillStyle = "#02030a";
+      g.fillRect(0, 0, w, h);
+
+      // Draw something at x, and again one full width over if it crosses the edge.
+      const wrapped = (x, r, draw) => {
+        for (const dx of [-w, 0, w]) if (x + dx + r > 0 && x + dx - r < w) draw(x + dx);
+      };
+      const glow = (x, y, r, color) => wrapped(x, r, (cx) => {
+        const grad = g.createRadialGradient(cx, y, 0, cx, y, r);
+        grad.addColorStop(0, color);
+        grad.addColorStop(1, "rgba(0,0,0,0)");
+        g.fillStyle = grad;
+        g.fillRect(cx - r, y - r, r * 2, r * 2);
+      });
+
+      // Nebula clouds (left side, around the edge of the picture).
+      for (let i = 0; i < 26; i++) {
+        const x = (Math.random() - 0.5) * 700, y = h * 0.5 + (Math.random() - 0.5) * 380;
+        glow(x < 0 ? x + w : x, y, 80 + Math.random() * 160,
+          Math.random() < 0.5 ? "rgba(150,70,220,0.16)" : "rgba(60,110,255,0.13)");
+      }
+
+      // Stars: lots of tiny ones, some bright ones with a soft glow.
+      for (let i = 0; i < 4500; i++) {
+        const b = 140 + Math.random() * 115;
+        const tint = Math.random();
+        g.fillStyle = tint < 0.15 ? `rgb(255,${b},${b * 0.8})` : tint < 0.4 ? `rgb(${b * 0.85},${b * 0.9},255)` : `rgb(${b},${b},${b})`;
+        g.fillRect(Math.random() * w, Math.random() * h, 1, 1);
+      }
+      for (let i = 0; i < 120; i++) {
+        const x = Math.random() * w, y = Math.random() * h;
+        glow(x, y, 4 + Math.random() * 5, "rgba(220,235,255,0.6)");
+        g.fillStyle = "#ffffff";
+        g.fillRect(x - 1, y - 1, 2, 2);
+      }
+
+      // The big blue planet (right side), lit from one side.
+      const px = w * 0.5, py = h * 0.56, pr = 120;
+      glow(px, py, pr * 1.25, "rgba(90,160,255,0.35)");             // its atmosphere
+      const planet = g.createRadialGradient(px - pr * 0.4, py - pr * 0.4, pr * 0.1, px, py, pr);
+      planet.addColorStop(0, "#9fd4ff");
+      planet.addColorStop(0.45, "#3f7fd6");
+      planet.addColorStop(0.85, "#1a326e");
+      planet.addColorStop(1, "#0b1533");
+      g.fillStyle = planet;
+      g.beginPath();
+      g.arc(px, py, pr, 0, Math.PI * 2);
+      g.fill();
+      // Cloud bands on the planet.
+      g.save();
+      g.clip();
+      for (let i = 0; i < 9; i++) {
+        g.fillStyle = `rgba(230,245,255,${0.06 + Math.random() * 0.1})`;
+        g.beginPath();
+        g.ellipse(px + (Math.random() - 0.5) * pr, py - pr + (i + 0.5) * (pr * 2 / 9), pr * (0.6 + Math.random() * 0.6), 6 + Math.random() * 10, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.restore();
+
+      // A small grey moon (left side).
+      const mx = w * 0.03, my = h * 0.44, mr = 28;
+      wrapped(mx, mr, (cx) => {
+        const moon = g.createRadialGradient(cx - mr * 0.4, my - mr * 0.4, 2, cx, my, mr);
+        moon.addColorStop(0, "#e6e6ea");
+        moon.addColorStop(0.7, "#8a8a96");
+        moon.addColorStop(1, "#3a3a44");
+        g.fillStyle = moon;
+        g.beginPath();
+        g.arc(cx, my, mr, 0, Math.PI * 2);
+        g.fill();
+      });
+    }, false);
+    texture.mapping = THREE.EquirectangularReflectionMapping;
+    return texture;
+  });
 }
 
 // A soft round glow (white in the middle, see-through at the edge), tinted by materials.

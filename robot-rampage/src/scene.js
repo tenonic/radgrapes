@@ -3,6 +3,7 @@
 // so it never pokes into walls.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { spaceSkyTexture } from "./textures.js";
 
 export function createScene() {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -17,7 +18,7 @@ export function createScene() {
   const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x05070d);
+  scene.background = spaceSkyTexture();    // space, seen through the windows
   scene.fog = new THREE.Fog(0x0a0e18, 25, 70);
   scene.environment = environment;
 
