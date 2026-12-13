@@ -1,0 +1,45 @@
+# Rad Robotics Instructions
+
+Instructions for the game, recorded in the order they were given.
+
+## Game design
+
+- The game is called "Rad Robotics".
+- Main idea: a defense game, kind of like "Plants vs. Zombies". The player puts shooters on a platform made of squares, and robots come at the player.
+- Keep it original: similar mechanics, but our own characters, look, levels and music.
+- The platform has rows. Robots come in from the right side, and each one walks straight along its row all the way to the left. (The user's example picture shows 4 rows and 5 columns of wooden-plank squares, with one arrow per row pointing left. The final size isn't decided yet.)
+- If even one robot gets all the way to the left, the player loses the level right away.
+- The player buys shooters with energy.
+- Energy rains down from the sky every 8.5 seconds.
+- There is a special shooter that can't shoot. It has a lid on its head and produces energy. It costs 50 energy.
+- Energy lands on the platform, and the player clicks it to collect it before it disappears.
+- Each piece of energy gives 25 energy when clicked.
+- The basic shooter fires electricity. It costs 100 energy.
+- The double shooter fires 2 shots at a time. It costs 200 energy.
+- The boxer has boxing gloves and a white mask taped to its face, with 2 angry eyes drawn on the mask. It punches robots 1–2 squares away. If another shooter is in the way, it punches over it. It costs 150 energy.
+- The laser shooter has laser eyes. Its lasers do twice the damage of the basic shooter's shots, and go through robots, so one laser hits every robot in the row. It costs 300 energy.
+- The big shooter fires at robots rapidly, with a 500 ms cooldown between shots. It costs 350 energy. It is the last shooter for now (6 in total).
+- The basic robot walks slowly. When it overlaps a shooter, it starts punching it slowly.
+- The tough robot has heavy armor and takes many more hits than the basic one.
+- The first version was too hard. Make the game easier.
+
+## Tech and running
+
+- 2D, drawn in code on a canvas (no image or sound files, no install).
+- Run it by double-clicking `index.html`.
+- Code is split into files in `src/`, one file per job: `config.js` (all the numbers), `levels.js` (the waves), `game.js` (the rules), `art.js` (how characters look), `render.js` (draws the screen), `sounds.js`, `main.js` (mouse, keyboard, game loop).
+
+## Progress
+
+- First playable version: all 6 shooters, both robots, falling energy and 5 levels.
+- Choices made by Claude, which the user can change:
+  - The platform is 4 rows by 8 columns.
+  - The player starts each level with 150 energy. Energy on the floor disappears after 14 seconds.
+  - The lid shooter makes 25 energy every 9 seconds. It looks like a yellow ball with a pot lid that pops up.
+  - The basic, double and laser shooters attack every 1.5 seconds, and the boxer every second. A boxer punch does twice the basic damage.
+  - The basic robot takes 8 basic hits and the tough robot takes 20. A robot needs at least 8 punches to break a shooter. A robot crosses the platform in a little under a minute. The tough robot's armor falls off partway.
+  - Robots fall apart when beaten. The last wave of each level is announced with "BIG WAVE!".
+  - After losing, the player retries the same level. After level 5, "YOU WIN!" appears.
+  - Controls: click to collect, pick and place; keys 1-6 pick a shooter; Esc cancels or pauses; P pauses; M turns sound on or off.
+- Made easier after the user's first try: more energy, slower and weaker robots, and fewer, later waves.
+- No music yet.

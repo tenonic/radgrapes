@@ -1,0 +1,222 @@
+// How every character looks. Each one is drawn with simple shapes around (0, 0), the
+// middle of its square, where a square is 100 wide. Shooters face right, robots face left.
+
+const INK = "#131a2b";      // the dark outline around everything
+
+function shape(c, fill, path, line = 4) {
+  c.beginPath();
+  path();
+  c.fillStyle = fill;
+  c.fill();
+  if (line) { c.strokeStyle = INK; c.lineWidth = line; c.lineJoin = "round"; c.stroke(); }
+}
+const box = (c, fill, x, y, w, h, r = 4, line = 4) => shape(c, fill, () => c.roundRect(x, y, w, h, r), line);
+const ball = (c, fill, x, y, rx, ry = rx, line = 4) => shape(c, fill, () => c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2), line);
+
+function stroke(c, color, width, points) {
+  c.beginPath();
+  points.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
+  c.strokeStyle = color; c.lineWidth = width; c.lineCap = "round"; c.lineJoin = "round";
+  c.stroke();
+}
+
+function shadow(c, width) {
+  c.fillStyle = "rgba(5,10,25,0.35)";
+  c.beginPath();
+  c.ellipse(0, 41, width, 8, 0, 0, Math.PI * 2);
+  c.fill();
+}
+
+// A lightning bolt, the sign for energy.
+function drawEnergy(c, size, time = 0) {
+  const s = size * (1 + Math.sin(time * 5) * 0.05);
+  const glow = c.createRadialGradient(0, 0, s * 0.2, 0, 0, s * 1.5);
+  glow.addColorStop(0, "rgba(255,225,90,0.7)");
+  glow.addColorStop(1, "rgba(255,225,90,0)");
+  c.fillStyle = glow;
+  c.fillRect(-s * 1.5, -s * 1.5, s * 3, s * 3);
+  ball(c, "#ffd23f", 0, 0, s, s, s * 0.13);
+  shape(c, "#fff8d8", () => {
+    [[0.15, -0.72], [-0.48, 0.1], [-0.06, 0.1], [-0.18, 0.72], [0.48, -0.14], [0.06, -0.14]]
+      .forEach(([x, y], i) => i ? c.lineTo(x * s, y * s) : c.moveTo(x * s, y * s));
+    c.closePath();
+  }, s * 0.09);
+}
+
+// ---- Shooters ----
+
+function stand(c, color) {
+  box(c, "#39455f", -27, 29, 54, 13, 6);            // the foot plate
+  box(c, color, -14, 10, 28, 22, 5);                // the body
+  box(c, "rgba(255,255,255,0.35)", -8, 16, 16, 4, 2, 0);
+}
+function eyes(c, x, y, gap = 17, r = 6) {
+  for (const ex of [x, x + gap]) {
+    ball(c, "#ffffff", ex, y, r, r + 1, 2.5);
+    ball(c, INK, ex + 2, y, r * 0.45, r * 0.5, 0);
+  }
+}
+// A barrel with glowing electric coils around it.
+function barrel(c, x, y, length, height, kick, glow) {
+  c.save();
+  c.translate(-kick, 0);
+  box(c, "#5d6c8c", x, y - height / 2, length, height, 4);
+  for (let i = 0; i < 2; i++) box(c, glow, x + length - 24 + i * 9, y - height / 2 - 2, 5, height + 4, 2, 2);
+  box(c, "#39455f", x + length - 6, y - height / 2 - 4, 9, height + 8, 3);
+  c.restore();
+}
+
+const SHOOTER_ART = {
+  // Can't shoot: it has a lid on its head, which pops up when it makes energy.
+  lid(c, s) {
+    const pop = s.action < 0.5 ? Math.sin(s.action / 0.5 * Math.PI) * 18 : 0;
+    const soon = s.timer < 1.2 ? Math.sin(s.age * 40) * 1.5 : 0;     // rattles just before
+    stand(c, "#e8a92e");
+    if (pop > 1) { c.fillStyle = "rgba(255,240,140,0.8)"; c.fillRect(-20, -34 - pop, 40, pop + 6); }
+    ball(c, "#ffc94a", 0, -8, 31, 27);
+    eyes(c, -5, -8);
+    c.beginPath(); c.arc(4, 2, 8, 0.2, Math.PI - 0.2); c.strokeStyle = INK; c.lineWidth = 3; c.stroke();
+    c.save();
+    c.translate(soon, -26 - pop);
+    c.rotate(pop * 0.01);
+    shape(c, "#b9c4d8", () => { c.ellipse(0, 2, 33, 17, 0, Math.PI, Math.PI * 2); c.closePath(); });
+    box(c, "#8d9ab3", -36, 0, 72, 7, 3);
+    ball(c, "#e5484d", 0, -18, 6);
+    c.restore();
+  },
+
+  basic(c, s) {
+    stand(c, "#2f9fd0");
+    barrel(c, 16, -6, 36, 16, recoil(s), "#8ff3ff");
+    ball(c, "#4cc3f0", -2, -10, 30, 28);
+    eyes(c, -4, -13);
+    stroke(c, "#6d7fa6", 3, [[-12, -38], [-14, -45]]);
+    ball(c, "#8ff3ff", -14, -47, 5, 5, 3);
+  },
+
+  double(c, s) {
+    stand(c, "#1f9e77");
+    const second = s.action > 0.16 ? { action: s.action - 0.16 } : { action: 9 };
+    barrel(c, 14, -19, 37, 13, recoil(s), "#c9ffd9");
+    barrel(c, 14, 3, 37, 13, recoil(second), "#c9ffd9");
+    ball(c, "#3fd0a0", -4, -9, 30, 29);
+    eyes(c, -10, -12);
+    for (const x of [-18, -2]) { stroke(c, "#6d7fa6", 3, [[x, -38], [x - 2, -44]]); ball(c, "#c9ffd9", x - 2, -46, 4.5, 4.5, 3); }
+  },
+
+  // A white mask is taped to its face, with two angry eyes drawn on it.
+  boxer(c, s, blocked) {
+    const t = s.action / 0.36;
+    const out = t < 1 ? Math.sin(t * Math.PI) : 0;
+    const reach = 26 + out * Math.max(0, s.reachTo * 100 - 40);
+    const lift = blocked ? out * 62 : 0;                       // punches over a shooter in the way
+    stand(c, "#b8433a");
+    ball(c, "#e2604f", -4, -9, 30, 29);
+    c.save();
+    c.translate(5, -10);
+    c.rotate(-0.06);
+    box(c, "#fbfbf5", -19, -19, 38, 36, 3, 3);
+    c.fillStyle = "#e3cf8e";
+    for (const [x, y, a] of [[-19, -19, -0.7], [19, -19, 0.7], [-19, 17, 0.7], [19, 17, -0.7]]) {
+      c.save(); c.translate(x, y); c.rotate(a); c.fillRect(-8, -3.5, 16, 7); c.restore();
+    }
+    for (const side of [-1, 1]) {
+      stroke(c, "#222", 3, [[side * 14 + 1, -11], [side * 4 + 1, -4]]);
+      ball(c, "#222", side * 8 + 1, 2, 3.5, 4, 0);
+    }
+    stroke(c, "#222", 2.5, [[-6, 11], [8, 10]]);
+    c.restore();
+    ball(c, "#ff3b4e", 14, 18, 12, 11);                        // the glove held back
+    // The punching glove on its springy arm.
+    const gx = reach, gy = 2;
+    c.beginPath();
+    c.moveTo(12, 6);
+    c.quadraticCurveTo((12 + gx) / 2, gy - lift * 2, gx, gy);
+    c.strokeStyle = INK; c.lineWidth = 11; c.lineCap = "round"; c.stroke();
+    c.strokeStyle = "#9fb0cc"; c.lineWidth = 5; c.setLineDash([5, 5]); c.lineCap = "butt"; c.stroke(); c.setLineDash([]);
+    ball(c, "#ff3b4e", gx + 6, gy, 16, 14);
+    ball(c, "#ff3b4e", gx, gy - 11, 7, 6, 3);
+    box(c, "#ffffff", gx - 14, gy - 9, 8, 18, 2, 3);
+  },
+
+  laser(c, s) {
+    const charge = s.timer < 0.4 || s.action < 0.2;
+    stand(c, "#6f4bc4");
+    ball(c, "#9a72ee", -2, -10, 32, 29);
+    box(c, "#2c1f52", -18, -22, 48, 22, 10);
+    for (const x of [-4, 18]) {
+      if (charge) { c.fillStyle = "rgba(255,70,90,0.45)"; c.beginPath(); c.arc(x, -11, 15, 0, 7); c.fill(); }
+      ball(c, "#ff3d55", x, -11, 7.5, 7.5, 2);
+      ball(c, "#ffd5da", x + 1, -12, 3, 3, 0);
+    }
+    stroke(c, INK, 3, [[-4, 9], [12, 9]]);
+    shape(c, "#6f4bc4", () => { c.moveTo(-18, -34); c.lineTo(-8, -50); c.lineTo(2, -38); c.closePath(); });
+  },
+
+  big(c, s) {
+    const kick = recoil(s);
+    stand(c, "#c9622a");
+    box(c, "#39455f", -36, 27, 72, 16, 7);
+    ball(c, "#f5873d", -8, -11, 36, 34);
+    c.save();
+    c.translate(-kick, 0);
+    box(c, "#39455f", 8, -24, 22, 34, 6);
+    for (const y of [-18, -7, 4]) box(c, "#7c8bab", 28, y - 4, 20, 8, 3, 3);
+    box(c, "#ffe27a", 42, -25, 7, 36, 3, 3);
+    c.restore();
+    eyes(c, -24, -16, 18, 7);
+    stroke(c, INK, 4, [[-33, -29], [-19, -25]]);
+    stroke(c, INK, 4, [[-11, -25], [2, -29]]);
+    box(c, "#c9622a", -24, -49, 30, 9, 4);
+  }
+};
+function recoil(s) { return s.action < 0.15 ? (1 - s.action / 0.15) * 7 : 0; }
+
+function drawShooter(c, kind, s, blocked = false) {
+  shadow(c, kind === "big" ? 42 : 33);
+  SHOOTER_ART[kind](c, s, blocked);
+}
+// How a shooter looks standing still (for the cards and the see-through preview).
+const IDLE = { action: 9, timer: 9, age: 0, reachTo: 0 };
+
+// ---- Robots ----
+
+function drawRobot(c, kind, r) {
+  const step = r.punching ? 0 : Math.sin(r.walk * 5);
+  const punch = r.punching ? Math.max(0, 1 - r.punchTimer / 0.25) + Math.max(0, 1 - (r.def.punchEvery - r.punchTimer) / 0.2) : 0;
+  const armored = r.def.armor && r.health > r.def.health - r.def.armor;
+  const metal = kind === "tough" ? "#8a6f63" : "#93a0ab";
+  const dark = kind === "tough" ? "#5e4a42" : "#626e7a";
+
+  shadow(c, 34);
+  c.save();
+  c.translate(0, -Math.abs(step) * 2);
+  box(c, dark, 4 + step * 7, 14, 13, 27, 3);              // back leg
+  box(c, dark, 8, -24, 34, 13, 5);                        // back arm
+  box(c, dark, -17 - step * 7, 14, 13, 27, 3);            // front leg
+  box(c, INK, -22 - step * 7, 35, 21, 8, 3, 0);
+  box(c, INK, 0 + step * 7, 35, 21, 8, 3, 0);
+  box(c, metal, -25, -22, 50, 40, 6);                     // body
+  box(c, "#2b3442", -15, -12, 22, 14, 3, 3);
+  ball(c, "#ff9d3b", -9, -5, 3, 3, 0);
+  ball(c, "#7ee081", 1, -5, 3, 3, 0);
+  box(c, dark, -6, -30, 14, 9, 2);                        // neck
+  box(c, metal, -24, -58, 44, 30, 7);                     // head
+  box(c, "#2b1620", -27, -50, 32, 12, 4, 3);              // visor
+  ball(c, "#ff4040", -16 + Math.sin(r.walk * 2) * 3, -44, 4.5, 4.5, 0);
+  for (let i = 0; i < 4; i++) c.fillRect(-18 + i * 7, -35, 4, 3);
+  stroke(c, INK, 3, [[10, -58], [14, -70]]);
+  ball(c, "#ff4040", 14, -72, 4, 4, 3);
+
+  if (armored) {                                          // riveted plates and a helmet
+    box(c, "#c3ccd9", -31, -20, 58, 35, 5);
+    for (const [x, y] of [[-25, -14], [21, -14], [-25, 9], [21, 9]]) ball(c, "#6b778c", x, y, 2.6, 2.6, 0);
+    stroke(c, "#8e9bb0", 4, [[-18, -8], [14, 5]]);
+    shape(c, "#c3ccd9", () => { c.moveTo(-31, -50); c.quadraticCurveTo(-28, -71, -2, -71); c.quadraticCurveTo(24, -71, 26, -50); c.closePath(); });
+    box(c, "#e0b83c", -8, -77, 12, 22, 3, 3);
+  }
+  const ax = -28 - punch * 24;                            // front arm, which punches
+  box(c, metal, ax, -14, 38 + punch * 16, 12, 5);
+  box(c, "#d9534f", ax - 10, -18, 18, 20, 6);
+  c.restore();
+}

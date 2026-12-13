@@ -1,0 +1,242 @@
+// Draws the whole screen. The picture is always 1280 x 720 and gets stretched to fit.
+
+const WIDTH = 1280, HEIGHT = 720;
+const CELL = 122;                                     // size of a square
+const BOARD_X = 152, BOARD_Y = 168;                   // top left corner of the platform
+const BOARD_W = COLS * CELL, BOARD_H = ROWS * CELL;
+const CARD_X = 176, CARD_Y = 14, CARD_W = 150, CARD_H = 110, CARD_GAP = 8;
+const FONT = '"Trebuchet MS", "Segoe UI", sans-serif';
+
+const cardBox = (i) => ({ x: CARD_X + i * (CARD_W + CARD_GAP), y: CARD_Y, w: CARD_W, h: CARD_H });
+const toScreen = (x, y) => [BOARD_X + x * CELL, BOARD_Y + y * CELL];
+
+function createRenderer(canvas) {
+  const c = canvas.getContext("2d");
+  const pieces = [];                                  // robot parts and sparks flying around
+  let background = null, scale = 1;
+
+  function resize() {
+    const fit = Math.min(window.innerWidth / WIDTH, window.innerHeight / HEIGHT);
+    canvas.style.width = WIDTH * fit + "px";
+    canvas.style.height = HEIGHT * fit + "px";
+    scale = fit * Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(WIDTH * scale);
+    canvas.height = Math.round(HEIGHT * scale);
+    background = null;
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  function text(str, x, y, size, color, align = "center", outline = 0) {
+    c.font = `bold ${size}px ${FONT}`;
+    c.textAlign = align;
+    c.textBaseline = "middle";
+    if (outline) { c.strokeStyle = INK; c.lineWidth = outline; c.lineJoin = "round"; c.strokeText(str, x, y); }
+    c.fillStyle = color;
+    c.fillText(str, x, y);
+  }
+
+  // Everything that never moves is drawn once and kept.
+  function drawBackground() {
+    background = document.createElement("canvas");
+    background.width = canvas.width;
+    background.height = canvas.height;
+    const b = background.getContext("2d");
+    b.scale(scale, scale);
+    b.fillStyle = "#18233d";
+    b.fillRect(0, 0, WIDTH, HEIGHT);
+    // Circuit lines on the floor around the platform.
+    b.strokeStyle = "#24345a"; b.lineWidth = 3;
+    for (let i = 0; i < 26; i++) {
+      const x = i * 52, up = i % 2 ? 1 : -1;
+      b.beginPath(); b.moveTo(x, 140); b.lineTo(x, 152 + (i % 3) * 4); b.lineTo(x + 24 * up, 168); b.stroke();
+      b.beginPath(); b.moveTo(x, HEIGHT); b.lineTo(x, 694 - (i % 3) * 5); b.lineTo(x + 24 * up, 672); b.stroke();
+    }
+    // The platform: metal squares.
+    b.fillStyle = "#0c1326";
+    b.beginPath(); b.roundRect(BOARD_X - 10, BOARD_Y - 10, BOARD_W + 20, BOARD_H + 26, 10); b.fill();
+    for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) {
+      const [x, y] = toScreen(col, row), light = (row + col) % 2;
+      b.fillStyle = light ? "#4a6a86" : "#3f5b77";
+      b.beginPath(); b.roundRect(x + 2, y + 2, CELL - 4, CELL - 4, 7); b.fill();
+      b.strokeStyle = light ? "#5d80a0" : "#517191"; b.lineWidth = 2;
+      b.beginPath(); b.roundRect(x + 9, y + 9, CELL - 18, CELL - 18, 5); b.stroke();
+      b.fillStyle = "#2c425b";
+      for (const [dx, dy] of [[16, 16], [CELL - 16, 16], [16, CELL - 16], [CELL - 16, CELL - 16]]) {
+        b.beginPath(); b.arc(x + dx, y + dy, 3, 0, 7); b.fill();
+      }
+    }
+    // Left: the workshop you are protecting. Right: the gates the robots come out of.
+    b.fillStyle = "#2a3350"; b.fillRect(0, BOARD_Y - 10, BOARD_X - 14, BOARD_H + 26);
+    b.fillStyle = "#11182c"; b.fillRect(BOARD_X + BOARD_W + 14, BOARD_Y - 10, WIDTH, BOARD_H + 26);
+    for (let row = 0; row < ROWS; row++) {
+      const y = BOARD_Y + row * CELL;
+      b.fillStyle = "#1b2238"; b.beginPath(); b.roundRect(46, y + 14, 92, CELL - 26, 8); b.fill();
+      b.fillStyle = "#ffcf5a"; b.beginPath(); b.roundRect(54, y + 22, 76, CELL - 42, 5); b.fill();
+      b.fillStyle = "#e09a35"; b.fillRect(90, y + 22, 4, CELL - 42);
+      b.fillStyle = "#7de0ff"; b.beginPath(); b.arc(24, y + CELL / 2, 7, 0, 7); b.fill();
+      for (let i = 0; i < 8; i++) {                   // hazard stripes
+        b.fillStyle = i % 2 ? "#1a1f2e" : "#e8b92f";
+        b.fillRect(BOARD_X + BOARD_W + 14, y + 4 + i * (CELL - 8) / 8, 12, (CELL - 8) / 8);
+      }
+    }
+    b.fillStyle = "#0e1528"; b.fillRect(0, 0, WIDTH, 138);
+    b.fillStyle = "#2b3d66"; b.fillRect(0, 136, WIDTH, 3);
+  }
+
+  function drawTop(game, ui) {
+    c.fillStyle = "#1d2945";
+    c.beginPath(); c.roundRect(16, CARD_Y, 144, CARD_H, 10); c.fill();
+    c.save(); c.translate(88, 50); drawEnergy(c, 25, ui.time); c.restore();
+    text(String(game.energy), 88, 101, 30, ui.poor > 0 ? "#ff7b7b" : "#ffffff");
+
+    SHOOTER_ORDER.forEach((kind, i) => {
+      const b = cardBox(i), def = SHOOTERS[kind];
+      const ready = game.energy >= def.cost, chosen = ui.selected === kind;
+      c.fillStyle = chosen ? "#3d5c96" : "#26355a";
+      c.beginPath(); c.roundRect(b.x, b.y, b.w, b.h, 10); c.fill();
+      c.strokeStyle = chosen ? "#ffe27a" : ui.hoverCard === i ? "#7f9ad0" : "#3a4d7c";
+      c.lineWidth = chosen ? 4 : 2; c.stroke();
+      c.save(); c.globalAlpha = ready ? 1 : 0.4;
+      c.translate(b.x + 39, b.y + 60); c.scale(0.78, 0.78);
+      drawShooter(c, kind, IDLE);
+      c.restore();
+      text(def.name, b.x + 115, b.y + 40, 18, ready ? "#ffffff" : "#8d99b8");
+      text(String(def.cost), b.x + 115, b.y + 72, 23, ready ? "#ffd95c" : "#8d8460");
+      text(String(i + 1), b.x + 12, b.y + 14, 13, "#9db0da");
+    });
+
+    text("LEVEL " + (game.level + 1), 1200, 38, 25, "#ffffff");
+    const done = game.beaten / game.totalRobots;
+    c.fillStyle = "#26355a"; c.beginPath(); c.roundRect(1134, 62, 132, 16, 8); c.fill();
+    if (done > 0) { c.fillStyle = "#7ee081"; c.beginPath(); c.roundRect(1134, 62, Math.max(16, 132 * done), 16, 8); c.fill(); }
+    text(`${game.beaten} / ${game.totalRobots} robots`, 1200, 100, 16, "#b9c7ea");
+  }
+
+  function at(x, y, size, draw) {
+    const [sx, sy] = toScreen(x, y);
+    c.save();
+    c.translate(sx, sy);
+    c.scale(size, size);
+    draw();
+    c.restore();
+  }
+
+  function flash(amount) { if (amount > 0) c.filter = "brightness(1.6)"; }
+
+  function drawBoard(game, ui) {
+    const k = CELL / 100;
+    // The chosen shooter, see-through, on the square under the mouse.
+    if (ui.selected && ui.cell && game.state === "playing") {
+      const { row, col } = ui.cell, ok = game.canPlace(ui.selected, row, col);
+      const [x, y] = toScreen(col, row);
+      c.fillStyle = ok ? "rgba(140,255,180,0.25)" : "rgba(255,90,90,0.25)";
+      c.beginPath(); c.roundRect(x + 2, y + 2, CELL - 4, CELL - 4, 7); c.fill();
+      if (ok) { c.globalAlpha = 0.6; at(col + 0.5, row + 0.5, k * 0.95, () => drawShooter(c, ui.selected, IDLE)); c.globalAlpha = 1; }
+    }
+
+    for (let row = 0; row < ROWS; row++) {
+      // Boxers last, so their punches go over the shooters in front of them.
+      const mine = game.shooters.filter((s) => s.row === row).sort((a, b) => (a.kind === "boxer") - (b.kind === "boxer"));
+      for (const s of mine) {
+        const grow = Math.min(1, 0.6 + s.age * 3);
+        const blocked = s.kind === "boxer" && game.shooters.some((o) => o.row === row && o.col > s.col && o.col + 0.5 < s.col + 0.5 + s.reachTo);
+        at(s.col + 0.5, row + 0.5, k * 0.95 * grow, () => { flash(s.hurt); drawShooter(c, s.kind, s, blocked); });
+        const left = s.health / SHOOTERS[s.kind].health;
+        if (left < 1) at(s.col + 0.5, row + 0.93, k, () => {
+          c.fillStyle = "#131a2b"; c.fillRect(-30, -3, 60, 6);
+          c.fillStyle = left > 0.4 ? "#7ee081" : "#ff6b5e"; c.fillRect(-29, -2, 58 * left, 4);
+        });
+      }
+      for (const r of game.robots) if (r.row === row) {
+        at(r.x, row + 0.53, k * 0.95, () => { flash(r.hurt); drawRobot(c, r.kind, r); });
+      }
+    }
+
+    for (const b of game.beams) {
+      const [x, y] = toScreen(b.x + 0.08, b.row + 0.4);
+      c.globalAlpha = 1 - b.age / 0.25;
+      for (const [w, color] of [[16, "rgba(255,60,85,0.4)"], [8, "#ff3d55"], [3, "#ffe3e6"]]) stroke(c, color, w, [[x, y], [BOARD_X + BOARD_W + 60, y]]);
+      c.globalAlpha = 1;
+    }
+    // Shots: crackling balls of electricity.
+    for (const s of game.shots) {
+      at(s.x, s.row + (s.kind === "big" ? 0.44 : 0.45), k, () => {
+        const color = { basic: "#8ff3ff", double: "#a8ffc6", big: "#ffe27a" }[s.kind];
+        c.globalAlpha = 0.3; ball(c, color, 0, 0, 14, 14, 0); c.globalAlpha = 1;
+        const zig = [-26, -17, -8, 0, 9].map((x, i) => [x, i === 4 ? 0 : (Math.random() - 0.5) * 18]);
+        stroke(c, color, 5, zig);
+        stroke(c, "#ffffff", 2, zig);
+        ball(c, "#ffffff", 8, 0, 6, 6, 0);
+      });
+    }
+  }
+
+  function drawDrops(game, ui) {
+    for (const d of game.drops) {
+      const leaving = ENERGY_LIFETIME - d.landed;
+      c.globalAlpha = leaving < 2.5 ? 0.45 + 0.4 * Math.sin(d.landed * 14) : 1;    // blinks before it goes
+      at(d.x, d.y, CELL / 100, () => drawEnergy(c, 21, d.age));
+      c.globalAlpha = 1;
+    }
+    for (const f of ui.flying) {                      // collected energy flying to the counter
+      const t = f.t / 0.4, e = t * t;
+      c.save(); c.translate(f.x + (88 - f.x) * e, f.y + (50 - f.y) * e); drawEnergy(c, 24 - 6 * t, 0); c.restore();
+    }
+  }
+
+  function drawPieces(dt) {
+    for (const p of pieces) {
+      p.life -= dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 900 * dt; p.turn += p.spin * dt;
+      if (p.y > p.floor) { p.y = p.floor; p.vy *= -0.35; p.vx *= 0.6; p.spin *= 0.5; }
+      c.save();
+      c.globalAlpha = Math.min(1, p.life * 2.5);
+      c.translate(p.x, p.y); c.rotate(p.turn);
+      box(c, p.color, -p.w / 2, -p.h / 2, p.w, p.h, 3, p.w > 8 ? 3 : 0);
+      c.restore();
+    }
+    for (let i = pieces.length - 1; i >= 0; i--) if (pieces[i].life <= 0) pieces.splice(i, 1);
+  }
+
+  return {
+    // Throw parts into the air at (x, row): used when something falls apart.
+    scatter(x, row, colors, count, size) {
+      const [sx, sy] = toScreen(x, row + 0.4);
+      for (let i = 0; i < count; i++) {
+        pieces.push({
+          x: sx + (Math.random() - 0.5) * 40, y: sy + (Math.random() - 0.5) * 60, floor: sy + 55,
+          vx: (Math.random() - 0.3) * 260, vy: -120 - Math.random() * 260, turn: Math.random() * 6, spin: (Math.random() - 0.5) * 16,
+          w: size * (0.5 + Math.random()), h: size * (0.4 + Math.random() * 0.6), color: colors[i % colors.length], life: 0.9 + Math.random() * 0.5
+        });
+      }
+    },
+    clearPieces() { pieces.length = 0; },
+
+    draw(game, ui, dt) {
+      if (!background) drawBackground();
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.drawImage(background, 0, 0);
+      c.setTransform(scale, 0, 0, scale, 0, 0);
+      drawBoard(game, ui);
+      drawPieces(dt);
+      drawTop(game, ui);
+      drawDrops(game, ui);
+
+      if (ui.banner > 0) {
+        c.globalAlpha = Math.min(1, ui.banner * 2);
+        text(ui.bannerText, WIDTH / 2, 410, 76, "#ffe27a", "center", 14);
+        c.globalAlpha = 1;
+      }
+      if (ui.overlay) {
+        c.fillStyle = "rgba(9,14,30,0.8)"; c.fillRect(0, 0, WIDTH, HEIGHT);
+        text(ui.overlay.title, WIDTH / 2, ui.overlay.cast ? 190 : 300, 92, ui.overlay.color || "#8ff3ff", "center", 14);
+        if (ui.overlay.cast) SHOOTER_ORDER.forEach((kind, i) => {
+          c.save(); c.translate(WIDTH / 2 + (i - 2.5) * 140, 345); c.scale(1.2, 1.2); drawShooter(c, kind, IDLE); c.restore();
+        });
+        ui.overlay.lines.forEach((line, i) =>
+          text(line, WIDTH / 2, (ui.overlay.cast ? 470 : 400) + i * 40, i ? 22 : 30, i ? "#b9c7ea" : "#ffffff"));
+      }
+    }
+  };
+}

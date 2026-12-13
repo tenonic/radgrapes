@@ -1,0 +1,34 @@
+// All the numbers that decide how the game plays. Change them here.
+// Distances are in squares, times in seconds.
+
+const ROWS = 4;
+const COLS = 8;
+
+const START_ENERGY = 150;
+const ENERGY_VALUE = 25;          // how much one piece of energy gives
+const SKY_ENERGY_EVERY = 8.5;     // energy rains from the sky this often
+const ENERGY_LIFETIME = 14;       // a landed piece disappears after this long
+const ENERGY_FALL_SPEED = 1.1;    // squares per second
+
+const SHOT_DAMAGE = 20;           // the basic shooter's damage; others compare to it
+const SHOT_SPEED = 5;
+
+// The shooters, in the order they appear at the top of the screen.
+//   health   how much punching it can take
+//   every    seconds between attacks (or between making energy)
+const SHOOTERS = {
+  lid:    { name: "Lid",    cost: 50,  health: 300, every: 9 },
+  basic:  { name: "Basic",  cost: 100, health: 300, every: 1.5, damage: SHOT_DAMAGE },
+  boxer:  { name: "Boxer",  cost: 150, health: 450, every: 1.0, damage: SHOT_DAMAGE * 2, reach: 2 },
+  double: { name: "Double", cost: 200, health: 300, every: 1.5, damage: SHOT_DAMAGE },
+  laser:  { name: "Laser",  cost: 300, health: 300, every: 1.5, damage: SHOT_DAMAGE * 2 },
+  big:    { name: "Big",    cost: 350, health: 400, every: 0.5, damage: SHOT_DAMAGE }
+};
+const SHOOTER_ORDER = ["lid", "basic", "boxer", "double", "laser", "big"];
+
+// The robots.
+//   armor   part of the health that is armor; it falls off when that much is gone
+const ROBOTS = {
+  basic: { health: 160, armor: 0,   speed: 0.15, punchEvery: 1.6, punchDamage: 40 },
+  tough: { health: 400, armor: 240, speed: 0.15, punchEvery: 1.6, punchDamage: 40 }
+};
