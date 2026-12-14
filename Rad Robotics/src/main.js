@@ -165,6 +165,6 @@ function frame(now) {
 game = createGame(0);
 ui.overlay = {
   title: "RAD ROBOTICS", cast: true,
-  lines: ["Click to play", "Click the falling energy, then pick a shooter and put it on a square.", "Don't let any robot reach the left side!", "1–6: pick a shooter     Esc: cancel or pause     M: sound on/off"]
+  lines: ["Click to play", "Click the falling energy, then pick a shooter and put it on a square.", "Don't let any robot reach the left side!", "1–9: pick a shooter     Esc: cancel or pause     M: sound on/off"]
 };
 requestAnimationFrame(frame);

@@ -10,7 +10,7 @@ function createGame(levelIndex, emit = () => {}) {
     state: "playing",          // "playing", "won" or "lost"
     time: 0,
     energy: START_ENERGY,
-    shooters: [], robots: [], shots: [], beams: [], drops: [],
+    shooters: [], robots: [], shots: [], beams: [], blasts: [], drops: [],
     spawns: [], totalRobots: 0, beaten: 0,
     loser: null                // the robot that got through
   };
@@ -96,6 +96,24 @@ function createGame(levelIndex, emit = () => {}) {
     emit("shoot", s);
   }
 
+  // A shot reaches a robot.
+  function land(shot, r) {
+    const def = SHOOTERS[shot.kind];
+    if (def.blast) {                  // rockets hit everything close by, also in the rows next to it
+      g.blasts.push({ x: r.x, row: shot.row, size: def.blast, age: 0 });
+      emit("explode", shot);
+      for (const o of g.robots) {
+        if (Math.abs(o.row - shot.row) <= 1 && Math.abs(o.x - r.x) <= def.blast && onPlatform(o)) hitRobot(o, shot.damage);
+      }
+      return;
+    }
+    hitRobot(r, shot.damage);
+    if (def.slowFor) {
+      if (r.slow <= 0) emit("freeze", r);
+      r.slow = def.slowFor;
+    }
+  }
+
   // ---- One step of time ----
 
   function updateShooter(s, dt) {
@@ -116,10 +134,11 @@ function createGame(levelIndex, emit = () => {}) {
       const r = target(s, def.reach);
       if (r) {
         hitRobot(r, def.damage);
+        r.push += def.knockback;        // knocks it backward, toward where it came from
         emit("punch", r);
       }
     }
-    if (s.timer > 0) return;
+    if (s.timer > 0 || s.kind === "shield") return;
 
     if (s.kind === "lid") {
       s.timer = def.every;
@@ -149,6 +168,17 @@ function createGame(levelIndex, emit = () => {}) {
 
   function updateRobot(r, dt) {
     r.hurt = Math.max(0, r.hurt - dt);
+    if (r.push > 0) {                   // sliding backward from a boxer's punch
+      const slide = Math.min(r.push, KNOCKBACK_SPEED * dt);
+      r.push -= slide;
+      r.x = Math.min(COLS + 0.8, r.x + slide);
+      r.punching = false;
+      return;
+    }
+    if (r.slow > 0) {
+      r.slow -= dt;
+      dt *= SLOWED;
+    }
     const s = g.shooters.find((o) => o.row === r.row && o.health > 0 && Math.abs(r.x - middle(o)) < 0.55);
     r.punching = !!s;
     if (!s) {
@@ -178,7 +208,7 @@ function createGame(levelIndex, emit = () => {}) {
     while (g.spawns.length && g.spawns[0].at <= g.time) {
       const { kind, row, big } = g.spawns.shift();
       const def = ROBOTS[kind];
-      g.robots.push({ kind, def, row, x: COLS + 0.8, health: def.health, walk: Math.random() * 5, hurt: 0, punching: false, punchTimer: 0 });
+      g.robots.push({ kind, def, row, x: COLS + 0.8, health: def.health, walk: Math.random() * 5, hurt: 0, punching: false, punchTimer: 0, slow: 0, push: 0 });
       if (big) emit("bigWave");
     }
 
@@ -201,13 +231,16 @@ function createGame(levelIndex, emit = () => {}) {
       shot.x += SHOT_SPEED * dt;
       const r = g.robots.find((o) => o.row === shot.row && o.health > 0 && shot.x > o.x - 0.28 && shot.x < o.x + 0.45);
       if (r) {
-        hitRobot(r, shot.damage);
+        land(shot, r);
         shot.done = true;
       }
     }
     g.shots = g.shots.filter((s) => !s.done && s.x < COLS + 0.6);
     for (const b of g.beams) b.age += dt;
     g.beams = g.beams.filter((b) => b.age < 0.25);
+
+    for (const b of g.blasts) b.age += dt;
+    g.blasts = g.blasts.filter((b) => b.age < 0.35);
 
     g.robots = g.robots.filter((r) => r.health > 0);
     for (const r of g.robots) updateRobot(r, dt);

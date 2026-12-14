@@ -153,6 +153,46 @@ const SHOOTER_ART = {
     shape(c, "#6f4bc4", () => { c.moveTo(-18, -34); c.lineTo(-8, -50); c.lineTo(2, -38); c.closePath(); });
   },
 
+  // Can't shoot: it hides behind a thick metal shield, which cracks as it gets punched.
+  shield(c, s) {
+    stand(c, "#5b7189");
+    ball(c, "#86a0bb", -10, -10, 27, 26);
+    eyes(c, -20, -14, 15, 5.5);
+    stroke(c, INK, 3, [[-18, 1], [-6, 1]]);
+    box(c, "#d6dfeb", 8, -44, 25, 84, 9);
+    box(c, "#ffcf5a", 14, -36, 13, 68, 5, 3);
+    for (const y of [-28, -2, 24]) ball(c, "#6b778c", 20.5, y, 3, 3, 0);
+    const left = (s.health ?? 1600) / 1600;
+    if (left < 0.66) stroke(c, INK, 3, [[32, -30], [22, -18], [27, -9], [15, 0]]);
+    if (left < 0.33) stroke(c, INK, 3, [[10, 30], [20, 18], [16, 10], [31, 6]]);
+  },
+
+  // Fires ice that slows robots down. It wears a woolly scarf and icicles.
+  freezer(c, s) {
+    stand(c, "#5aa9d6");
+    barrel(c, 16, -8, 34, 20, recoil(s), "#ffffff");
+    ball(c, "#cdefff", -3, -11, 30, 28);
+    for (const [x, h] of [[-20, 12], [-8, 17], [4, 12]]) shape(c, "#ffffff", () => { c.moveTo(x - 7, -31); c.lineTo(x, -31 - h); c.lineTo(x + 7, -31); c.closePath(); }, 3);
+    eyes(c, -10, -13);
+    box(c, "#e5484d", -27, 8, 48, 11, 5);
+    box(c, "#e5484d", -25, 13, 12, 20, 4);
+  },
+
+  // Fires rockets that explode. A spare rocket sticks out of its launcher when loaded.
+  rocket(c, s) {
+    const loaded = s.action > 1 || s.timer <= 0;
+    stand(c, "#8b2f5c");
+    ball(c, "#d9548f", -4, -5, 30, 27);
+    eyes(c, -8, -4);
+    c.save();
+    c.translate(-recoil(s), 0);
+    if (loaded) { c.save(); c.translate(38, -31); drawRocket(c, false); c.restore(); }
+    box(c, "#4c5a78", -30, -43, 60, 24, 6);
+    box(c, "#ffe27a", -20, -43, 8, 24, 0, 3);
+    box(c, "#39455f", 24, -46, 9, 30, 3);
+    c.restore();
+  },
+
   big(c, s) {
     const kick = recoil(s);
     stand(c, "#c9622a");
@@ -170,6 +210,14 @@ const SHOOTER_ART = {
     box(c, "#c9622a", -24, -49, 30, 9, 4);
   }
 };
+function drawRocket(c, flying) {
+  if (flying) {
+    const f = 14 + Math.random() * 12;
+    shape(c, "#ff9d3b", () => { c.moveTo(-14, -6); c.lineTo(-14 - f, 0); c.lineTo(-14, 6); c.closePath(); }, 0);
+  }
+  box(c, "#f4f6fb", -16, -7, 24, 14, 3, 3);
+  shape(c, "#ff4d5e", () => { c.moveTo(8, -7); c.quadraticCurveTo(21, -4, 22, 0); c.quadraticCurveTo(21, 4, 8, 7); c.closePath(); }, 3);
+}
 function recoil(s) { return s.action < 0.15 ? (1 - s.action / 0.15) * 7 : 0; }
 
 function drawShooter(c, kind, s, blocked = false) {
@@ -191,6 +239,7 @@ function drawRobot(c, kind, r) {
   shadow(c, 34);
   c.save();
   c.translate(0, -Math.abs(step) * 2);
+  if (r.push > 0) c.rotate(Math.min(0.22, r.push));       // tips back when it gets punched
   box(c, dark, 4 + step * 7, 14, 13, 27, 3);              // back leg
   box(c, dark, 8, -24, 34, 13, 5);                        // back arm
   box(c, dark, -17 - step * 7, 14, 13, 27, 3);            // front leg
@@ -219,4 +268,12 @@ function drawRobot(c, kind, r) {
   box(c, metal, ax, -14, 38 + punch * 16, 12, 5);
   box(c, "#d9534f", ax - 10, -18, 18, 20, 6);
   c.restore();
+  if (r.slow > 0) {                                       // frozen: ice around its feet, frost on its body
+    shape(c, "rgba(190,236,255,0.85)", () => {
+      [[-36, 43], [-32, 24], [-22, 31], [-12, 16], [0, 28], [12, 18], [22, 30], [32, 22], [36, 43]].forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
+      c.closePath();
+    }, 3);
+    c.fillStyle = "rgba(120,210,255,0.35)";
+    c.beginPath(); c.roundRect(-28, -60, 56, 80, 10); c.fill();
+  }
 }

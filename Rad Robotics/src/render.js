@@ -4,7 +4,7 @@ const WIDTH = 1280, HEIGHT = 720;
 const CELL = 122;                                     // size of a square
 const BOARD_X = 152, BOARD_Y = 168;                   // top left corner of the platform
 const BOARD_W = COLS * CELL, BOARD_H = ROWS * CELL;
-const CARD_X = 176, CARD_Y = 14, CARD_W = 150, CARD_H = 110, CARD_GAP = 8;
+const CARD_X = 176, CARD_Y = 14, CARD_W = 98, CARD_H = 110, CARD_GAP = 7;
 const FONT = '"Trebuchet MS", "Segoe UI", sans-serif';
 
 const cardBox = (i) => ({ x: CARD_X + i * (CARD_W + CARD_GAP), y: CARD_Y, w: CARD_W, h: CARD_H });
@@ -98,12 +98,12 @@ function createRenderer(canvas) {
       c.strokeStyle = chosen ? "#ffe27a" : ui.hoverCard === i ? "#7f9ad0" : "#3a4d7c";
       c.lineWidth = chosen ? 4 : 2; c.stroke();
       c.save(); c.globalAlpha = ready ? 1 : 0.4;
-      c.translate(b.x + 39, b.y + 60); c.scale(0.78, 0.78);
+      c.translate(b.x + 45, b.y + 41); c.scale(0.62, 0.62);
       drawShooter(c, kind, IDLE);
       c.restore();
-      text(def.name, b.x + 115, b.y + 40, 18, ready ? "#ffffff" : "#8d99b8");
-      text(String(def.cost), b.x + 115, b.y + 72, 23, ready ? "#ffd95c" : "#8d8460");
-      text(String(i + 1), b.x + 12, b.y + 14, 13, "#9db0da");
+      text(def.name, b.x + 8, b.y + 97, 13, ready ? "#ffffff" : "#8d99b8", "left");
+      text(String(def.cost), b.x + 91, b.y + 97, 18, ready ? "#ffd95c" : "#8d8460", "right");
+      text(String(i + 1), b.x + 11, b.y + 13, 12, "#9db0da");
     });
 
     text("LEVEL " + (game.level + 1), 1200, 38, 25, "#ffffff");
@@ -159,8 +159,19 @@ function createRenderer(canvas) {
       for (const [w, color] of [[16, "rgba(255,60,85,0.4)"], [8, "#ff3d55"], [3, "#ffe3e6"]]) stroke(c, color, w, [[x, y], [BOARD_X + BOARD_W + 60, y]]);
       c.globalAlpha = 1;
     }
+    for (const b of game.blasts) at(b.x, b.row + 0.45, k, () => {
+      const t = b.age / 0.35;
+      c.globalAlpha = 1 - t;
+      for (const [size, color] of [[1.25, "#ff7a2e"], [0.9, "#ffc94a"], [0.5, "#fff6d0"]]) ball(c, color, 0, 0, 100 * size * (0.35 + 0.65 * Math.sqrt(t)), undefined, 0);
+      c.globalAlpha = 1;
+    });
     // Shots: crackling balls of electricity.
     for (const s of game.shots) {
+      if (s.kind === "rocket") { at(s.x, s.row + 0.28 + Math.min(0.2, s.age * 0.5), k, () => drawRocket(c, true)); continue; }
+      if (s.kind === "freezer") {
+        at(s.x, s.row + 0.43, k, () => { c.rotate(s.age * 7); box(c, "#bfeaff", -10, -10, 20, 20, 4, 3); box(c, "#ffffff", -6, -6, 7, 7, 2, 0); });
+        continue;
+      }
       at(s.x, s.row + (s.kind === "big" ? 0.44 : 0.45), k, () => {
         const color = { basic: "#8ff3ff", double: "#a8ffc6", big: "#ffe27a" }[s.kind];
         c.globalAlpha = 0.3; ball(c, color, 0, 0, 14, 14, 0); c.globalAlpha = 1;
@@ -232,7 +243,7 @@ function createRenderer(canvas) {
         c.fillStyle = "rgba(9,14,30,0.8)"; c.fillRect(0, 0, WIDTH, HEIGHT);
         text(ui.overlay.title, WIDTH / 2, ui.overlay.cast ? 190 : 300, 92, ui.overlay.color || "#8ff3ff", "center", 14);
         if (ui.overlay.cast) SHOOTER_ORDER.forEach((kind, i) => {
-          c.save(); c.translate(WIDTH / 2 + (i - 2.5) * 140, 345); c.scale(1.2, 1.2); drawShooter(c, kind, IDLE); c.restore();
+          c.save(); c.translate(WIDTH / 2 + (i - (SHOOTER_ORDER.length - 1) / 2) * 125, 345); c.scale(1.1, 1.1); drawShooter(c, kind, IDLE); c.restore();
         });
         ui.overlay.lines.forEach((line, i) =>
           text(line, WIDTH / 2, (ui.overlay.cast ? 470 : 400) + i * 40, i ? 22 : 30, i ? "#b9c7ea" : "#ffffff"));

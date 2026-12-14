@@ -19,12 +19,17 @@ const SHOT_SPEED = 5;
 const SHOOTERS = {
   lid:    { name: "Lid",    cost: 50,  health: 300, every: 9 },
   basic:  { name: "Basic",  cost: 100, health: 300, every: 1.5, damage: SHOT_DAMAGE },
-  boxer:  { name: "Boxer",  cost: 150, health: 450, every: 1.0, damage: SHOT_DAMAGE * 2, reach: 2 },
+  boxer:  { name: "Boxer",  cost: 150, health: 450, every: 1.0, damage: SHOT_DAMAGE * 2, reach: 2, knockback: 0.3 },
   double: { name: "Double", cost: 200, health: 300, every: 1.5, damage: SHOT_DAMAGE },
   laser:  { name: "Laser",  cost: 300, health: 300, every: 1.5, damage: SHOT_DAMAGE * 2 },
-  big:    { name: "Big",    cost: 350, health: 400, every: 0.5, damage: SHOT_DAMAGE }
+  big:    { name: "Big",    cost: 350, health: 400, every: 0.5, damage: SHOT_DAMAGE },
+  shield: { name: "Shield", cost: 75,  health: 1600, every: 1 },
+  freezer:{ name: "Freezer", cost: 175, health: 300, every: 1.5, damage: SHOT_DAMAGE, slowFor: 4 },
+  rocket: { name: "Rocket", cost: 275, health: 300, every: 3, damage: 40, blast: 1.1 }
 };
-const SHOOTER_ORDER = ["lid", "basic", "boxer", "double", "laser", "big"];
+const KNOCKBACK_SPEED = 2.5;      // how fast a punched robot slides backward
+const SLOWED = 0.5;               // a frozen robot walks and punches at half speed
+const SHOOTER_ORDER = ["lid", "shield", "basic", "boxer", "freezer", "double", "rocket", "laser", "big"];
 
 // The robots.
 //   armor   part of the health that is armor; it falls off when that much is gone

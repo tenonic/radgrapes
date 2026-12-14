@@ -22,6 +22,11 @@ Instructions for the game, recorded in the order they were given.
 - The basic robot walks slowly. When it overlaps a shooter, it starts punching it slowly.
 - The tough robot has heavy armor and takes many more hits than the basic one.
 - The first version was too hard. Make the game easier.
+- Make more shooters. (Claude picked these three; the user can change them.)
+  - The shield can't shoot. It hides behind a thick metal shield and takes more than 5 times as many punches as the basic shooter. It costs 75 energy.
+  - The freezer fires ice. A frozen robot walks and punches at half speed for 4 seconds. It costs 175 energy.
+  - The rocket shooter fires a rocket every 3 seconds. It explodes and hits every robot close by, also in the rows above and below. It costs 275 energy.
+- The boxer's punches knock the robot backward. (About a third of a square per punch.)
 
 ## Tech and running
 
@@ -31,7 +36,7 @@ Instructions for the game, recorded in the order they were given.
 
 ## Progress
 
-- First playable version: all 6 shooters, both robots, falling energy and 5 levels.
+- First playable version: the first 6 shooters, both robots, falling energy and 5 levels.
 - Choices made by Claude, which the user can change:
   - The platform is 4 rows by 8 columns.
   - The player starts each level with 150 energy. Energy on the floor disappears after 14 seconds.
@@ -40,6 +45,6 @@ Instructions for the game, recorded in the order they were given.
   - The basic robot takes 8 basic hits and the tough robot takes 20. A robot needs at least 8 punches to break a shooter. A robot crosses the platform in a little under a minute. The tough robot's armor falls off partway.
   - Robots fall apart when beaten. The last wave of each level is announced with "BIG WAVE!".
   - After losing, the player retries the same level. After level 5, "YOU WIN!" appears.
-  - Controls: click to collect, pick and place; keys 1-6 pick a shooter; Esc cancels or pauses; P pauses; M turns sound on or off.
+  - Controls: click to collect, pick and place; keys 1-9 pick a shooter; Esc cancels or pauses; P pauses; M turns sound on or off.
 - Made easier after the user's first try: more energy, slower and weaker robots, and fewer, later waves.
 - No music yet.
