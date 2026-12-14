@@ -7,6 +7,9 @@ const BOARD_W = COLS * CELL, BOARD_H = ROWS * CELL;
 const CARD_X = 176, CARD_Y = 14, CARD_W = 98, CARD_H = 110, CARD_GAP = 7;
 const FONT = '"Trebuchet MS", "Segoe UI", sans-serif';
 
+const ENERGY_X = 64;                                  // middle of the energy counter
+const HAMMER_BOX = { x: 118, y: CARD_Y, w: 52, h: CARD_H };
+
 const cardBox = (i) => ({ x: CARD_X + i * (CARD_W + CARD_GAP), y: CARD_Y, w: CARD_W, h: CARD_H });
 const toScreen = (x, y) => [BOARD_X + x * CELL, BOARD_Y + y * CELL];
 
@@ -86,9 +89,18 @@ function createRenderer(canvas) {
 
   function drawTop(game, ui) {
     c.fillStyle = "#1d2945";
-    c.beginPath(); c.roundRect(16, CARD_Y, 144, CARD_H, 10); c.fill();
-    c.save(); c.translate(88, 50); drawEnergy(c, 25, ui.time); c.restore();
-    text(String(game.energy), 88, 101, 30, ui.poor > 0 ? "#ff7b7b" : "#ffffff");
+    c.beginPath(); c.roundRect(16, CARD_Y, 96, CARD_H, 10); c.fill();
+    c.save(); c.translate(ENERGY_X, 50); drawEnergy(c, 25, ui.time); c.restore();
+    text(String(game.energy), ENERGY_X, 101, 30, ui.poor > 0 ? "#ff7b7b" : "#ffffff");
+
+    const h = HAMMER_BOX, holding = ui.selected === "hammer";
+    c.fillStyle = holding ? "#96483d" : "#4a2f45";
+    c.beginPath(); c.roundRect(h.x, h.y, h.w, h.h, 10); c.fill();
+    c.strokeStyle = holding ? "#ffe27a" : ui.hoverHammer ? "#e0a0b0" : "#7a4a63";
+    c.lineWidth = holding ? 4 : 2; c.stroke();
+    c.save(); c.translate(h.x + h.w / 2, h.y + 54); c.rotate(0.25); c.scale(0.68, 0.68); drawHammer(c); c.restore();
+    text("H", h.x + 11, h.y + 13, 12, "#e0b5c5");
+    text("Hammer", h.x + h.w / 2, h.y + 97, 11, "#ffffff");
 
     SHOOTER_ORDER.forEach((kind, i) => {
       const b = cardBox(i), def = SHOOTERS[kind];
@@ -127,12 +139,19 @@ function createRenderer(canvas) {
   function drawBoard(game, ui) {
     const k = CELL / 100;
     // The chosen shooter, see-through, on the square under the mouse.
-    if (ui.selected && ui.cell && game.state === "playing") {
+    if (ui.selected && ui.selected !== "hammer" && ui.cell && game.state === "playing") {
       const { row, col } = ui.cell, ok = game.canPlace(ui.selected, row, col);
       const [x, y] = toScreen(col, row);
       c.fillStyle = ok ? "rgba(140,255,180,0.25)" : "rgba(255,90,90,0.25)";
       c.beginPath(); c.roundRect(x + 2, y + 2, CELL - 4, CELL - 4, 7); c.fill();
       if (ok) { c.globalAlpha = 0.6; at(col + 0.5, row + 0.5, k * 0.95, () => drawShooter(c, ui.selected, IDLE)); c.globalAlpha = 1; }
+    }
+
+    // The hammer marks the shooter it would remove.
+    if (ui.selected === "hammer" && ui.cell && game.shooterAt(ui.cell.row, ui.cell.col)) {
+      const [x, y] = toScreen(ui.cell.col, ui.cell.row);
+      c.fillStyle = "rgba(255,90,90,0.4)";
+      c.beginPath(); c.roundRect(x + 2, y + 2, CELL - 4, CELL - 4, 7); c.fill();
     }
 
     for (let row = 0; row < ROWS; row++) {
@@ -192,8 +211,17 @@ function createRenderer(canvas) {
     }
     for (const f of ui.flying) {                      // collected energy flying to the counter
       const t = f.t / 0.4, e = t * t;
-      c.save(); c.translate(f.x + (88 - f.x) * e, f.y + (50 - f.y) * e); drawEnergy(c, 24 - 6 * t, 0); c.restore();
+      c.save(); c.translate(f.x + (ENERGY_X - f.x) * e, f.y + (50 - f.y) * e); drawEnergy(c, 24 - 6 * t, 0); c.restore();
     }
+  }
+
+  // The hammer in the player's hand, and its swing when it hits.
+  function drawHammerInHand(ui) {
+    const hold = ui.selected === "hammer" && ui.cell;
+    if (!hold && !ui.swing) return;
+    const { row, col } = ui.swing || ui.cell;
+    const turn = ui.swing ? 0.5 - 1.6 * Math.min(1, (0.25 - ui.swing.left) / 0.1) : 0.5;
+    at(col + 0.75, row + 0.45, CELL / 100, () => { c.translate(0, 30); c.rotate(turn); c.translate(0, -30); drawHammer(c); });
   }
 
   function drawPieces(dt) {
@@ -233,6 +261,7 @@ function createRenderer(canvas) {
       drawPieces(dt);
       drawTop(game, ui);
       drawDrops(game, ui);
+      drawHammerInHand(ui);
 
       if (ui.banner > 0) {
         c.globalAlpha = Math.min(1, ui.banner * 2);

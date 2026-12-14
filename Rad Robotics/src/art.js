@@ -210,6 +210,14 @@ const SHOOTER_ART = {
     box(c, "#c9622a", -24, -49, 30, 9, 4);
   }
 };
+// The hammer tool. (0, 0) is the middle of the handle.
+function drawHammer(c) {
+  box(c, "#c98b4e", -6, -18, 12, 58, 5);
+  box(c, "#e5574f", -7, 20, 14, 22, 5);
+  box(c, "#aebaca", -30, -40, 60, 28, 6);
+  box(c, "#dfe7f1", -24, -35, 48, 7, 3, 0);
+}
+
 function drawRocket(c, flying) {
   if (flying) {
     const f = 14 + Math.random() * 12;

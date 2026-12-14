@@ -61,6 +61,7 @@ const SOUNDS = {
   shooterHit: () => { burst("lowpass", 350, 0.12, 0.6); },
   shooterBroken: () => { burst("bandpass", 700, 0.3, 0.6); note("triangle", 400, 100, 0.35, 0.2); },
   place: () => { note("triangle", 300, 520, 0.1, 0.2); burst("lowpass", 600, 0.08, 0.3); },
+  hammer: () => { note("square", 900, 250, 0.12, 0.1); burst("lowpass", 900, 0.2, 0.7); burst("bandpass", 1600, 0.15, 0.3, 0.12); },
   collect: () => { note("sine", 800, 1200, 0.1, 0.18); note("sine", 1200, 1600, 0.14, 0.15, 0.07); },
   makeEnergy: () => { note("sine", 400, 900, 0.2, 0.12); },
   no: () => { note("square", 180, 140, 0.15, 0.08); },

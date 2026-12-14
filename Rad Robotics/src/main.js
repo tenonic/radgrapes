@@ -5,7 +5,9 @@ const renderer = createRenderer(canvas);
 
 const ui = {
   time: 0,
-  selected: null,        // the kind of shooter picked from the cards
+  selected: null,        // the kind of shooter picked from the cards, or "hammer"
+  swing: null,           // the hammer hitting a square: { row, col, left }
+  hoverHammer: false,
   cell: null,            // the square under the mouse: { row, col }
   hoverCard: -1,
   poor: 0,               // the energy number turns red for this long
@@ -26,6 +28,10 @@ function onEvent(name, data) {
   if (name === "armorOff") renderer.scatter(data.x, data.row, ["#c3ccd9", "#e0b83c"], 6, 30);
   if (name === "hit") renderer.scatter(data.x - 0.15, data.row, ["#fff3b0", "#8ff3ff"], 2, 6);
   if (name === "shooterBroken") renderer.scatter(data.col + 0.5, data.row, ["#5d6c8c", "#39455f", "#8ff3ff"], 9, 20);
+  if (name === "hammer") {
+    ui.swing = { row: data.row, col: data.col, left: 0.25 };
+    renderer.scatter(data.col + 0.5, data.row, ["#5d6c8c", "#39455f", "#8ff3ff"], 9, 20);
+  }
   if (name === "bigWave") showBanner("BIG WAVE!", 2.4);
   if (name === "bigWave") music.wild = true;
   if (name === "won" || name === "lost") {
@@ -45,6 +51,7 @@ function startLevel(index) {
   renderer.clearPieces();
   ui.selected = null;
   ui.flying = [];
+  ui.swing = null;
   ui.overlay = null;
   endDelay = 0;
   screen = "playing";
@@ -84,6 +91,9 @@ function pick(i) {
   else if (game.energy < SHOOTERS[kind].cost) tooPoor();
   else ui.selected = kind;
 }
+function pickHammer() {
+  ui.selected = ui.selected === "hammer" ? null : "hammer";
+}
 function tooPoor() {
   ui.poor = 0.5;
   playSound("no");
@@ -97,10 +107,9 @@ function readMouse(e) {
   mouse.y = (e.clientY - r.top) / r.height * HEIGHT;
   const col = Math.floor((mouse.x - BOARD_X) / CELL), row = Math.floor((mouse.y - BOARD_Y) / CELL);
   ui.cell = row >= 0 && row < ROWS && col >= 0 && col < COLS ? { row, col } : null;
-  ui.hoverCard = SHOOTER_ORDER.findIndex((_, i) => {
-    const b = cardBox(i);
-    return mouse.x >= b.x && mouse.x <= b.x + b.w && mouse.y >= b.y && mouse.y <= b.y + b.h;
-  });
+  const over = (b) => mouse.x >= b.x && mouse.x <= b.x + b.w && mouse.y >= b.y && mouse.y <= b.y + b.h;
+  ui.hoverCard = SHOOTER_ORDER.findIndex((_, i) => over(cardBox(i)));
+  ui.hoverHammer = over(HAMMER_BOX);
 }
 function energyUnderMouse() {
   return game.drops.findLast((d) => {
@@ -121,11 +130,15 @@ canvas.addEventListener("pointerdown", (e) => {
   if (game.state !== "playing") return;
 
   if (ui.hoverCard >= 0) return pick(ui.hoverCard);
+  if (ui.hoverHammer) return pickHammer();
   const drop = energyUnderMouse();
   if (drop) {
     const [x, y] = toScreen(drop.x, drop.y);
     ui.flying.push({ x, y, t: 0 });
     game.collect(drop);
+  } else if (ui.selected === "hammer" && ui.cell) {
+    if (game.remove(ui.cell.row, ui.cell.col)) ui.selected = null;
+    else playSound("no");
   } else if (ui.selected && ui.cell) {
     if (game.place(ui.selected, ui.cell.row, ui.cell.col)) ui.selected = null;
     else playSound("no");
@@ -139,6 +152,7 @@ window.addEventListener("keydown", (e) => {
   if (e.repeat || e.metaKey || e.ctrlKey) return;
   const number = Number(e.key);
   if (screen === "playing" && number >= 1 && number <= SHOOTER_ORDER.length) pick(number - 1);
+  if (screen === "playing" && game.state === "playing" && e.code === "KeyH") pickHammer();
   if (e.code === "KeyM") toggleMute();
   if (e.code === "KeyP") setPaused(screen === "playing");
   if (e.key === "Escape") {
@@ -162,9 +176,10 @@ function frame(now) {
     ui.banner = Math.max(0, ui.banner - dt);
     for (const f of ui.flying) f.t += dt;
     ui.flying = ui.flying.filter((f) => f.t < 0.4);
+    if (ui.swing && (ui.swing.left -= dt) <= 0) ui.swing = null;
     if (endDelay > 0 && (endDelay -= dt) <= 0) showEndScreen();
   }
-  const clickable = ui.overlay || ui.hoverCard >= 0 || energyUnderMouse();
+  const clickable = ui.overlay || ui.hoverCard >= 0 || ui.hoverHammer || energyUnderMouse();
   canvas.style.cursor = clickable ? "pointer" : "default";
   renderer.draw(game, ui, dt);
 }
@@ -172,6 +187,6 @@ function frame(now) {
 game = createGame(0);
 ui.overlay = {
   title: "RAD ROBOTICS", cast: true,
-  lines: ["Click to play", "Click the falling energy, then pick a shooter and put it on a square.", "Don't let any robot reach the left side!", "1–9: pick a shooter     Esc: cancel or pause     M: sound and music on/off"]
+  lines: ["Click to play", "Click the falling energy, then pick a shooter and put it on a square.", "Don't let any robot reach the left side!", "1–9: pick a shooter     H: hammer     Esc: cancel or pause     M: sound and music on/off"]
 };
 requestAnimationFrame(frame);

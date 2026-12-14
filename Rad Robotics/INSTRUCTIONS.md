@@ -28,6 +28,8 @@ Instructions for the game, recorded in the order they were given.
   - The rocket shooter fires a rocket every 3 seconds. It explodes and hits every robot close by, also in the rows above and below. It costs 275 energy.
 - The boxer's punches knock the robot backward. (About a third of a square per punch.)
 - Add a song with a feeling similar to "Loonboon" from Plants vs. Zombies. (It must be our own original tune, not a copy.)
+- Add a hammer tool. When the player puts a shooter in the wrong place, they can use it to get rid of it.
+- The hammer gives no energy back.
 
 ## Tech and running
 
@@ -46,6 +48,7 @@ Instructions for the game, recorded in the order they were given.
   - The basic robot takes 8 basic hits and the tough robot takes 20. A robot needs at least 8 punches to break a shooter. A robot crosses the platform in a little under a minute. The tough robot's armor falls off partway.
   - Robots fall apart when beaten. The last wave of each level is announced with "BIG WAVE!".
   - After losing, the player retries the same level. After level 5, "YOU WIN!" appears.
-  - Controls: click to collect, pick and place; keys 1-9 pick a shooter; Esc cancels or pauses; P pauses; M turns sound on or off.
+  - Controls: click to collect, pick and place; keys 1-9 pick a shooter; H picks the hammer; Esc cancels or pauses; P pauses; M turns sound on or off.
 - Made easier after the user's first try: more energy, slower and weaker robots, and fewer, later waves.
+- The hammer is next to the energy counter. Pick it, then click a shooter to remove it. It is free to use and works once per pick (Claude's choice; the user can change it).
 - Music (`src/music.js`): "Bolts and Bounces", an original song. D minor, 168 BPM, fast, bouncy and goofy: oom-pah tuba, marimba, a toy-like lead, robot bleeps and slide whistles. It starts again with each level, waits while paused, stops on a win or loss, and gets extra drums during the big wave. M turns music and sounds off.

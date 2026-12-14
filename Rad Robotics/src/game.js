@@ -65,6 +65,15 @@ function createGame(levelIndex, emit = () => {}) {
     return true;
   };
 
+  // The hammer: takes a shooter away. The energy it cost is not given back.
+  g.remove = (row, col) => {
+    const s = g.shooterAt(row, col);
+    if (!s || g.state !== "playing") return false;
+    g.shooters.splice(g.shooters.indexOf(s), 1);
+    emit("hammer", s);
+    return true;
+  };
+
   g.collect = (drop) => {
     const i = g.drops.indexOf(drop);
     if (i < 0) return;
