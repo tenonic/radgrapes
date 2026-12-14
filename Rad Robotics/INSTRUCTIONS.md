@@ -37,6 +37,7 @@ Instructions for the game, recorded in the order they were given.
 - Add an area where the player types a code. The code "supernova" unlocks another robot for the player, which costs 25, and a new arena.
 - Nova must not appear in the main menu before the code is unlocked.
 - The game doesn't remember the code. Nova and the new arena are locked again every time the game is opened.
+- Remove Levels from the main menu. The levels show up when the player presses Play.
 
 ## Tech and running
 
@@ -59,10 +60,10 @@ Instructions for the game, recorded in the order they were given.
 - Made easier after the user's first try: more energy, slower and weaker robots, and fewer, later waves.
 - The hammer is next to the energy counter. Pick it, then click a shooter to remove it. It is free to use and works once per pick (Claude's choice; the user can change it).
 - The boss (all choices by Claude, which the user can change): a flying robot factory that comes after the last robot of level 5, with a warning first. It covers 2 rows at a time and moves between rows. Each laser hits the first shooter in its row for a bit more than half of a robot's punch. Every few seconds the hatch opens and drops 1 robot. At half health it gets angry: it turns red, acts faster and drops 2 robots. It can't be frozen or knocked back. When it's beaten, the robots on the platform fall apart too.
-- The main menu has buttons for Play, Levels (pick any level; none are locked), Boss Fight, How to Play, and Sound. The pause, win and lose screens have a Main Menu button too. Enter presses the first button, and Esc goes back.
+- The main menu has buttons for Play (pick any level; none are locked), Secret Code, Boss Fight, How to Play, and Sound. The pause, win and lose screens have a Main Menu button too. Enter presses the first button, and Esc goes back.
 - Boss Fight in the menu goes straight to the boss, with 2500 energy and 25 seconds to get ready.
 - The secret code (choices by Claude, which the user can change): "Secret Code" in the main menu. Capital letters don't matter.
   - Nova is a small star robot. It charges up for 5 seconds, then explodes when a robot touches it and is used up. The explosion does 10 times the basic damage, also in the rows above and below. It can be used in every level (key 0).
-  - The Supernova arena is a glass platform in space, in front of an exploding star. It has 9 waves and no boss, and is in the Levels screen after unlocking.
+  - The Supernova arena is a glass platform in space, in front of an exploding star. It has 9 waves and no boss, and shows up after pressing Play once it's unlocked.
 - Boss music: "Full Power", an original song, 190 BPM. It plays higher and with faster drums when the boss is angry.
 - Music (`src/music.js`): "Bolts and Bounces", an original song. D minor, 168 BPM, fast, bouncy and goofy: oom-pah tuba, marimba, a toy-like lead, robot bleeps and slide whistles. It starts again with each level, waits while paused, stops on a win or loss, and gets extra drums during the big wave. M turns music and sounds off.

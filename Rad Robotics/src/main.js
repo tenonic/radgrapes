@@ -98,7 +98,7 @@ function showMenu() {
   endDelay = 0;
   showOverlay({
     title: "RAD ROBOTICS", titleY: 90, castY: 208,
-    buttons: column(295, ["PLAY", () => startLevel(0)], ["LEVELS", showLevels], ["BOSS FIGHT", () => startLevel(BOSS_LEVEL, true)],
+    buttons: column(320, ["PLAY", showLevels], ["BOSS FIGHT", () => startLevel(BOSS_LEVEL, true)],
       ["SECRET CODE", showCode], ["HOW TO PLAY", showHelp], [soundLabel(), switchSound])
   });
 }
@@ -112,7 +112,7 @@ function switchSound() {
 function showLevels() {
   const left = WIDTH / 2 - (NOVA_LEVEL * 140 - 20) / 2;
   showOverlay({
-    title: "LEVELS", titleY: 190,
+    title: "PICK A LEVEL", titleY: 190,
     buttons: [
       ...LEVELS.slice(0, NOVA_LEVEL).map((_, i) => ({ label: String(i + 1), note: i === BOSS_LEVEL ? "BOSS" : "", action: () => startLevel(i), x: left + i * 140, y: 300, w: 120, h: 120, main: true })),
       ...(unlocked ? column(460, ["SUPERNOVA", () => startLevel(NOVA_LEVEL)]) : []),
