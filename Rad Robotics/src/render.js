@@ -4,19 +4,23 @@ const WIDTH = 1280, HEIGHT = 720;
 const CELL = 122;                                     // size of a square
 const BOARD_X = 152, BOARD_Y = 168;                   // top left corner of the platform
 const BOARD_W = COLS * CELL, BOARD_H = ROWS * CELL;
-const CARD_X = 176, CARD_Y = 14, CARD_W = 98, CARD_H = 110, CARD_GAP = 7;
+const CARD_X = 176, CARD_Y = 14, CARD_H = 110, CARD_GAP = 6, CARDS_W = 938;
 const FONT = '"Trebuchet MS", "Segoe UI", sans-serif';
 
 const ENERGY_X = 64;                                  // middle of the energy counter
 const HAMMER_BOX = { x: 118, y: CARD_Y, w: 52, h: CARD_H };
 
-const cardBox = (i) => ({ x: CARD_X + i * (CARD_W + CARD_GAP), y: CARD_Y, w: CARD_W, h: CARD_H });
+// The cards share the space at the top, so they get narrower when there are more of them.
+const cardBox = (i) => {
+  const w = Math.min(98, (CARDS_W + CARD_GAP) / SHOOTER_ORDER.length - CARD_GAP);
+  return { x: CARD_X + i * (w + CARD_GAP), y: CARD_Y, w, h: CARD_H };
+};
 const toScreen = (x, y) => [BOARD_X + x * CELL, BOARD_Y + y * CELL];
 
 function createRenderer(canvas) {
   const c = canvas.getContext("2d");
   const pieces = [];                                  // robot parts and sparks flying around
-  let background = null, scale = 1;
+  let background = null, space = false, scale = 1;
 
   function resize() {
     const fit = Math.min(window.innerWidth / WIDTH, window.innerHeight / HEIGHT);
@@ -39,6 +43,51 @@ function createRenderer(canvas) {
     c.fillText(str, x, y);
   }
 
+  // The Supernova arena: a glass platform in space, in front of an exploding star.
+  function drawSpace(b) {
+    b.fillStyle = "#0b0620"; b.fillRect(0, 0, WIDTH, HEIGHT);
+    for (const [x, y, size, color] of [[700, 420, 620, "255,110,60"], [300, 640, 420, "120,60,220"], [1150, 250, 380, "230,60,150"]]) {
+      const cloud = b.createRadialGradient(x, y, 0, x, y, size);
+      cloud.addColorStop(0, `rgba(${color},0.55)`); cloud.addColorStop(1, `rgba(${color},0)`);
+      b.fillStyle = cloud; b.fillRect(0, 0, WIDTH, HEIGHT);
+    }
+    for (let i = 0; i < 260; i++) {                   // stars
+      b.globalAlpha = 0.3 + Math.random() * 0.7;
+      b.fillStyle = ["#ffffff", "#ffe2b0", "#bcd8ff"][i % 3];
+      b.beginPath(); b.arc(Math.random() * WIDTH, 140 + Math.random() * 580, 0.6 + Math.random() * 1.7, 0, 7); b.fill();
+    }
+    b.globalAlpha = 1;
+    b.save(); b.translate(700, 420);                  // the exploding star: rays, rings and a bright middle
+    for (let i = 0; i < 28; i++) {
+      const a = i * Math.PI / 14, long = i % 2 ? 300 : 430;
+      b.fillStyle = "rgba(255,200,110,0.13)";
+      b.beginPath(); b.moveTo(Math.cos(a - 0.05) * 40, Math.sin(a - 0.05) * 40); b.lineTo(Math.cos(a) * long, Math.sin(a) * long); b.lineTo(Math.cos(a + 0.05) * 40, Math.sin(a + 0.05) * 40); b.fill();
+    }
+    for (const [size, color] of [[250, "rgba(255,120,90,0.35)"], [170, "rgba(255,180,90,0.4)"]]) { b.strokeStyle = color; b.lineWidth = 16; b.beginPath(); b.arc(0, 0, size, 0, 7); b.stroke(); }
+    const core = b.createRadialGradient(0, 0, 0, 0, 0, 130);
+    core.addColorStop(0, "#fff8e0"); core.addColorStop(0.35, "rgba(255,200,100,0.8)"); core.addColorStop(1, "rgba(255,110,60,0)");
+    b.fillStyle = core; b.fillRect(-130, -130, 260, 260);
+    b.restore();
+
+    for (let row = 0; row < ROWS; row++) {
+      for (let col = 0; col < COLS; col++) {          // glass squares
+        const [x, y] = toScreen(col, row), light = (row + col) % 2;
+        b.fillStyle = light ? "rgba(74,52,130,0.72)" : "rgba(48,32,98,0.78)";
+        b.beginPath(); b.roundRect(x + 2, y + 2, CELL - 4, CELL - 4, 12); b.fill();
+        b.strokeStyle = light ? "rgba(255,190,120,0.55)" : "rgba(190,140,255,0.45)"; b.lineWidth = 2; b.stroke();
+      }
+      const y = BOARD_Y + (row + 0.5) * CELL;
+      b.fillStyle = "#2a1a55"; b.beginPath(); b.roundRect(46, y - 47, 92, CELL - 26, 20); b.fill();      // doors
+      b.fillStyle = "#ff9a5a"; b.beginPath(); b.roundRect(54, y - 39, 76, CELL - 42, 14); b.fill();
+      b.fillStyle = "#c95b4a"; b.fillRect(90, y - 39, 4, CELL - 42);
+      for (const [size, color] of [[1, "#ff5fa8"], [0.78, "#7a2fd0"], [0.5, "#1a0838"]]) {               // portals
+        b.fillStyle = color; b.beginPath(); b.ellipse(1210, y, 46 * size, 54 * size, 0, 0, 7); b.fill();
+      }
+    }
+    b.fillStyle = "#120a2a"; b.fillRect(0, 0, WIDTH, 138);
+    b.fillStyle = "#6a3f9e"; b.fillRect(0, 136, WIDTH, 3);
+  }
+
   // Everything that never moves is drawn once and kept.
   function drawBackground() {
     background = document.createElement("canvas");
@@ -46,6 +95,7 @@ function createRenderer(canvas) {
     background.height = canvas.height;
     const b = background.getContext("2d");
     b.scale(scale, scale);
+    if (space) return drawSpace(b);
     b.fillStyle = "#18233d";
     b.fillRect(0, 0, WIDTH, HEIGHT);
     // Circuit lines on the floor around the platform.
@@ -110,12 +160,13 @@ function createRenderer(canvas) {
       c.strokeStyle = chosen ? "#ffe27a" : ui.hoverCard === i ? "#7f9ad0" : "#3a4d7c";
       c.lineWidth = chosen ? 4 : 2; c.stroke();
       c.save(); c.globalAlpha = ready ? 1 : 0.4;
-      c.translate(b.x + 45, b.y + 41); c.scale(0.62, 0.62);
+      c.translate(b.x + b.w / 2 - 3, b.y + 41); c.scale(0.62, 0.62);
       drawShooter(c, kind, IDLE);
       c.restore();
-      text(def.name, b.x + 8, b.y + 97, 13, ready ? "#ffffff" : "#8d99b8", "left");
-      text(String(def.cost), b.x + 91, b.y + 97, 18, ready ? "#ffd95c" : "#8d8460", "right");
-      text(String(i + 1), b.x + 11, b.y + 13, 12, "#9db0da");
+      const small = b.w < 94 ? 1.5 : 0;
+      text(def.name, b.x + 7, b.y + 97, 13 - small, ready ? "#ffffff" : "#8d99b8", "left");
+      text(String(def.cost), b.x + b.w - 6, b.y + 97, 18 - small, ready ? "#ffd95c" : "#8d8460", "right");
+      text(String((i + 1) % 10), b.x + 11, b.y + 13, 12, "#9db0da");
     });
 
     if (game.boss) {                                  // the boss's health, under the platform
@@ -125,7 +176,7 @@ function createRenderer(canvas) {
       if (part > 0) { c.fillStyle = game.boss.angry ? "#ff4d4d" : "#b07cff"; c.beginPath(); c.roundRect(BOARD_X + 80, 690, (BOARD_W - 88) * part, 16, 5); c.fill(); }
     }
 
-    text("LEVEL " + (game.level + 1), 1200, 38, 25, "#ffffff");
+    text(levelName(game.level), 1200, 38, game.level === NOVA_LEVEL ? 21 : 25, "#ffffff");
     const done = game.beaten / game.totalRobots;
     c.fillStyle = "#26355a"; c.beginPath(); c.roundRect(1134, 62, 132, 16, 8); c.fill();
     if (done > 0) { c.fillStyle = "#7ee081"; c.beginPath(); c.roundRect(1134, 62, Math.max(16, 132 * done), 16, 8); c.fill(); }
@@ -198,7 +249,7 @@ function createRenderer(canvas) {
     for (const b of game.blasts) at(b.x, b.row + 0.45, k, () => {
       const t = b.age / 0.35;
       c.globalAlpha = 1 - t;
-      for (const [size, color] of [[1.25, "#ff7a2e"], [0.9, "#ffc94a"], [0.5, "#fff6d0"]]) ball(c, color, 0, 0, 100 * size * (0.35 + 0.65 * Math.sqrt(t)), undefined, 0);
+      for (const [size, color] of [[1.25, "#ff7a2e"], [0.9, "#ffc94a"], [0.5, "#fff6d0"]]) ball(c, color, 0, 0, 100 * size * (b.size || 1) * (0.35 + 0.65 * Math.sqrt(t)), undefined, 0);
       c.globalAlpha = 1;
     });
     // Shots: crackling balls of electricity.
@@ -280,6 +331,7 @@ function createRenderer(canvas) {
     clearPieces() { pieces.length = 0; },
 
     draw(game, ui, dt) {
+      if (space !== (game.level === NOVA_LEVEL)) { space = !space; background = null; }
       if (!background) drawBackground();
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.drawImage(background, 0, 0);
@@ -303,6 +355,13 @@ function createRenderer(canvas) {
           c.save(); c.translate(WIDTH / 2 + (i - (SHOOTER_ORDER.length - 1) / 2) * 125, o.castY); c.scale(1.1, 1.1); drawShooter(c, kind, IDLE); c.restore();
         });
         (o.lines || []).forEach((line, i) => text(line, WIDTH / 2, o.linesY + i * 46, i ? 22 : 30, i ? "#b9c7ea" : "#ffffff"));
+        if (o.show) { c.save(); c.translate(WIDTH / 2, o.showY); c.scale(2, 2); drawShooter(c, o.show, { ...IDLE, age: ui.time }); c.restore(); }
+        if (o.code !== undefined) {                   // the box where the code is typed
+          const x = WIDTH / 2 + (o.wrong > 0 ? Math.sin(o.wrong * 50) * 12 : 0);
+          c.fillStyle = "#0d1428"; c.beginPath(); c.roundRect(x - 270, 300, 540, 84, 14); c.fill();
+          c.strokeStyle = o.wrong > 0 ? "#ff6b5e" : "#ffcf5a"; c.lineWidth = 4; c.stroke();
+          text(o.code + (ui.time % 1 < 0.5 ? "_" : " "), x, 343, 46, "#ffffff");
+        }
         for (const b of o.buttons) drawButton(b, b === ui.hoverButton);
       }
     }

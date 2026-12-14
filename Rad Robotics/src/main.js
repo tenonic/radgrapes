@@ -16,6 +16,8 @@ const ui = {
   overlay: null,         // the menu, pause, win and lose screens
   hoverButton: null      // the menu button under the mouse
 };
+const SECRET_CODE = "SUPERNOVA";
+let unlocked = false;    // not saved: locked again every time the game opens
 const mouse = { x: 0, y: 0 };
 let screen = "menu";     // "menu", "playing", "paused", "won", "lost" or "finished"
 let levelIndex = 0;
@@ -35,6 +37,7 @@ function onEvent(name, data) {
     ui.swing = { row: data.row, col: data.col, left: 0.25 };
     renderer.scatter(data.col + 0.5, data.row, ["#5d6c8c", "#39455f", "#8ff3ff"], 9, 20);
   }
+  if (name === "nova") renderer.scatter(data.col + 0.5, data.row, ["#ffb23f", "#ffe89a", "#ff5fa8"], 14, 18);
   if (name === "bigWave") showBanner("BIG WAVE!", 2.4);
   if (name === "bigWave") music.wild = true;
   if (name === "bossWarning") {
@@ -71,7 +74,7 @@ function startLevel(index, bossOnly = false) {
   ui.overlay = null;
   endDelay = 0;
   screen = "playing";
-  showBanner("LEVEL " + (index + 1), 2);
+  showBanner(levelName(index), 2);
   music.play(SONG);
 }
 
@@ -94,9 +97,9 @@ function showMenu() {
   Object.assign(ui, { selected: null, flying: [], swing: null, banner: 0 });
   endDelay = 0;
   showOverlay({
-    title: "RAD ROBOTICS", titleY: 110, castY: 250,
-    buttons: column(350, ["PLAY", () => startLevel(0)], ["LEVELS", showLevels], ["BOSS FIGHT", () => startLevel(BOSS_LEVEL, true)],
-      ["HOW TO PLAY", showHelp], [soundLabel(), switchSound])
+    title: "RAD ROBOTICS", titleY: 90, castY: 208,
+    buttons: column(295, ["PLAY", () => startLevel(0)], ["LEVELS", showLevels], ["BOSS FIGHT", () => startLevel(BOSS_LEVEL, true)],
+      ["SECRET CODE", showCode], ["HOW TO PLAY", showHelp], [soundLabel(), switchSound])
   });
 }
 const soundLabel = () => muted ? "SOUND: OFF" : "SOUND: ON";
@@ -107,15 +110,56 @@ function switchSound() {
 }
 
 function showLevels() {
-  const left = WIDTH / 2 - (LEVELS.length * 140 - 20) / 2;
+  const left = WIDTH / 2 - (NOVA_LEVEL * 140 - 20) / 2;
   showOverlay({
     title: "LEVELS", titleY: 190,
     buttons: [
-      ...LEVELS.map((_, i) => ({ label: String(i + 1), note: i === BOSS_LEVEL ? "BOSS" : "", action: () => startLevel(i), x: left + i * 140, y: 300, w: 120, h: 120, main: true })),
-      { ...column(500, ["BACK", showMenu])[0], main: false, back: true }
+      ...LEVELS.slice(0, NOVA_LEVEL).map((_, i) => ({ label: String(i + 1), note: i === BOSS_LEVEL ? "BOSS" : "", action: () => startLevel(i), x: left + i * 140, y: 300, w: 120, h: 120, main: true })),
+      ...(unlocked ? column(460, ["SUPERNOVA", () => startLevel(NOVA_LEVEL)]) : []),
+      { ...column(unlocked ? 540 : 500, ["BACK", showMenu])[0], main: false, back: true }
     ]
   });
 }
+// ---- The secret code ----
+
+function showCode() {
+  showOverlay({
+    title: "SECRET CODE", titleY: 170, code: "", wrong: 0,
+    linesY: 420, lines: ["Type the code, then press Enter"],
+    buttons: column(480, ["UNLOCK", tryCode], ["BACK", showMenu])
+  });
+  ui.overlay.buttons[1].back = true;
+}
+function typeCode(key) {
+  const o = ui.overlay;
+  if (key === "Backspace") o.code = o.code.slice(0, -1);
+  else if (/^[a-z0-9]$/i.test(key) && o.code.length < 14) o.code += key.toUpperCase();
+  else return false;
+  return true;
+}
+function tryCode() {
+  const o = ui.overlay;
+  if (o.code !== SECRET_CODE) {
+    o.code = "";
+    o.wrong = 0.4;                     // the box shakes
+    o.lines = ["That's not it. Try again!"];
+    playSound("no");
+    return;
+  }
+  unlockSupernova();
+  playSound("unlock");
+  showOverlay({
+    title: "UNLOCKED!", color: "#ffcf5a", titleY: 120, show: "nova", showY: 275,
+    linesY: 400, lines: ["New shooter: Nova, for 25 energy", "It charges up for 5 seconds, then explodes when a robot touches it.", "New arena: Supernova"],
+    buttons: column(540, ["PLAY SUPERNOVA", () => startLevel(NOVA_LEVEL)], ["MAIN MENU", showMenu])
+  });
+}
+function unlockSupernova() {
+  if (unlocked) return;
+  unlocked = true;
+  SHOOTER_ORDER.push("nova");
+}
+
 function showHelp() {
   showOverlay({
     title: "HOW TO PLAY", titleY: 130, linesY: 230,
@@ -137,9 +181,9 @@ function showEndScreen() {
   if (game.state === "lost") {
     screen = "lost";
     showOverlay({ title: "A ROBOT GOT IN!", color: "#ff7b6b", buttons: column(370, ["TRY AGAIN", again], menu) });
-  } else if (levelIndex === LEVELS.length - 1) {
+  } else if (levelIndex >= BOSS_LEVEL) {
     screen = "finished";
-    showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 150, castY: 300, linesY: 420, lines: ["You beat the boss!"], buttons: column(480, menu, ["PLAY AGAIN", again]) });
+    showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 150, castY: 300, linesY: 420, lines: [levelIndex === NOVA_LEVEL ? "You beat the Supernova arena!" : "You beat the boss!"], buttons: column(480, menu, ["PLAY AGAIN", again]) });
   } else {
     screen = "won";
     showOverlay({ title: "LEVEL " + (levelIndex + 1) + " CLEAR!", color: "#7ee081", buttons: column(370, ["NEXT LEVEL", () => startLevel(levelIndex + 1)], menu) });
@@ -231,7 +275,8 @@ canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
 window.addEventListener("keydown", (e) => {
   if (e.repeat || e.metaKey || e.ctrlKey) return;
-  const number = Number(e.key);
+  const number = e.key === "0" ? 10 : Number(e.key);
+  if (ui.overlay && ui.overlay.code !== undefined && typeCode(e.key)) return e.preventDefault();
   if (screen === "playing" && number >= 1 && number <= SHOOTER_ORDER.length) pick(number - 1);
   if (screen === "playing" && game.state === "playing" && e.code === "KeyH") pickHammer();
   if (e.code === "KeyM") switchSound();
@@ -254,6 +299,7 @@ function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
   ui.time += dt;
+  if (ui.overlay && ui.overlay.wrong > 0) ui.overlay.wrong -= dt;
   if (screen === "playing") {
     game.update(dt);
     ui.poor = Math.max(0, ui.poor - dt);

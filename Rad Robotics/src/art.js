@@ -218,6 +218,39 @@ function drawHammer(c) {
   box(c, "#dfe7f1", -24, -35, 48, 7, 3, 0);
 }
 
+// Nova: a little star robot. Dim and sleepy while it charges up, glowing when it's ready.
+SHOOTER_ART.nova = (c, s) => {
+  const ready = !s.kind || s.timer <= 0, pulse = ready ? 1 + Math.sin(s.age * 6) * 0.06 : 0.88;
+  stand(c, ready ? "#d8557f" : "#6b5a78");
+  c.save();
+  c.translate(0, -14);
+  if (ready) {
+    const glow = c.createRadialGradient(0, 0, 10, 0, 0, 56);
+    glow.addColorStop(0, "rgba(255,190,90,0.75)");
+    glow.addColorStop(1, "rgba(255,90,160,0)");
+    c.fillStyle = glow;
+    c.fillRect(-56, -56, 112, 112);
+  }
+  c.scale(pulse, pulse);
+  const star = (size) => () => {
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5, r = size * (i % 2 ? 0.6 : 1);
+      c[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r);
+    }
+    c.closePath();
+  };
+  shape(c, ready ? "#ffb23f" : "#8a7896", star(38));
+  shape(c, ready ? "#ffe89a" : "#a594b0", star(25), 0);
+  if (ready) {
+    eyes(c, -8, -3);
+    c.beginPath(); c.arc(1, 7, 6, 0.2, Math.PI - 0.2); c.strokeStyle = INK; c.lineWidth = 3; c.stroke();
+  } else {
+    for (const x of [-9, 9]) stroke(c, INK, 3, [[x - 5, -2], [x + 5, -2]]);
+    stroke(c, INK, 3, [[-3, 9], [3, 9]]);
+  }
+  c.restore();
+};
+
 function drawRocket(c, flying) {
   if (flying) {
     const f = 14 + Math.random() * 12;

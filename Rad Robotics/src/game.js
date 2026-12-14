@@ -68,7 +68,7 @@ function createGame(levelIndex, emit = () => {}) {
     g.energy -= def.cost;
     g.shooters.push({
       kind, row, col, health: def.health,
-      timer: kind === "lid" ? def.every / 2 : 0.4,
+      timer: kind === "lid" ? def.every / 2 : kind === "nova" ? def.every : 0.4,
       action: 0,          // seconds since the last attack started, for drawing
       reachTo: 0, second: 0, hurt: 0, age: 0
     });
@@ -134,17 +134,22 @@ function createGame(levelIndex, emit = () => {}) {
     emit("shoot", s);
   }
 
+  // Hits everything close by, also in the rows next to it.
+  function explode(x, row, def, size = 1) {
+    g.blasts.push({ x, row, size, age: 0 });
+    const reachesBoss = [-1, 0, 1].some((d) => bossCovers(row + d));
+    for (const o of g.robots) {
+      if (Math.abs(o.row - row) <= 1 && Math.abs(o.x - x) <= def.blast && onPlatform(o)) hitRobot(o, def.damage);
+    }
+    if (reachesBoss && Math.abs(g.boss.x - x) <= def.blast) hitRobot(g.boss, def.damage, row);
+  }
+
   // A shot reaches a robot.
   function land(shot, r) {
     const def = SHOOTERS[shot.kind];
-    if (def.blast) {                  // rockets hit everything close by, also in the rows next to it
-      g.blasts.push({ x: r.x, row: shot.row, size: def.blast, age: 0 });
+    if (def.blast) {                  // rockets explode
+      explode(r.x, shot.row, def);
       emit("explode", shot);
-      for (const o of g.robots) {
-        if (Math.abs(o.row - shot.row) <= 1 && Math.abs(o.x - r.x) <= def.blast && onPlatform(o)) hitRobot(o, shot.damage);
-      }
-      const reachesBoss = [-1, 0, 1].some((d) => bossCovers(shot.row + d));
-      if (reachesBoss && Math.abs(g.boss.x - r.x) <= def.blast) hitRobot(g.boss, shot.damage, shot.row);
       return;
     }
     hitRobot(r, shot.damage, shot.row);
@@ -180,6 +185,14 @@ function createGame(levelIndex, emit = () => {}) {
     }
     if (s.timer > 0 || s.kind === "shield") return;
 
+    if (s.kind === "nova") {            // charged up: explodes when a robot touches it, and is used up
+      s.timer = 0;
+      if (!g.robots.some((r) => r.row === s.row && r.health > 0 && !r.fall && Math.abs(r.x - middle(s)) < 0.7)) return;
+      s.health = 0;
+      explode(middle(s), s.row, def, 1.4);
+      emit("nova", s);
+      return;
+    }
     if (s.kind === "lid") {
       s.timer = def.every;
       s.action = 0;

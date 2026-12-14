@@ -70,6 +70,8 @@ const SOUNDS = {
   bossDrop: () => { burst("lowpass", 300, 0.2, 0.7, 0.35); },
   bossAngry: () => { note("sawtooth", 110, 330, 0.7, 0.2); burst("lowpass", 900, 0.6, 0.6); },
   bossGone: () => { burst("lowpass", 500, 1.2, 1); note("sine", 140, 30, 1, 0.5); },
+  nova: () => { burst("lowpass", 1200, 0.7, 1); note("sine", 220, 35, 0.6, 0.45); note("triangle", 2400, 500, 0.5, 0.12); },
+  unlock: () => { [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => note("triangle", f, f, 0.4, 0.16, i * 0.09)); burst("highpass", 5000, 1, 0.15, 0.5); },
   click: () => { note("triangle", 500, 750, 0.08, 0.2); },
   no: () => { note("square", 180, 140, 0.15, 0.08); },
   bigWave: () => { for (let i = 0; i < 3; i++) note("sawtooth", 330, 440, 0.3, 0.1, i * 0.4); },
