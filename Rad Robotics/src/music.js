@@ -1,6 +1,9 @@
-// The music: an original song, "Bolts and Bounces", made in code (no music file).
-// D minor, 168 beats per minute: an oom-pah tuba, plucky marimba, a nasal toy lead,
+// The music: two original songs, made in code (no music files).
+//
+// "Bolts and Bounces" plays in the levels: D minor, 168 beats per minute, an oom-pah tuba, plucky marimba, a nasal toy lead,
 // robot bleeps and slide whistles.
+// "Full Power" plays during the boss fight: 190 beats per minute, with a driving bass and big
+// drums. It hits at full strength right away, drops to almost nothing, and builds up again.
 //
 // How it's written: every bar has 8 slots (eighth notes). "." is a rest and "-" holds the
 // note before it. Each bar also has a chord, which the tuba and the "pah" chords follow.
@@ -44,10 +47,45 @@ const SONG = {
     ["tune", ["marimba", "toy"]], ["bleeps", ["bleep"]], ["sunny", ["marimba", "toy"]]
   ]
 };
+
+// The third part of each line is how strong that section is: 1 is the quiet build-up,
+// 2 is full drums, 3 adds running notes on top.
+const BOSS_SONG = {
+  beatsPerMinute: 190,
+  boss: true,
+  sections: {
+    charge: [
+      ["Dm", "D5 D5 . D5 F5 . E5 D5"],
+      ["Dm", "D5 D5 . D5 Ab5 - G5 F5"],
+      ["Bb", "D5 D5 . D5 F5 . E5 D5"],
+      ["A7", "C#5 . E5 . G5 F5 E5 C#5"]
+    ],
+    chase: [
+      ["Dm", "A5 - - F5 D5 . F5 A5"],
+      ["Bb", "Bb5 - - A5 F5 . D5 F5"],
+      ["C", "C6 - - Bb5 G5 . E5 G5"],
+      ["A7", "A5 - C#6 - E6 - - ."],
+      ["Dm", "D6 - - A5 F5 . A5 D6"],
+      ["Bb", "D6 - C6 Bb5 F5 . Bb5 D6"],
+      ["Gm", "Bb5 - A5 G5 D5 . G5 Bb5"],
+      ["A7", "A5 G5 E5 C#5 E5 G5 A5 C#6"]
+    ],
+    build: [
+      ["Dm", "D4 . . D4 . . F4 ."],
+      ["Dm", "D4 . . D4 . . Ab4 G4"],
+      ["Gm", "G4 . . G4 . . Bb4 ."],
+      ["A7", "A4 . C#5 . E5 . G5 ."]
+    ]
+  },
+  order: [
+    ["charge", ["brass"], 2], ["charge", ["brass", "toy"], 3], ["chase", ["toy", "brass"], 3],
+    ["build", ["marimba"], 1], ["charge", ["brass", "toy"], 3], ["chase", ["bleep", "brass"], 3]
+  ]
+};
 // Each chord: the tuba's two notes, then the notes of the "pah" chord.
 const CHORDS = {
   Dm: ["D2", "A2", "F4", "A4"], Gm: ["G2", "D2", "G4", "Bb4"], A7: ["A2", "E2", "G4", "C#5"],
-  Bb: ["Bb2", "F2", "F4", "Bb4"], F: ["F2", "C2", "F4", "A4"], C7: ["C2", "G2", "E4", "Bb4"]
+  Bb: ["Bb2", "F2", "F4", "Bb4"], F: ["F2", "C2", "F4", "A4"], C7: ["C2", "G2", "E4", "Bb4"], C: ["C2", "G2", "E4", "G4"]
 };
 
 // "C#5" → how fast the note vibrates.
@@ -57,17 +95,19 @@ function pitch(name) {
   return 440 * 2 ** ((step + 12 * octave - 57) / 12);
 }
 
-// The whole song as a flat list of bars.
-const BARS = SONG.order.flatMap(([section, players]) =>
-  SONG.sections[section].map(([chord, notes], i, all) => ({ chord, notes: notes.split(" "), players, last: i === all.length - 1 })));
-const SLOT = 60 / SONG.beatsPerMinute / 2;       // seconds per eighth note
+// Works out a song's flat list of bars, and the seconds per slot.
+for (const song of [SONG, BOSS_SONG]) {
+  song.bars = song.order.flatMap(([section, players, power = 2]) =>
+    song.sections[section].map(([chord, notes], i, all) => ({ chord, notes: notes.split(" "), players, power, at: i, last: i === all.length - 1 })));
+  song.slot = 60 / song.beatsPerMinute / 2;
+}
 
 const music = {
-  timer: null, slot: 0, next: 0, bus: null,
-  wild: false,                                   // extra drums during the big wave
+  song: SONG, timer: null, slot: 0, next: 0, bus: null,
+  wild: false,                                   // extra drums in the big wave; the angry boss also plays higher
 
   // One note. `bend` slides the pitch, `cutoff` makes it duller.
-  play(type, frequency, t, length, volume, { bend = 1, cutoff = 6000 } = {}) {
+  tone(type, frequency, t, length, volume, { bend = 1, cutoff = 6000 } = {}) {
     const osc = audio.createOscillator(), gain = audio.createGain(), filter = audio.createBiquadFilter();
     osc.type = type;
     osc.frequency.setValueAtTime(frequency, t);
@@ -95,36 +135,84 @@ const music = {
 
   // Everything that plays in one slot.
   playSlot(index, t) {
-    const bar = BARS[Math.floor(index / 8) % BARS.length], s = index % 8;
-    const [low, high, ...pah] = CHORDS[bar.chord];
+    const { bars } = this.song, bar = bars[Math.floor(index / 8) % bars.length], s = index % 8;
+    if (this.song.boss) {
+      this.bossBand(bar, s, t);
+      this.tune(bar, s, t, this.wild ? 2 ** (2 / 12) : 1);
+    } else {
+      this.band(bar, s, t);
+      this.tune(bar, s, t);
+    }
+  },
+
+  // The band of "Bolts and Bounces".
+  band(bar, s, t) {
+    const SLOT = this.song.slot, [low, high, ...pah] = CHORDS[bar.chord];
 
     // Tuba on beats 1 and 3, chords on 2 and 4.
-    if (s % 4 === 0) this.play("triangle", pitch(s ? high : low), t, 0.26, 0.5, { cutoff: 900 });
-    if (s % 4 === 2) for (const n of pah) this.play("square", pitch(n), t, 0.09, 0.045, { cutoff: 2200 });
+    if (s % 4 === 0) this.tone("triangle", pitch(s ? high : low), t, 0.26, 0.5, { cutoff: 900 });
+    if (s % 4 === 2) for (const n of pah) this.tone("square", pitch(n), t, 0.09, 0.045, { cutoff: 2200 });
 
     // Drums: boom, clack, and a woodblock pattern.
-    if (s % 4 === 0) this.play("sine", 130, t, 0.16, 0.55, { bend: 0.35 });
+    if (s % 4 === 0) this.tone("sine", 130, t, 0.16, 0.55, { bend: 0.35 });
     if (s % 4 === 2) this.tap(t, "bandpass", 1700, 0.09, 0.3);
     if (s % 2) this.tap(t, "highpass", 8000, 0.03, 0.1);
-    if (s === 3 || s === 6) this.play("sine", s === 3 ? 1050 : 800, t, 0.05, 0.12);
+    if (s === 3 || s === 6) this.tone("sine", s === 3 ? 1050 : 800, t, 0.05, 0.12);
     if (this.wild) for (const half of [0, 0.5]) this.tap(t + half * SLOT, "highpass", 6000, 0.03, 0.12);
     if (bar.last && s >= 6) for (const half of [0, 0.5]) this.tap(t + half * SLOT, "bandpass", 1500, 0.07, 0.25);
+    // A slide whistle at the end of each section.
+    if (bar.last && s === 4) this.tone("sine", 500, t, SLOT * 3.6, 0.1, { bend: 3 });
+  },
 
-    // The tune.
-    const name = bar.notes[s];
+  // The band of "Full Power".
+  bossBand(bar, s, t) {
+    const SLOT = this.song.slot, lift = this.wild ? 2 ** (2 / 12) : 1;
+    const [low, , ...chord] = CHORDS[bar.chord], root = pitch(low) * lift;
+    // Loud from the first beat; the build-up starts soft and grows bar by bar.
+    if (s === 0) this.bus.gain.setValueAtTime(bar.power === 1 ? 0.3 + bar.at * 0.15 : 1.2, t);
+    if (bar.power === 1) {
+      // Almost silent: a heartbeat, then a drum roll that gets louder and faster.
+      if (s === 0 || s === 1) this.tone("sine", 110, t, 0.2, 0.6, { bend: 0.4 });
+      if (s === 0) this.tone("sawtooth", root, t, SLOT * 7, 0.12, { cutoff: 300 + bar.at * 250 });
+      if (bar.at >= 2) for (const part of bar.last ? [0, 0.5] : [0]) this.tap(t + part * SLOT, "bandpass", 1500, 0.08, 0.08 + (bar.at - 2) * 0.12 + s * 0.015);
+      if (bar.last && s === 0) this.tone("sawtooth", 150, t, SLOT * 8, 0.09, { bend: 8, cutoff: 3000 });
+      return;
+    }
+    if (s === 0 && bar.at === 0) {                                   // a crash when a section begins
+      this.tap(t, "highpass", 3500, 1.1, 0.35);
+      this.tone("sine", 90, t, 0.5, 0.5, { bend: 0.4 });
+    }
+    // Bass on every slot, jumping up an octave.
+    this.tone("sawtooth", root * (s % 2 ? 2 : 1), t, SLOT * 0.85, 0.2, { cutoff: s % 4 === 0 ? 1400 : 700 });
+    // Chord stabs off the beat.
+    if (s === 0 || s === 3 || s === 6) for (const n of chord) this.tone("sawtooth", pitch(n) * lift, t, 0.13, 0.055, { cutoff: 2600 });
+    // Drums.
+    if (s % 2 === 0) this.tone("sine", 150, t, 0.14, 0.6, { bend: 0.3 });
+    if (s % 4 === 2) { this.tap(t, "bandpass", 1500, 0.14, 0.5); this.tone("triangle", 240, t, 0.09, 0.2, { bend: 0.6 }); }
+    for (const part of this.wild ? [0, 0.5] : [0]) this.tap(t + part * SLOT, "highpass", 8000, 0.03, 0.13);
+    if (bar.last && s >= 4) for (const part of [0, 0.5]) this.tone("sine", 420 - (s - 4 + part) * 70, t + part * SLOT, 0.12, 0.28, { bend: 0.6 });
+    // Running notes: the chord, twice as fast.
+    if (bar.power === 3) for (const part of [0, 1]) {
+      const step = (s * 2 + part) % 3;
+      this.tone("square", (step === 2 ? root * 8 : pitch(chord[step]) * 2) * lift ** (step === 2 ? 0 : 1), t + part * SLOT / 2, 0.06, 0.03, { cutoff: 4000 });
+    }
+  },
+
+  // The tune, on the instruments that carry it. `lift` plays it higher.
+  tune(bar, s, t, lift = 1) {
+    const SLOT = this.song.slot, name = bar.notes[s];
     if (name !== "." && name !== "-") {
       let slots = 1;
       while (bar.notes[s + slots] === "-") slots++;
-      const f = pitch(name), long = slots * SLOT;
+      const f = pitch(name) * lift, long = slots * SLOT;
       if (bar.players.includes("marimba")) {
-        this.play("sine", f, t, 0.28, 0.26);
-        this.play("sine", f * 4, t, 0.06, 0.07);
+        this.tone("sine", f, t, 0.28, 0.26);
+        this.tone("sine", f * 4, t, 0.06, 0.07);
       }
-      if (bar.players.includes("toy")) this.play("sawtooth", f, t, long * 0.85, 0.075, { cutoff: 2600 });
-      if (bar.players.includes("bleep")) this.play("square", f, t, long * 0.6, 0.075, { bend: 1.06, cutoff: 3500 });
+      if (bar.players.includes("toy")) this.tone("sawtooth", f, t, long * 0.85, 0.075, { cutoff: 2600 });
+      if (bar.players.includes("bleep")) this.tone("square", f, t, long * 0.6, 0.075, { bend: 1.06, cutoff: 3500 });
+      if (bar.players.includes("brass")) for (const off of [0.995, 1.006]) this.tone("sawtooth", f / 2 * off, t, long * 0.9, 0.11, { cutoff: 2000 });
     }
-    // A slide whistle at the end of each section.
-    if (bar.last && s === 4) this.play("sine", 500, t, SLOT * 3.6, 0.1, { bend: 3 });
   },
 
   connect() {
@@ -137,15 +225,24 @@ const music = {
     if (this.next < audio.currentTime) this.next = audio.currentTime + 0.05;
     while (this.next < audio.currentTime + 0.2) {
       this.playSlot(this.slot++, this.next);
-      this.next += SLOT;
+      this.next += this.song.slot;
     }
   },
 
-  // start(true) begins the song again; start() carries on from where it stopped.
-  start(fromTop = false) {
+  // Plays a song from the beginning, right away, cutting off the one before it.
+  play(song) {
     if (!audio) return;
-    if (!this.bus) this.connect();
-    if (fromTop) { this.slot = 0; this.wild = false; }
+    if (this.bus) this.bus.disconnect();
+    this.connect();
+    this.song = song;
+    this.slot = 0;
+    this.next = 0;
+    this.wild = false;
+    this.start();
+  },
+  // Carries on from where the music stopped.
+  start() {
+    if (!audio || !this.bus) return;
     clearInterval(this.timer);
     this.timer = setInterval(() => this.tick(), 40);
     this.tick();

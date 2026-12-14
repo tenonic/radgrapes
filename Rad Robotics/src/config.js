@@ -37,3 +37,14 @@ const ROBOTS = {
   basic: { health: 160, armor: 0,   speed: 0.15, punchEvery: 1.6, punchDamage: 40 },
   tough: { health: 400, armor: 240, speed: 0.15, punchEvery: 1.6, punchDamage: 40 }
 };
+
+// The boss. It hovers on the right and covers two rows at a time.
+//   angryAt   below this part of its health it gets faster and drops more robots
+const BOSS = {
+  health: 2800, armor: 0, angryAt: 0.5,
+  warning: 10,                    // seconds between the warning and the boss flying in
+  moveSpeed: 0.9,
+  shootEvery: 3.8, angryShootEvery: 2.8, boltDamage: 25, boltSpeed: 4,
+  hatchAfter: 6, angryHatchAfter: 5,      // seconds of hovering before the hatch opens
+  robots: ["basic"], angryRobots: ["basic", "basic"]      // what comes out each time
+};

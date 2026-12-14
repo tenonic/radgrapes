@@ -4,6 +4,9 @@
 // Positions: x goes from 0 (left edge of the platform) to COLS (right edge), and
 // row 0 is the top row. Things in a square sit at column + 0.5.
 
+const BOSS_X = COLS - 0.25;       // where the front of the boss hovers
+const ROBOT_FALL = 0.4;           // seconds a robot takes to drop out of the boss
+
 function createGame(levelIndex, emit = () => {}) {
   const g = {
     level: levelIndex,
@@ -12,7 +15,11 @@ function createGame(levelIndex, emit = () => {}) {
     energy: START_ENERGY,
     shooters: [], robots: [], shots: [], beams: [], blasts: [], drops: [],
     spawns: [], totalRobots: 0, beaten: 0,
-    loser: null                // the robot that got through
+    loser: null,               // the robot that got through
+    bolts: [],                 // the boss's laser shots
+    boss: null,
+    bossIn: levelIndex === BOSS_LEVEL ? BOSS.warning : 0,     // seconds until the boss flies in
+    bossWarned: false
   };
   let skyTimer = SKY_ENERGY_EVERY;
 
@@ -35,13 +42,17 @@ function createGame(levelIndex, emit = () => {}) {
   const onPlatform = (r) => r.x < COLS + 0.2;
   g.shooterAt = (row, col) => g.shooters.find((s) => s.row === row && s.col === col);
 
-  // The closest robot in front of a shooter, up to `reach` squares ahead.
+  // Does the boss fill this row right now? Its y is the line between the two rows it covers.
+  const bossCovers = (row) => g.boss && !g.boss.dying && onPlatform(g.boss) && Math.abs(row + 0.5 - g.boss.y) < 0.8;
+
+  // The closest enemy in front of a shooter, up to `reach` squares ahead.
   function target(s, reach = COLS) {
     let best = null;
     for (const r of g.robots) {
       const d = r.x - middle(s);
       if (r.row === s.row && onPlatform(r) && d > -0.4 && d < reach + 0.5 && (!best || r.x < best.x)) best = r;
     }
+    if (bossCovers(s.row) && g.boss.x - middle(s) < reach + 0.5 && (!best || g.boss.x < best.x)) best = g.boss;
     return best;
   }
 
@@ -84,17 +95,35 @@ function createGame(levelIndex, emit = () => {}) {
 
   // ---- Damage ----
 
-  function hitRobot(r, damage) {
+  function hitRobot(r, damage, row) {
     if (r.health <= 0) return;
+    if (r === g.boss) return hitBoss(damage, row);
     const hadArmor = r.health > r.def.health - r.def.armor;
     r.health -= damage;
     r.hurt = 0.12;
     emit("hit", r);
     if (hadArmor && r.def.armor && r.health <= r.def.health - r.def.armor) emit("armorOff", r);
     if (r.health <= 0) {
-      g.beaten++;
+      if (!r.fromBoss) g.beaten++;
       emit("fallApart", r);
     }
+  }
+
+  function hitBoss(damage, row) {
+    const b = g.boss;
+    b.health -= damage;
+    b.hurt = 0.1;
+    emit("hit", { x: b.x, row });
+    if (!b.angry && b.health <= b.def.health * b.def.angryAt) {
+      b.angry = true;
+      emit("bossAngry", b);
+    }
+    if (b.health > 0) return;
+    b.health = 0;
+    b.dying = 2;                      // it blows up for 2 seconds, and its robots fall apart with it
+    g.bolts = [];
+    for (const r of g.robots) hitRobot(r, Infinity);
+    emit("bossDying", b);
   }
 
   function shoot(s) {
@@ -114,10 +143,12 @@ function createGame(levelIndex, emit = () => {}) {
       for (const o of g.robots) {
         if (Math.abs(o.row - shot.row) <= 1 && Math.abs(o.x - r.x) <= def.blast && onPlatform(o)) hitRobot(o, shot.damage);
       }
+      const reachesBoss = [-1, 0, 1].some((d) => bossCovers(shot.row + d));
+      if (reachesBoss && Math.abs(g.boss.x - r.x) <= def.blast) hitRobot(g.boss, shot.damage, shot.row);
       return;
     }
-    hitRobot(r, shot.damage);
-    if (def.slowFor) {
+    hitRobot(r, shot.damage, shot.row);
+    if (def.slowFor && r !== g.boss) {        // the boss is too big to freeze
       if (r.slow <= 0) emit("freeze", r);
       r.slow = def.slowFor;
     }
@@ -142,8 +173,8 @@ function createGame(levelIndex, emit = () => {}) {
       s.punching = false;
       const r = target(s, def.reach);
       if (r) {
-        hitRobot(r, def.damage);
-        r.push += def.knockback;        // knocks it backward, toward where it came from
+        hitRobot(r, def.damage, s.row);
+        if (r !== g.boss) r.push += def.knockback;     // knocks it backward, toward where it came from
         emit("punch", r);
       }
     }
@@ -168,6 +199,7 @@ function createGame(levelIndex, emit = () => {}) {
       for (const r of g.robots) {
         if (r.row === s.row && onPlatform(r) && r.x > middle(s) - 0.4) hitRobot(r, def.damage);
       }
+      if (bossCovers(s.row)) hitRobot(g.boss, def.damage, s.row);
       emit("laser", s);
     } else {
       shoot(s);
@@ -177,6 +209,10 @@ function createGame(levelIndex, emit = () => {}) {
 
   function updateRobot(r, dt) {
     r.hurt = Math.max(0, r.hurt - dt);
+    if (r.fall > 0) {                   // dropping out of the boss
+      r.fall = Math.max(0, r.fall - dt);
+      return;
+    }
     if (r.push > 0) {                   // sliding backward from a boxer's punch
       const slide = Math.min(r.push, KNOCKBACK_SPEED * dt);
       r.push -= slide;
@@ -204,11 +240,108 @@ function createGame(levelIndex, emit = () => {}) {
     r.punchTimer -= dt;
     if (r.punchTimer <= 0) {
       r.punchTimer = r.def.punchEvery;
-      s.health -= r.def.punchDamage;
-      s.hurt = 0.15;
-      emit(s.health <= 0 ? "shooterBroken" : "shooterHit", s);
+      hurtShooter(s, r.def.punchDamage);
     }
   }
+
+  function hurtShooter(s, damage) {
+    s.health -= damage;
+    s.hurt = 0.15;
+    emit(s.health <= 0 ? "shooterBroken" : "shooterHit", s);
+  }
+
+  // ---- The boss ----
+
+  function addRobot(kind, row, x, more) {
+    const def = ROBOTS[kind];
+    g.robots.push({ kind, def, row, x, health: def.health, walk: Math.random() * 5, hurt: 0, punching: false, punchTimer: 0, slow: 0, push: 0, fall: 0, ...more });
+  }
+
+  // It flies in, then repeats: move to other rows, hover, open the hatch and drop robots.
+  function updateBoss(dt) {
+    const b = g.boss, def = b.def;
+    b.age += dt;
+    b.hurt = Math.max(0, b.hurt - dt);
+    b.sinceShot += dt;
+    if (b.dying) {
+      b.dying -= dt;
+      b.popTimer -= dt;
+      if (b.popTimer <= 0 && b.dying > 0.4) {
+        b.popTimer = 0.22;
+        g.blasts.push({ x: b.x + Math.random() * 1.3, row: b.y - 1 + Math.random(), age: 0 });
+        emit("explode", b);
+      }
+      if (b.dying <= 0) {
+        g.boss = null;
+        emit("bossGone", b);
+      }
+      return;
+    }
+    if (b.x > BOSS_X) {
+      b.x = Math.max(BOSS_X, b.x - 1.3 * dt);
+      return;
+    }
+
+    if (b.phase === "move") {
+      const step = def.moveSpeed * dt, d = b.lane - b.y;
+      b.y = Math.abs(d) <= step ? b.lane : b.y + Math.sign(d) * step;
+      if (b.y !== b.lane) return;
+      b.phase = "hover";
+      b.timer = b.angry ? def.angryHatchAfter : def.hatchAfter;
+    }
+    b.timer -= dt;
+    if (b.phase === "hover" && b.timer <= 0) {
+      b.phase = "hatch";
+      b.timer = 2.6;
+      b.load = [...(b.angry ? def.angryRobots : def.robots)];
+      emit("bossHatch", b);
+    }
+    if (b.phase === "hatch") {
+      b.open = Math.min(1, (2.6 - b.timer) / 0.5, Math.max(0, b.timer / 0.4));
+      if (b.load.length && b.timer < 2 - (2 - b.load.length) * 1) {
+        addRobot(b.load.shift(), b.lane, b.x + 0.4, { fall: ROBOT_FALL, fromBoss: true });
+        emit("bossDrop", b);
+      }
+      if (b.timer <= 0) {
+        b.open = 0;
+        b.phase = "move";
+        const others = [1, 2, 3].filter((lane) => lane !== b.lane);
+        b.lane = others[Math.floor(Math.random() * others.length)];
+      }
+    }
+
+    // Lasers: one for each row it covers that has a shooter in it.
+    b.shootTimer -= dt;
+    if (b.shootTimer <= 0) {
+      const rows = [b.y - 1, b.y].filter((row) => g.shooters.some((s) => s.row === row));
+      if (!rows.length) { b.shootTimer = 0; return; }
+      b.shootTimer = b.angry ? def.angryShootEvery : def.shootEvery;
+      b.sinceShot = 0;
+      for (const row of rows) g.bolts.push({ row, x: b.x - 0.3, age: 0 });
+      emit("bossShoot", b);
+    }
+  }
+
+  function updateBolts(dt) {
+    for (const bolt of g.bolts) {
+      bolt.age += dt;
+      bolt.x -= BOSS.boltSpeed * dt;
+      const s = g.shooters.find((o) => o.row === bolt.row && o.health > 0 && Math.abs(bolt.x - middle(o)) < 0.3);
+      if (s) {
+        hurtShooter(s, BOSS.boltDamage);
+        bolt.done = true;
+      }
+    }
+    g.bolts = g.bolts.filter((b) => !b.done && b.x > -0.2);
+  }
+
+  // Skips the robots and goes straight to the boss, with time and energy to get ready.
+  g.skipToBoss = () => {
+    g.spawns = [];
+    g.beaten = g.totalRobots;
+    g.energy = 2500;
+    g.bossIn = 25;
+  };
 
   g.update = (dt) => {
     if (g.state !== "playing") return;
@@ -216,8 +349,7 @@ function createGame(levelIndex, emit = () => {}) {
 
     while (g.spawns.length && g.spawns[0].at <= g.time) {
       const { kind, row, big } = g.spawns.shift();
-      const def = ROBOTS[kind];
-      g.robots.push({ kind, def, row, x: COLS + 0.8, health: def.health, walk: Math.random() * 5, hurt: 0, punching: false, punchTimer: 0, slow: 0, push: 0 });
+      addRobot(kind, row, COLS + 0.8);
       if (big) emit("bigWave");
     }
 
@@ -242,6 +374,9 @@ function createGame(levelIndex, emit = () => {}) {
       if (r) {
         land(shot, r);
         shot.done = true;
+      } else if (bossCovers(shot.row) && shot.x > g.boss.x - 0.2) {
+        land(shot, g.boss);
+        shot.done = true;
       }
     }
     g.shots = g.shots.filter((s) => !s.done && s.x < COLS + 0.6);
@@ -253,9 +388,22 @@ function createGame(levelIndex, emit = () => {}) {
 
     g.robots = g.robots.filter((r) => r.health > 0);
     for (const r of g.robots) updateRobot(r, dt);
+    if (g.boss) updateBoss(dt);
+    updateBolts(dt);
     g.shooters = g.shooters.filter((s) => s.health > 0);
 
-    if (g.state === "playing" && !g.spawns.length && !g.robots.length) {
+    if (g.state !== "playing" || g.spawns.length || g.robots.length || g.boss) return;
+    if (g.bossIn > 0) {
+      if (!g.bossWarned) { g.bossWarned = true; emit("bossWarning"); }
+      g.bossIn -= dt;
+      if (g.bossIn <= 0) {
+        g.boss = {
+          def: BOSS, health: BOSS.health, x: COLS + 3, y: 2, lane: 2, phase: "move", timer: 0, shootTimer: 2, sinceShot: 9,
+          open: 0, load: [], angry: false, dying: 0, popTimer: 0, hurt: 0, age: 0
+        };
+        emit("bossArrives", g.boss);
+      }
+    } else {
       g.state = "won";
       emit("won");
     }

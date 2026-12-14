@@ -13,12 +13,15 @@ const ui = {
   poor: 0,               // the energy number turns red for this long
   banner: 0, bannerText: "",
   flying: [],            // collected energy on its way to the counter
-  overlay: null          // title, pause, win and lose screens
+  overlay: null,         // the menu, pause, win and lose screens
+  hoverButton: null      // the menu button under the mouse
 };
 const mouse = { x: 0, y: 0 };
-let screen = "title";    // "title", "playing", "paused", "won", "lost" or "finished"
+let screen = "menu";     // "menu", "playing", "paused", "won", "lost" or "finished"
 let levelIndex = 0;
 let game = null;
+let musicWasOn = false;
+let practice = false;    // straight to the boss, without the rest of the level
 let endDelay = 0;        // a short wait before the win or lose screen
 
 // What happens on screen when something happens in the game.
@@ -34,6 +37,17 @@ function onEvent(name, data) {
   }
   if (name === "bigWave") showBanner("BIG WAVE!", 2.4);
   if (name === "bigWave") music.wild = true;
+  if (name === "bossWarning") {
+    music.stop();                      // a tense silence, then the boss's song
+    showBanner("WARNING! BOSS!", 3);
+  }
+  if (name === "bossArrives") music.play(BOSS_SONG);
+  if (name === "bossAngry") {
+    music.wild = true;
+    showBanner("IT'S ANGRY!", 1.6);
+  }
+  if (name === "bossDying") music.stop();
+  if (name === "bossGone") for (const x of [0, 0.7, 1.4]) renderer.scatter(data.x + x, data.y - 0.6, ["#a8434c", "#6b2531", "#e8b92f", "#39455f", "#ffd23f"], 16, 40);
   if (name === "won" || name === "lost") {
     endDelay = 1.4;
     music.stop();
@@ -45,9 +59,11 @@ function showBanner(message, seconds) {
   ui.banner = seconds;
 }
 
-function startLevel(index) {
+function startLevel(index, bossOnly = false) {
   levelIndex = index;
+  practice = bossOnly;
   game = createGame(index, onEvent);
+  if (practice) game.skipToBoss();
   renderer.clearPieces();
   ui.selected = null;
   ui.flying = [];
@@ -56,32 +72,90 @@ function startLevel(index) {
   endDelay = 0;
   screen = "playing";
   showBanner("LEVEL " + (index + 1), 2);
-  music.start(true);
+  music.play(SONG);
+}
+
+// ---- Menu screens ----
+
+// Buttons under each other, in the middle of the screen: [label, what it does].
+function column(y, ...items) {
+  return items.map(([label, action], i) => ({ label, action, x: WIDTH / 2 - 150, y: y + i * 62, w: 300, h: 52, main: i === 0 }));
+}
+function showOverlay(overlay) {
+  ui.overlay = overlay;
+  ui.hoverButton = null;
+}
+
+function showMenu() {
+  screen = "menu";
+  music.stop();
+  game = createGame(0);                // an empty platform behind the menu
+  renderer.clearPieces();
+  Object.assign(ui, { selected: null, flying: [], swing: null, banner: 0 });
+  endDelay = 0;
+  showOverlay({
+    title: "RAD ROBOTICS", titleY: 110, castY: 250,
+    buttons: column(350, ["PLAY", () => startLevel(0)], ["LEVELS", showLevels], ["BOSS FIGHT", () => startLevel(BOSS_LEVEL, true)],
+      ["HOW TO PLAY", showHelp], [soundLabel(), switchSound])
+  });
+}
+const soundLabel = () => muted ? "SOUND: OFF" : "SOUND: ON";
+function switchSound() {
+  toggleMute();
+  const button = ui.overlay && ui.overlay.buttons.find((b) => b.action === switchSound);
+  if (button) button.label = soundLabel();
+}
+
+function showLevels() {
+  const left = WIDTH / 2 - (LEVELS.length * 140 - 20) / 2;
+  showOverlay({
+    title: "LEVELS", titleY: 190,
+    buttons: [
+      ...LEVELS.map((_, i) => ({ label: String(i + 1), note: i === BOSS_LEVEL ? "BOSS" : "", action: () => startLevel(i), x: left + i * 140, y: 300, w: 120, h: 120, main: true })),
+      { ...column(500, ["BACK", showMenu])[0], main: false, back: true }
+    ]
+  });
+}
+function showHelp() {
+  showOverlay({
+    title: "HOW TO PLAY", titleY: 130, linesY: 230,
+    lines: [
+      "Don't let any robot reach the left side!",
+      "Click the falling energy to collect it.",
+      "Click a shooter at the top, then click a square to put it there.",
+      "The lid shooter can't shoot, but it makes energy.",
+      "Wrong place? Use the hammer to get rid of a shooter.",
+      "1–9: pick a shooter     H: hammer     Esc: cancel or pause     M: sound on/off"
+    ],
+    buttons: [{ ...column(530, ["BACK", showMenu])[0], back: true }]
+  });
 }
 
 function showEndScreen() {
   ui.selected = null;
+  const again = () => startLevel(levelIndex, practice), menu = ["MAIN MENU", showMenu];
   if (game.state === "lost") {
     screen = "lost";
-    ui.overlay = { title: "A ROBOT GOT IN!", color: "#ff7b6b", lines: ["Click to try level " + (levelIndex + 1) + " again"] };
+    showOverlay({ title: "A ROBOT GOT IN!", color: "#ff7b6b", buttons: column(370, ["TRY AGAIN", again], menu) });
   } else if (levelIndex === LEVELS.length - 1) {
     screen = "finished";
-    ui.overlay = { title: "YOU WIN!", color: "#ffe27a", cast: true, lines: ["You stopped every robot!", "Click to play again"] };
+    showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 150, castY: 300, linesY: 420, lines: ["You beat the boss!"], buttons: column(480, menu, ["PLAY AGAIN", again]) });
   } else {
     screen = "won";
-    ui.overlay = { title: "LEVEL " + (levelIndex + 1) + " CLEAR!", color: "#7ee081", lines: ["Click for level " + (levelIndex + 2)] };
+    showOverlay({ title: "LEVEL " + (levelIndex + 1) + " CLEAR!", color: "#7ee081", buttons: column(370, ["NEXT LEVEL", () => startLevel(levelIndex + 1)], menu) });
   }
 }
 
 function setPaused(on) {
   if (on && screen === "playing") {
     screen = "paused";
+    musicWasOn = !!music.timer;        // it's silent during the boss warning
     music.stop();
-    ui.overlay = { title: "PAUSED", lines: ["Click to keep playing"] };
+    showOverlay({ title: "PAUSED", buttons: column(370, ["KEEP PLAYING", () => setPaused(false)], ["START OVER", () => startLevel(levelIndex, practice)], [soundLabel(), switchSound], ["MAIN MENU", showMenu]) });
   } else if (!on && screen === "paused") {
     screen = "playing";
     ui.overlay = null;
-    if (game.state === "playing") music.start();
+    if (game.state === "playing" && musicWasOn) music.start();
   }
 }
 
@@ -110,6 +184,7 @@ function readMouse(e) {
   const over = (b) => mouse.x >= b.x && mouse.x <= b.x + b.w && mouse.y >= b.y && mouse.y <= b.y + b.h;
   ui.hoverCard = SHOOTER_ORDER.findIndex((_, i) => over(cardBox(i)));
   ui.hoverHammer = over(HAMMER_BOX);
+  ui.hoverButton = ui.overlay ? ui.overlay.buttons.find(over) || null : null;
 }
 function energyUnderMouse() {
   return game.drops.findLast((d) => {
@@ -118,15 +193,21 @@ function energyUnderMouse() {
   });
 }
 
+function press(button) {
+  unlockSound();
+  button.action();
+  playSound("click");
+}
+
 canvas.addEventListener("pointermove", readMouse);
 canvas.addEventListener("pointerdown", (e) => {
   readMouse(e);
   unlockSound();
   if (e.button === 2) { ui.selected = null; return; }
-  if (screen === "title" || screen === "finished") return startLevel(0);
-  if (screen === "lost") return startLevel(levelIndex);
-  if (screen === "won") return startLevel(levelIndex + 1);
-  if (screen === "paused") return setPaused(false);
+  if (ui.overlay) {
+    if (ui.hoverButton) press(ui.hoverButton);
+    return;
+  }
   if (game.state !== "playing") return;
 
   if (ui.hoverCard >= 0) return pick(ui.hoverCard);
@@ -153,10 +234,13 @@ window.addEventListener("keydown", (e) => {
   const number = Number(e.key);
   if (screen === "playing" && number >= 1 && number <= SHOOTER_ORDER.length) pick(number - 1);
   if (screen === "playing" && game.state === "playing" && e.code === "KeyH") pickHammer();
-  if (e.code === "KeyM") toggleMute();
+  if (e.code === "KeyM") switchSound();
+  if (ui.overlay && e.key === "Enter") return press(ui.overlay.buttons[0]);
   if (e.code === "KeyP") setPaused(screen === "playing");
   if (e.key === "Escape") {
-    if (ui.selected) ui.selected = null;
+    const back = ui.overlay && ui.overlay.buttons.find((b) => b.back);
+    if (back) press(back);
+    else if (ui.selected) ui.selected = null;
     else setPaused(screen === "playing");
   }
 });
@@ -179,14 +263,10 @@ function frame(now) {
     if (ui.swing && (ui.swing.left -= dt) <= 0) ui.swing = null;
     if (endDelay > 0 && (endDelay -= dt) <= 0) showEndScreen();
   }
-  const clickable = ui.overlay || ui.hoverCard >= 0 || ui.hoverHammer || energyUnderMouse();
+  const clickable = ui.overlay ? ui.hoverButton : ui.hoverCard >= 0 || ui.hoverHammer || energyUnderMouse();
   canvas.style.cursor = clickable ? "pointer" : "default";
   renderer.draw(game, ui, dt);
 }
 
-game = createGame(0);
-ui.overlay = {
-  title: "RAD ROBOTICS", cast: true,
-  lines: ["Click to play", "Click the falling energy, then pick a shooter and put it on a square.", "Don't let any robot reach the left side!", "1–9: pick a shooter     H: hammer     Esc: cancel or pause     M: sound and music on/off"]
-};
+showMenu();
 requestAnimationFrame(frame);

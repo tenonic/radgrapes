@@ -118,6 +118,13 @@ function createRenderer(canvas) {
       text(String(i + 1), b.x + 11, b.y + 13, 12, "#9db0da");
     });
 
+    if (game.boss) {                                  // the boss's health, under the platform
+      const part = game.boss.health / game.boss.def.health;
+      text("BOSS", BOARD_X + 34, 698, 24, "#ff7b6b", "center", 6);
+      c.fillStyle = INK; c.beginPath(); c.roundRect(BOARD_X + 76, 686, BOARD_W - 80, 24, 8); c.fill();
+      if (part > 0) { c.fillStyle = game.boss.angry ? "#ff4d4d" : "#b07cff"; c.beginPath(); c.roundRect(BOARD_X + 80, 690, (BOARD_W - 88) * part, 16, 5); c.fill(); }
+    }
+
     text("LEVEL " + (game.level + 1), 1200, 38, 25, "#ffffff");
     const done = game.beaten / game.totalRobots;
     c.fillStyle = "#26355a"; c.beginPath(); c.roundRect(1134, 62, 132, 16, 8); c.fill();
@@ -168,9 +175,19 @@ function createRenderer(canvas) {
         });
       }
       for (const r of game.robots) if (r.row === row) {
-        at(r.x, row + 0.53, k * 0.95, () => { flash(r.hurt); drawRobot(c, r.kind, r); });
+        const high = r.fall ? (r.fall / ROBOT_FALL) ** 0.6 * 0.75 : 0;      // still dropping out of the boss
+        at(r.x, row + 0.53 - high, k * 0.95, () => { flash(r.hurt); drawRobot(c, r.kind, r); });
       }
     }
+
+    if (game.boss) {
+      const b = game.boss, shake = b.dying ? (Math.random() - 0.5) * 0.1 : 0;
+      const y = b.y - 0.15 + Math.sin(b.age * 2) * 0.03 + (b.dying ? (2 - b.dying) * 0.15 : 0);
+      at(b.x + 0.65 + shake, y, k, () => { if (b.dying) c.rotate((2 - b.dying) * 0.12); flash(b.hurt); drawBoss(c, b); });
+    }
+    for (const b of game.bolts) at(b.x, b.row + 0.45, k, () => {
+      for (const [w, color] of [[18, "rgba(255,60,85,0.35)"], [10, "#ff3d55"], [4, "#ffe3e6"]]) stroke(c, color, w, [[-20, 0], [16, 0]]);
+    });
 
     for (const b of game.beams) {
       const [x, y] = toScreen(b.x + 0.08, b.row + 0.4);
@@ -224,6 +241,16 @@ function createRenderer(canvas) {
     at(col + 0.75, row + 0.45, CELL / 100, () => { c.translate(0, 30); c.rotate(turn); c.translate(0, -30); drawHammer(c); });
   }
 
+  function drawButton(b, hover) {
+    const lift = hover ? 3 : 0, middle = b.x + b.w / 2, y = b.y - lift;
+    c.fillStyle = INK; c.beginPath(); c.roundRect(b.x - 3, b.y + 2, b.w + 6, b.h + 6, 14); c.fill();     // the edge below
+    c.fillStyle = b.main ? (hover ? "#ffe27a" : "#ffcf5a") : hover ? "#5b7cc4" : "#3d5c96";
+    c.beginPath(); c.roundRect(b.x, y, b.w, b.h, 12); c.fill();
+    c.strokeStyle = INK; c.lineWidth = 4; c.stroke();
+    text(b.label, middle, y + b.h / 2 + 1, b.h > 60 ? 54 : 25, b.main ? INK : "#ffffff");
+    if (b.note) text(b.note, middle, y + b.h - 17, 17, "#c22f3d");
+  }
+
   function drawPieces(dt) {
     for (const p of pieces) {
       p.life -= dt;
@@ -270,12 +297,13 @@ function createRenderer(canvas) {
       }
       if (ui.overlay) {
         c.fillStyle = "rgba(9,14,30,0.8)"; c.fillRect(0, 0, WIDTH, HEIGHT);
-        text(ui.overlay.title, WIDTH / 2, ui.overlay.cast ? 190 : 300, 92, ui.overlay.color || "#8ff3ff", "center", 14);
-        if (ui.overlay.cast) SHOOTER_ORDER.forEach((kind, i) => {
-          c.save(); c.translate(WIDTH / 2 + (i - (SHOOTER_ORDER.length - 1) / 2) * 125, 345); c.scale(1.1, 1.1); drawShooter(c, kind, IDLE); c.restore();
+        const o = ui.overlay;
+        text(o.title, WIDTH / 2, o.titleY || 260, 92, o.color || "#8ff3ff", "center", 14);
+        if (o.castY) SHOOTER_ORDER.forEach((kind, i) => {
+          c.save(); c.translate(WIDTH / 2 + (i - (SHOOTER_ORDER.length - 1) / 2) * 125, o.castY); c.scale(1.1, 1.1); drawShooter(c, kind, IDLE); c.restore();
         });
-        ui.overlay.lines.forEach((line, i) =>
-          text(line, WIDTH / 2, (ui.overlay.cast ? 470 : 400) + i * 40, i ? 22 : 30, i ? "#b9c7ea" : "#ffffff"));
+        (o.lines || []).forEach((line, i) => text(line, WIDTH / 2, o.linesY + i * 46, i ? 22 : 30, i ? "#b9c7ea" : "#ffffff"));
+        for (const b of o.buttons) drawButton(b, b === ui.hoverButton);
       }
     }
   };

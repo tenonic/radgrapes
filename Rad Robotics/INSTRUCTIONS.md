@@ -30,6 +30,10 @@ Instructions for the game, recorded in the order they were given.
 - Add a song with a feeling similar to "Loonboon" from Plants vs. Zombies. (It must be our own original tune, not a copy.)
 - Add a hammer tool. When the player puts a shooter in the wrong place, they can use it to get rid of it.
 - The hammer gives no energy back.
+- Add a boss fight at the end of level 5. The boss shoots laser projectiles at the player's shooters. Its bottom opens, and robots come out of it.
+- Make the song more dynamic and "instant". (Claude took this as: the boss fight gets its own song, which starts at full strength right away and has quiet and loud parts.)
+- The boss was too hard. Make it easier.
+- Add a main menu.
 
 ## Tech and running
 
@@ -51,4 +55,8 @@ Instructions for the game, recorded in the order they were given.
   - Controls: click to collect, pick and place; keys 1-9 pick a shooter; H picks the hammer; Esc cancels or pauses; P pauses; M turns sound on or off.
 - Made easier after the user's first try: more energy, slower and weaker robots, and fewer, later waves.
 - The hammer is next to the energy counter. Pick it, then click a shooter to remove it. It is free to use and works once per pick (Claude's choice; the user can change it).
+- The boss (all choices by Claude, which the user can change): a flying robot factory that comes after the last robot of level 5, with a warning first. It covers 2 rows at a time and moves between rows. Each laser hits the first shooter in its row for a bit more than half of a robot's punch. Every few seconds the hatch opens and drops 1 robot. At half health it gets angry: it turns red, acts faster and drops 2 robots. It can't be frozen or knocked back. When it's beaten, the robots on the platform fall apart too.
+- The main menu has buttons for Play, Levels (pick any level; none are locked), Boss Fight, How to Play, and Sound. The pause, win and lose screens have a Main Menu button too. Enter presses the first button, and Esc goes back.
+- Boss Fight in the menu goes straight to the boss, with 2500 energy and 25 seconds to get ready.
+- Boss music: "Full Power", an original song, 190 BPM. It plays higher and with faster drums when the boss is angry.
 - Music (`src/music.js`): "Bolts and Bounces", an original song. D minor, 168 BPM, fast, bouncy and goofy: oom-pah tuba, marimba, a toy-like lead, robot bleeps and slide whistles. It starts again with each level, waits while paused, stops on a win or loss, and gets extra drums during the big wave. M turns music and sounds off.

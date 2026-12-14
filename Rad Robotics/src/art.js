@@ -285,3 +285,59 @@ function drawRobot(c, kind, r) {
     c.beginPath(); c.roundRect(-28, -60, 56, 80, 10); c.fill();
   }
 }
+
+// ---- The boss ----
+
+// A flying robot factory. (0, 0) is the middle of its body, and its hatch is underneath.
+function drawBoss(c, b) {
+  const charge = b.shootTimer < 0.5 && b.x <= BOSS_X ? 1 - Math.max(0, b.shootTimer) / 0.5 : 0;    // eyes light up before it shoots
+  const kick = b.sinceShot < 0.2 ? (1 - b.sinceShot / 0.2) * 12 : 0;
+  const metal = b.angry ? "#a8434c" : "#7b6aa8", dark = b.angry ? "#6b2531" : "#4d4173";
+
+  for (const x of [-62, 66]) {                            // jets on both sides
+    const flame = 22 + Math.random() * 16;
+    shape(c, "#ff9d3b", () => { c.moveTo(x - 11, 38); c.lineTo(x, 42 + flame); c.lineTo(x + 11, 38); c.closePath(); }, 0);
+    shape(c, "#fff0b0", () => { c.moveTo(x - 5, 38); c.lineTo(x, 40 + flame * 0.55); c.lineTo(x + 5, 38); c.closePath(); }, 0);
+    box(c, "#39455f", x - 14, 22, 28, 20, 5);
+  }
+  // The hatch: light inside, and two doors that swing down.
+  if (b.open > 0) {
+    c.fillStyle = `rgba(255,225,120,${0.45 * b.open})`;
+    c.beginPath(); c.moveTo(-32, 44); c.lineTo(34, 44); c.lineTo(50, 112); c.lineTo(-48, 112); c.closePath(); c.fill();
+  }
+  for (const side of [-1, 1]) {
+    c.save();
+    c.translate(1 + side * 35, 45);
+    c.rotate(-side * b.open * 1.75);
+    box(c, "#e8b92f", side > 0 ? -35 : 0, -5, 35, 10, 2, 3);
+    for (let i = 0; i < 3; i++) { c.fillStyle = INK; c.fillRect((side > 0 ? -31 : 4) + i * 11, -3, 5, 6); }
+    c.restore();
+  }
+  // Two cannons, one for each row.
+  for (const y of [-40, 58]) {
+    if (y > 0) box(c, dark, -80, 10, 16, 50, 4);
+    box(c, "#39455f", -104 + kick, y - 10, 46, 20, 5);
+    box(c, "#ff3d55", -108 + kick, y - 13, 10, 26, 3);
+    if (charge) { c.globalAlpha = charge * 0.8; ball(c, "#ff8c9a", -110 + kick, y, 6 + 10 * charge, undefined, 0); c.globalAlpha = 1; }
+  }
+  box(c, dark, 56, -92, 18, 40, 3);                       // chimneys
+  box(c, dark, 32, -82, 18, 30, 3);
+  box(c, metal, -84, -62, 168, 104, 24, 5);               // body
+  box(c, "rgba(255,255,255,0.22)", -64, -55, 120, 8, 4, 0);
+  box(c, dark, -84, 22, 168, 14, 4, 3);
+  for (const x of [-70, -42, 44, 72]) ball(c, "#c3ccd9", x, 29, 3.5, 3.5, 0);
+  box(c, "#241325", -72, -42, 108, 34, 12);               // face
+  for (const x of [-46, 8]) {
+    ball(c, "#ff4040", x, -24, 12 + charge * 3, 10 + charge * 3, 0);
+    ball(c, charge ? "#ffffff" : "#ffd0a0", x - 3, -24, 4 + charge * 5, undefined, 0);
+  }
+  stroke(c, INK, 7, [[-66, -42], [-32, -31]]);            // angry eyebrows
+  stroke(c, INK, 7, [[28, -42], [-6, -31]]);
+  box(c, "#241325", -58, -2, 80, 18, 5, 3);               // teeth
+  for (let i = 0; i < 6; i++) box(c, "#f4f6fb", -55 + i * 12.5, 0 + (i % 2) * 5, 10, 9, 1, 0);
+  ball(c, "#ffd23f", 60, -14, 13);                        // a spinning gear on its side
+  for (let i = 0; i < 4; i++) {
+    const a = b.age * 3 + i * Math.PI / 4;
+    stroke(c, INK, 3, [[60 - Math.cos(a) * 9, -14 - Math.sin(a) * 9], [60 + Math.cos(a) * 9, -14 + Math.sin(a) * 9]]);
+  }
+}

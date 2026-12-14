@@ -8,3 +8,6 @@ const LEVELS = [
   [[25, 1, 0], [43, 1, 0], [61, 2, 0], [79, 1, 1], [97, 3, 0], [115, 2, 1], [133, 3, 1], [153, 5, 2]],
   [[25, 1, 0], [43, 1, 0], [60, 2, 0], [77, 2, 1], [94, 3, 0], [111, 2, 2], [128, 4, 1], [145, 3, 2], [165, 6, 3]]
 ];
+
+// The level that ends with the boss (0 is level 1). It comes when every robot is beaten.
+const BOSS_LEVEL = 4;
