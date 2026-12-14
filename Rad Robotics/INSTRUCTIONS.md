@@ -27,6 +27,7 @@ Instructions for the game, recorded in the order they were given.
   - The freezer fires ice. A frozen robot walks and punches at half speed for 4 seconds. It costs 175 energy.
   - The rocket shooter fires a rocket every 3 seconds. It explodes and hits every robot close by, also in the rows above and below. It costs 275 energy.
 - The boxer's punches knock the robot backward. (About a third of a square per punch.)
+- Add a song with a feeling similar to "Loonboon" from Plants vs. Zombies. (It must be our own original tune, not a copy.)
 
 ## Tech and running
 
@@ -47,4 +48,4 @@ Instructions for the game, recorded in the order they were given.
   - After losing, the player retries the same level. After level 5, "YOU WIN!" appears.
   - Controls: click to collect, pick and place; keys 1-9 pick a shooter; Esc cancels or pauses; P pauses; M turns sound on or off.
 - Made easier after the user's first try: more energy, slower and weaker robots, and fewer, later waves.
-- No music yet.
+- Music (`src/music.js`): "Bolts and Bounces", an original song. D minor, 168 BPM, fast, bouncy and goofy: oom-pah tuba, marimba, a toy-like lead, robot bleeps and slide whistles. It starts again with each level, waits while paused, stops on a win or loss, and gets extra drums during the big wave. M turns music and sounds off.

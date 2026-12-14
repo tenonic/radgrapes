@@ -27,7 +27,11 @@ function onEvent(name, data) {
   if (name === "hit") renderer.scatter(data.x - 0.15, data.row, ["#fff3b0", "#8ff3ff"], 2, 6);
   if (name === "shooterBroken") renderer.scatter(data.col + 0.5, data.row, ["#5d6c8c", "#39455f", "#8ff3ff"], 9, 20);
   if (name === "bigWave") showBanner("BIG WAVE!", 2.4);
-  if (name === "won" || name === "lost") endDelay = 1.4;
+  if (name === "bigWave") music.wild = true;
+  if (name === "won" || name === "lost") {
+    endDelay = 1.4;
+    music.stop();
+  }
 }
 
 function showBanner(message, seconds) {
@@ -45,6 +49,7 @@ function startLevel(index) {
   endDelay = 0;
   screen = "playing";
   showBanner("LEVEL " + (index + 1), 2);
+  music.start(true);
 }
 
 function showEndScreen() {
@@ -64,10 +69,12 @@ function showEndScreen() {
 function setPaused(on) {
   if (on && screen === "playing") {
     screen = "paused";
+    music.stop();
     ui.overlay = { title: "PAUSED", lines: ["Click to keep playing"] };
   } else if (!on && screen === "paused") {
     screen = "playing";
     ui.overlay = null;
+    if (game.state === "playing") music.start();
   }
 }
 
@@ -165,6 +172,6 @@ function frame(now) {
 game = createGame(0);
 ui.overlay = {
   title: "RAD ROBOTICS", cast: true,
-  lines: ["Click to play", "Click the falling energy, then pick a shooter and put it on a square.", "Don't let any robot reach the left side!", "1–9: pick a shooter     Esc: cancel or pause     M: sound on/off"]
+  lines: ["Click to play", "Click the falling energy, then pick a shooter and put it on a square.", "Don't let any robot reach the left side!", "1–9: pick a shooter     Esc: cancel or pause     M: sound and music on/off"]
 };
 requestAnimationFrame(frame);
