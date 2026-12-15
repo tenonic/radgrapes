@@ -50,7 +50,10 @@ function onEvent(name, data) {
     showBanner("IT'S ANGRY!", 1.6);
   }
   if (name === "bossDying") music.stop();
-  if (name === "bossGone") for (const x of [0, 0.7, 1.4]) renderer.scatter(data.x + x, data.y - 0.6, ["#a8434c", "#6b2531", "#e8b92f", "#39455f", "#ffd23f"], 16, 40);
+  if (name === "bossGone") {
+    const colors = data.def.kind === "star" ? ["#ffcf3f", "#fff09a", "#ff7a3d", "#1b1430", "#ff5fa8"] : ["#a8434c", "#6b2531", "#e8b92f", "#39455f", "#ffd23f"];
+    for (const x of [0, 0.7, 1.4]) renderer.scatter(data.x + x, data.y - 0.6, colors, 16, 40);
+  }
   if (name === "won" || name === "lost") {
     endDelay = 1.4;
     music.stop();
@@ -98,7 +101,7 @@ function showMenu() {
   endDelay = 0;
   showOverlay({
     title: "RAD ROBOTICS", titleY: 90, castY: 208,
-    buttons: column(320, ["PLAY", showLevels], ["BOSS FIGHT", () => startLevel(BOSS_LEVEL, true)],
+    buttons: column(320, ["PLAY", showLevels], ["BOSS FIGHT", showBosses],
       ["SECRET CODE", showCode], ["HOW TO PLAY", showHelp], [soundLabel(), switchSound])
   });
   // The invisible button: the upper left corner, also outside the picture when the window has another shape.
@@ -112,13 +115,16 @@ function switchSound() {
 }
 
 function showLevels() {
-  const left = WIDTH / 2 - (NOVA_LEVEL * 140 - 20) / 2;
+  const left = WIDTH / 2 - (NOVA_LEVEL * 140 - 20) / 2, top = unlocked ? 215 : 300;
+  const square = (i, y, more) => ({ label: String(i - (inSpace(i) ? NOVA_LEVEL : 0) + 1), note: BOSS_LEVELS.includes(i) ? "BOSS" : "",
+    action: () => startLevel(i), x: left + (i % NOVA_LEVEL) * 140, y, w: 120, h: 120, main: true, ...more });
   showOverlay({
-    title: "PICK A LEVEL", titleY: 190,
+    title: "PICK A LEVEL", titleY: unlocked ? 120 : 190,
+    linesY: 385, lines: unlocked ? ["SUPERNOVA"] : [],
     buttons: [
-      ...LEVELS.slice(0, NOVA_LEVEL).map((_, i) => ({ label: String(i + 1), note: i === BOSS_LEVEL ? "BOSS" : "", action: () => startLevel(i), x: left + i * 140, y: 300, w: 120, h: 120, main: true })),
-      ...(unlocked ? column(460, ["SUPERNOVA", () => startLevel(NOVA_LEVEL)]) : []),
-      { ...column(unlocked ? 540 : 500, ["BACK", showMenu])[0], main: false, back: true }
+      ...LEVELS.map((_, i) => i).filter((i) => !inSpace(i)).map((i) => square(i, top)),
+      ...(unlocked ? LEVELS.map((_, i) => i).filter(inSpace).map((i) => square(i, 420, { space: true })) : []),
+      { ...column(unlocked ? 575 : 500, ["BACK", showMenu])[0], main: false, back: true }
     ]
   });
 }
@@ -152,7 +158,7 @@ function tryCode() {
   playSound("unlock");
   showOverlay({
     title: "UNLOCKED!", color: "#ffcf5a", titleY: 120, show: "nova", showY: 275,
-    linesY: 400, lines: ["New shooter: Nova, for 25 energy", "It charges up for 5 seconds, then explodes when a robot touches it.", "New arena: Supernova"],
+    linesY: 400, lines: ["New shooter: Nova, for 25 energy", "It charges up for 5 seconds, then explodes when a robot touches it.", "New arena: Supernova, with 5 more levels"],
     buttons: column(540, ["PLAY SUPERNOVA", () => startLevel(NOVA_LEVEL)], ["MAIN MENU", showMenu])
   });
 }
@@ -169,6 +175,19 @@ function unlockSupernova() {
   if (unlocked) return;
   unlocked = true;
   SHOOTER_ORDER.push("nova");
+}
+
+// Straight to a boss. The Supernova boss can be picked once the code is unlocked.
+function showBosses() {
+  if (!unlocked) return startLevel(BOSS_LEVEL, true);
+  showOverlay({
+    title: "PICK A BOSS", titleY: 190,
+    buttons: [
+      ...column(300, ["ROBOT FACTORY", () => startLevel(BOSS_LEVEL, true)]),
+      { ...column(362, ["SUPERNOVA STAR", () => startLevel(LEVELS.length - 1, true)])[0], space: true },
+      { ...column(450, ["BACK", showMenu])[0], main: false, back: true }
+    ]
+  });
 }
 
 function showHelp() {
@@ -192,12 +211,12 @@ function showEndScreen() {
   if (game.state === "lost") {
     screen = "lost";
     showOverlay({ title: "A ROBOT GOT IN!", color: "#ff7b6b", buttons: column(370, ["TRY AGAIN", again], menu) });
-  } else if (levelIndex >= BOSS_LEVEL) {
+  } else if (levelIndex === BOSS_LEVEL || levelIndex === LEVELS.length - 1) {
     screen = "finished";
-    showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 150, castY: 300, linesY: 420, lines: [levelIndex === NOVA_LEVEL ? "You beat the Supernova arena!" : "You beat the boss!"], buttons: column(480, menu, ["PLAY AGAIN", again]) });
+    showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 150, castY: 300, linesY: 420, lines: [inSpace(levelIndex) ? "You beat the Supernova arena!" : "You beat the boss!"], buttons: column(480, menu, ["PLAY AGAIN", again]) });
   } else {
     screen = "won";
-    showOverlay({ title: "LEVEL " + (levelIndex + 1) + " CLEAR!", color: "#7ee081", buttons: column(370, ["NEXT LEVEL", () => startLevel(levelIndex + 1)], menu) });
+    showOverlay({ title: levelName(levelIndex) + " CLEAR!", color: "#7ee081", buttons: column(370, ["NEXT LEVEL", () => startLevel(levelIndex + 1)], menu) });
   }
 }
 

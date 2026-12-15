@@ -40,6 +40,9 @@ Instructions for the game, recorded in the order they were given.
 - Remove Levels from the main menu. The levels show up when the player presses Play.
 - Add a secret invisible button in the upper left corner of the main menu. It gives the player a new shooter, the Minigun, which costs 350. Clicking a placed Minigun lets the player aim it: hold the mouse on a square and it fires 2 bullets per second there. Clicking it again goes back to normal mode.
 - When the mouse pointer is on the boss, an aimed Minigun aims at the center of the boss, and clicking fires at it.
+- Add more levels in the Supernova arena.
+- The Supernova boss is a big star with cool glasses. It fires a big row of stars at a shooter, and it can dodge.
+- After the code is unlocked, Boss Fight in the main menu also offers the Supernova boss fight.
 
 ## Tech and running
 
@@ -63,10 +66,11 @@ Instructions for the game, recorded in the order they were given.
 - The hammer is next to the energy counter. Pick it, then click a shooter to remove it. It is free to use and works once per pick (Claude's choice; the user can change it).
 - The boss (all choices by Claude, which the user can change): a flying robot factory that comes after the last robot of level 5, with a warning first. It covers 2 rows at a time and moves between rows. Each laser hits the first shooter in its row for a bit more than half of a robot's punch. Every few seconds the hatch opens and drops 1 robot. At half health it gets angry: it turns red, acts faster and drops 2 robots. It can't be frozen or knocked back. When it's beaten, the robots on the platform fall apart too.
 - The main menu has buttons for Play (pick any level; none are locked), Secret Code, Boss Fight, How to Play, and Sound. The pause, win and lose screens have a Main Menu button too. Enter presses the first button, and Esc goes back.
-- Boss Fight in the menu goes straight to the boss, with 2500 energy and 25 seconds to get ready.
+- Boss Fight in the menu goes straight to the boss (or, after the code is unlocked, lets the player pick which boss), with 2500 energy and 25 seconds to get ready.
 - The secret code (choices by Claude, which the user can change): "Secret Code" in the main menu. Capital letters don't matter.
   - Nova is a small star robot. It charges up for 5 seconds, then explodes when a robot touches it and is used up. The explosion does 10 times the basic damage, also in the rows above and below. It can be used in every level (key 0).
-  - The Supernova arena is a glass platform in space, in front of an exploding star. It has 9 waves and no boss, and shows up after pressing Play once it's unlocked.
+  - The Supernova arena is a glass platform in space, in front of an exploding star. It has 5 levels (Supernova 1–5) that get harder, and the boss comes at the end of Supernova 5. They show up in a second row after pressing Play once it's unlocked.
 - The Minigun (choices by Claude, which the user can change): each bullet does twice the basic damage and hits the first robot it touches, in any row. In normal mode it shoots by itself along its row every 1.5 seconds. Only one Minigun can be aimed at a time. Esc, a right click, or picking a shooter or the hammer also stops aiming. It is locked again every time the game is opened.
+- The star boss (choices by Claude, which the user can change): it ends Supernova 5. Each row is 5 stars, fired one after another at one shooter it picks, anywhere on the platform. When a shot or bullet is about to hit it, it zips to other rows, but then it has to wait a few seconds before it can dodge again. It has no hatch: robots keep coming out of the portals during the fight instead. At half health it turns orange and does everything faster.
 - Boss music: "Full Power", an original song, 190 BPM. It plays higher and with faster drums when the boss is angry.
 - Music (`src/music.js`): "Bolts and Bounces", an original song. D minor, 168 BPM, fast, bouncy and goofy: oom-pah tuba, marimba, a toy-like lead, robot bleeps and slide whistles. It starts again with each level, waits while paused, stops on a win or loss, and gets extra drums during the big wave. M turns music and sounds off.

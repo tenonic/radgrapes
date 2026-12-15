@@ -24,7 +24,7 @@ function createGame(levelIndex, emit = () => {}) {
     clicked: false,            // a quick click: fires once, as soon as the minigun is ready
     bolts: [],                 // the boss's laser shots
     boss: null,
-    bossIn: levelIndex === BOSS_LEVEL ? BOSS.warning : 0,     // seconds until the boss flies in
+    bossIn: BOSS_LEVELS.includes(levelIndex) ? BOSS.warning : 0,     // seconds until the boss flies in
     bossWarned: false
   };
   let skyTimer = SKY_ENERGY_EVERY;
@@ -141,10 +141,11 @@ function createGame(levelIndex, emit = () => {}) {
   }
 
   // The middle of the boss's body, and whether a point is on it.
-  g.bossCenter = () => ({ x: g.boss.x + 0.65, y: g.boss.y - 0.15 });
+  g.bossCenter = () => g.boss.def.kind === "star" ? { x: g.boss.x + 0.45, y: g.boss.y } : { x: g.boss.x + 0.65, y: g.boss.y - 0.15 };
   g.onBoss = (x, y) => {
     if (!g.boss || g.boss.dying || !onPlatform(g.boss)) return false;
     const m = g.bossCenter();
+    if (g.boss.def.kind === "star") return Math.hypot(x - m.x, y - m.y) < 0.9;
     return x > m.x - 1.05 && x < m.x + 0.95 && y > m.y - 0.85 && y < m.y + 0.5;
   };
 
@@ -364,6 +365,8 @@ function createGame(levelIndex, emit = () => {}) {
       return;
     }
 
+    if (def.kind === "star") return updateStarBoss(b, def, dt);
+
     if (b.phase === "move") {
       const step = def.moveSpeed * dt, d = b.lane - b.y;
       b.y = Math.abs(d) <= step ? b.lane : b.y + Math.sign(d) * step;
@@ -404,9 +407,69 @@ function createGame(levelIndex, emit = () => {}) {
     }
   }
 
+  // The star boss: floats between rows, fires rows of stars, and dodges.
+  function updateStarBoss(b, def, dt) {
+    b.dodgeTimer -= dt;
+    // Dodge: when a shot or bullet is about to hit it, it zips to other rows.
+    const danger = g.shots.some((s) => bossCovers(s.row) && s.x > b.x - 1.6) ||
+      g.bullets.some((s) => Math.hypot(s.x - (b.x + 0.45), s.y - b.y) < 1.7);
+    if (danger && b.dodgeTimer <= 0 && b.phase !== "dodge") {
+      b.dodgeTimer = b.angry ? def.angryDodgeEvery : def.dodgeEvery;
+      b.phase = "dodge";
+      b.lane = b.lane === 1 ? 3 : b.lane === 3 ? 1 : Math.random() < 0.5 ? 1 : 3;
+      emit("bossDodge", b);
+    }
+    const speed = b.phase === "dodge" ? def.dodgeSpeed : def.moveSpeed, step = speed * dt, d = b.lane - b.y;
+    b.y = Math.abs(d) <= step ? b.lane : b.y + Math.sign(d) * step;
+    if (b.y === b.lane && b.phase !== "hover") {
+      b.phase = "hover";
+      b.timer = def.moveEvery;
+    }
+    if (b.phase === "hover" && (b.timer -= dt) <= 0) {
+      b.phase = "move";
+      const others = [1, 2, 3].filter((lane) => lane !== b.lane);
+      b.lane = others[Math.floor(Math.random() * others.length)];
+    }
+
+    // Robots from the portals.
+    if ((b.robotTimer -= dt) <= 0) {
+      b.robotTimer = b.angry ? def.angryRobotEvery : def.robotEvery;
+      b.robots++;
+      addRobot(b.angry && b.robots % 2 ? "tough" : "basic", Math.floor(Math.random() * ROWS), COLS + 0.8, { fromBoss: true });
+    }
+
+    // A row of stars at one shooter, one star after another.
+    if (b.volley.length) {
+      if ((b.volleyTimer -= dt) <= 0) {
+        b.volleyTimer = 0.14;
+        const s = b.volley.shift(), from = g.bossCenter(), dx = middle(s) - from.x, dy = s.row + 0.45 - from.y, long = Math.hypot(dx, dy);
+        g.bolts.push({ star: true, target: s, x: from.x - 0.5, y: from.y, vx: dx / long * def.starSpeed, vy: dy / long * def.starSpeed, age: 0 });
+        b.sinceShot = 0;
+        emit("bossStar", b);
+      }
+    } else if ((b.shootTimer -= dt) <= 0) {
+      if (!g.shooters.length) { b.shootTimer = 0; return; }
+      b.shootTimer = b.angry ? def.angryShootEvery : def.shootEvery;
+      const s = g.shooters[Math.floor(Math.random() * g.shooters.length)];
+      b.volley = Array(def.stars).fill(s);
+      b.volleyTimer = 0;
+    }
+  }
+
   function updateBolts(dt) {
     for (const bolt of g.bolts) {
       bolt.age += dt;
+      if (bolt.star) {                    // stars fly at their shooter, even if it's gone already
+        bolt.x += bolt.vx * dt;
+        bolt.y += bolt.vy * dt;
+        const s = bolt.target;
+        if (s.health > 0 && Math.hypot(bolt.x - middle(s), bolt.y - (s.row + 0.45)) < 0.3) {
+          hurtShooter(s, STAR_BOSS.starDamage);
+          bolt.done = true;
+        }
+        if (bolt.y < -0.5 || bolt.y > ROWS + 0.5) bolt.done = true;
+        continue;
+      }
       bolt.x -= BOSS.boltSpeed * dt;
       const s = g.shooters.find((o) => o.row === bolt.row && o.health > 0 && Math.abs(bolt.x - middle(o)) < 0.3);
       if (s) {
@@ -481,9 +544,10 @@ function createGame(levelIndex, emit = () => {}) {
       if (!g.bossWarned) { g.bossWarned = true; emit("bossWarning"); }
       g.bossIn -= dt;
       if (g.bossIn <= 0) {
+        const def = levelIndex === BOSS_LEVEL ? BOSS : STAR_BOSS;
         g.boss = {
-          def: BOSS, health: BOSS.health, x: COLS + 3, y: 2, lane: 2, phase: "move", timer: 0, shootTimer: 2, sinceShot: 9,
-          open: 0, load: [], angry: false, dying: 0, popTimer: 0, hurt: 0, age: 0
+          def, health: def.health, x: COLS + 3, y: 2, lane: 2, phase: "move", timer: 0, shootTimer: 2, sinceShot: 9,
+          open: 0, load: [], angry: false, volley: [], volleyTimer: 0, dodgeTimer: 0, robotTimer: 4, robots: 0, dying: 0, popTimer: 0, hurt: 0, age: 0
         };
         emit("bossArrives", g.boss);
       }

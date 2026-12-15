@@ -46,10 +46,23 @@ const ROBOTS = {
 // The boss. It hovers on the right and covers two rows at a time.
 //   angryAt   below this part of its health it gets faster and drops more robots
 const BOSS = {
+  kind: "factory",
   health: 2800, armor: 0, angryAt: 0.5,
   warning: 10,                    // seconds between the warning and the boss flying in
   moveSpeed: 0.9,
   shootEvery: 3.8, angryShootEvery: 2.8, boltDamage: 25, boltSpeed: 4,
   hatchAfter: 6, angryHatchAfter: 5,      // seconds of hovering before the hatch opens
   robots: ["basic"], angryRobots: ["basic", "basic"]      // what comes out each time
+};
+
+// The Supernova boss: a big star with cool glasses. It fires a row of stars at one shooter,
+// dodges out of the way of shots, and robots keep coming out of the portals.
+const STAR_BOSS = {
+  kind: "star", health: 2400, armor: 0, angryAt: 0.5,
+  warning: 10, moveSpeed: 0.9, dodgeSpeed: 4.5,
+  moveEvery: 5,                                      // seconds before it floats to other rows
+  shootEvery: 5, angryShootEvery: 3.5,
+  stars: 5, starDamage: 20, starSpeed: 4.5,          // one row of stars: 5 of them, one after another
+  dodgeEvery: 5, angryDodgeEvery: 3.5,               // how soon it can dodge again
+  robotEvery: 8, angryRobotEvery: 5.5                // a robot from a portal
 };

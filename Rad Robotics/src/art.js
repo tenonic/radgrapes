@@ -340,7 +340,52 @@ function drawRobot(c, kind, r) {
   }
 }
 
-// ---- The boss ----
+// ---- The bosses ----
+
+// The Supernova boss: a big star with cool glasses. (0, 0) is its middle.
+function drawStarBoss(c, b) {
+  const charge = b.volley.length ? 1 : b.shootTimer < 0.6 ? 1 - Math.max(0, b.shootTimer) / 0.6 : 0;
+  const gold = b.angry ? "#ff7a3d" : "#ffcf3f", light = b.angry ? "#ffb36b" : "#fff09a";
+  const star = (size, dent) => () => {
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5 + Math.sin(b.age * 1.5) * 0.05, r = size * (i % 2 ? dent : 1);
+      c[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r);
+    }
+    c.closePath();
+  };
+  const glow = c.createRadialGradient(0, 0, 20, 0, 0, 135);
+  glow.addColorStop(0, `rgba(255,220,120,${0.45 + charge * 0.4})`);
+  glow.addColorStop(1, "rgba(255,120,160,0)");
+  c.fillStyle = glow; c.fillRect(-135, -135, 270, 270);
+  if (b.phase === "dodge") for (const x of [-50, 0, 50]) stroke(c, "rgba(255,255,255,0.6)", 5, [[x, b.lane < b.y ? 70 : -70], [x, b.lane < b.y ? 120 : -120]]);
+  shape(c, gold, star(98, 0.52), 6);
+  shape(c, light, star(64, 0.52), 0);
+  // Cool glasses: two dark lenses with a shine, and a bridge.
+  for (const x of [-27, 23]) {
+    box(c, "#1b1430", x - 24, -26, 48, 27, 9, 4);
+    stroke(c, "rgba(255,255,255,0.55)", 4, [[x - 13, -17], [x - 3, -21]]);
+  }
+  stroke(c, INK, 6, [[-4, -18], [0, -21]]);
+  stroke(c, INK, 5, [[-51, -16], [-62, -20]]);
+  stroke(c, INK, 5, [[47, -16], [58, -20]]);
+  if (charge) { c.globalAlpha = charge; for (const x of [-27, 23]) box(c, "#ff5fa8", x - 18, -20, 36, 15, 6, 0); c.globalAlpha = 1; }
+  // A cool, sideways smile.
+  c.beginPath(); c.moveTo(-22, 20); c.quadraticCurveTo(2, 36, 26, 14);
+  c.strokeStyle = INK; c.lineWidth = 6; c.lineCap = "round"; c.stroke();
+}
+
+// One star from the star boss.
+function drawBossStar(c, age) {
+  c.rotate(age * 9);
+  shape(c, "#ffd23f", () => {
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI / 5, r = i % 2 ? 7 : 15;
+      c[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r);
+    }
+    c.closePath();
+  }, 3);
+}
+
 
 // A flying robot factory. (0, 0) is the middle of its body, and its hatch is underneath.
 function drawBoss(c, b) {

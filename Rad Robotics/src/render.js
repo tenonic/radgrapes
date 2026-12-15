@@ -173,10 +173,10 @@ function createRenderer(canvas) {
       const part = game.boss.health / game.boss.def.health;
       text("BOSS", BOARD_X + 34, 698, 24, "#ff7b6b", "center", 6);
       c.fillStyle = INK; c.beginPath(); c.roundRect(BOARD_X + 76, 686, BOARD_W - 80, 24, 8); c.fill();
-      if (part > 0) { c.fillStyle = game.boss.angry ? "#ff4d4d" : "#b07cff"; c.beginPath(); c.roundRect(BOARD_X + 80, 690, (BOARD_W - 88) * part, 16, 5); c.fill(); }
+      if (part > 0) { c.fillStyle = game.boss.angry ? "#ff4d4d" : game.boss.def.kind === "star" ? "#ffcf3f" : "#b07cff"; c.beginPath(); c.roundRect(BOARD_X + 80, 690, (BOARD_W - 88) * part, 16, 5); c.fill(); }
     }
 
-    text(levelName(game.level), 1200, 38, game.level === NOVA_LEVEL ? 21 : 25, "#ffffff");
+    text(levelName(game.level), 1200, 38, inSpace(game.level) ? 18 : 25, "#ffffff");
     const done = game.beaten / game.totalRobots;
     c.fillStyle = "#26355a"; c.beginPath(); c.roundRect(1134, 62, 132, 16, 8); c.fill();
     if (done > 0) { c.fillStyle = "#7ee081"; c.beginPath(); c.roundRect(1134, 62, Math.max(16, 132 * done), 16, 8); c.fill(); }
@@ -241,8 +241,8 @@ function createRenderer(canvas) {
 
     if (game.boss) {
       const b = game.boss, shake = b.dying ? (Math.random() - 0.5) * 0.1 : 0;
-      const y = b.y - 0.15 + Math.sin(b.age * 2) * 0.03 + (b.dying ? (2 - b.dying) * 0.15 : 0);
-      at(b.x + 0.65 + shake, y, k, () => { if (b.dying) c.rotate((2 - b.dying) * 0.12); flash(b.hurt); drawBoss(c, b); });
+      const m = game.bossCenter(), y = m.y + Math.sin(b.age * 2) * 0.03 + (b.dying ? (2 - b.dying) * 0.15 : 0);
+      at(m.x + shake, y, k, () => { if (b.dying) c.rotate((2 - b.dying) * 0.12); flash(b.hurt); (b.def.kind === "star" ? drawStarBoss : drawBoss)(c, b); });
     }
     for (const b of game.bullets) at(b.x, b.y, k, () => {
       c.rotate(Math.atan2(b.vy, b.vx));
@@ -258,7 +258,8 @@ function createRenderer(canvas) {
         for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 2); c.beginPath(); c.moveTo(16, 0); c.lineTo(42, 0); c.stroke(); }
       });
     }
-    for (const b of game.bolts) at(b.x, b.row + 0.45, k, () => {
+    for (const b of game.bolts) if (b.star) at(b.x, b.y, k, () => drawBossStar(c, b.age));
+    else at(b.x, b.row + 0.45, k, () => {
       for (const [w, color] of [[18, "rgba(255,60,85,0.35)"], [10, "#ff3d55"], [4, "#ffe3e6"]]) stroke(c, color, w, [[-20, 0], [16, 0]]);
     });
 
@@ -317,7 +318,7 @@ function createRenderer(canvas) {
   function drawButton(b, hover) {
     const lift = hover ? 3 : 0, middle = b.x + b.w / 2, y = b.y - lift;
     c.fillStyle = INK; c.beginPath(); c.roundRect(b.x - 3, b.y + 2, b.w + 6, b.h + 6, 14); c.fill();     // the edge below
-    c.fillStyle = b.main ? (hover ? "#ffe27a" : "#ffcf5a") : hover ? "#5b7cc4" : "#3d5c96";
+    c.fillStyle = b.space ? (hover ? "#ff8fc4" : "#ff5fa8") : b.main ? (hover ? "#ffe27a" : "#ffcf5a") : hover ? "#5b7cc4" : "#3d5c96";
     c.beginPath(); c.roundRect(b.x, y, b.w, b.h, 12); c.fill();
     c.strokeStyle = INK; c.lineWidth = 4; c.stroke();
     text(b.label, middle, y + b.h / 2 + 1, b.h > 60 ? 54 : 25, b.main ? INK : "#ffffff");
@@ -353,7 +354,7 @@ function createRenderer(canvas) {
     clearPieces() { pieces.length = 0; },
 
     draw(game, ui, dt) {
-      if (space !== (game.level === NOVA_LEVEL)) { space = !space; background = null; }
+      if (space !== inSpace(game.level)) { space = !space; background = null; }
       if (!background) drawBackground();
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.drawImage(background, 0, 0);

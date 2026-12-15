@@ -75,6 +75,8 @@ const SOUNDS = {
   minigun: () => { burst("highpass", 1800, 0.07, 0.35); note("square", 420, 110, 0.09, 0.1); },
   aim: () => { note("square", 300, 700, 0.12, 0.07); },
   click: () => { note("triangle", 500, 750, 0.08, 0.2); },
+  bossStar: () => { note("triangle", 1500, 2200, 0.12, 0.08); note("sine", 2600, 1800, 0.1, 0.05); },
+  bossDodge: () => { burst("bandpass", 2000, 0.25, 0.4); note("sine", 300, 1200, 0.2, 0.1); },
   no: () => { note("square", 180, 140, 0.15, 0.08); },
   bigWave: () => { for (let i = 0; i < 3; i++) note("sawtooth", 330, 440, 0.3, 0.1, i * 0.4); },
   won: () => { [523, 659, 784, 1047].forEach((f, i) => note("square", f, f, 0.25, 0.08, i * 0.13)); },
