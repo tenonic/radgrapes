@@ -16,6 +16,12 @@ function createGame(levelIndex, emit = () => {}) {
     shooters: [], robots: [], shots: [], beams: [], blasts: [], drops: [],
     spawns: [], totalRobots: 0, beaten: 0,
     loser: null,               // the robot that got through
+    bullets: [],               // from miniguns; they can fly in any direction
+    aiming: null,              // the minigun the player is aiming by hand
+    aimCell: null,             // the square it's aimed at: { row, col }
+    aimBoss: false,            // is it aimed at the boss instead?
+    firing: false,             // is the mouse held down?
+    clicked: false,            // a quick click: fires once, as soon as the minigun is ready
     bolts: [],                 // the boss's laser shots
     boss: null,
     bossIn: levelIndex === BOSS_LEVEL ? BOSS.warning : 0,     // seconds until the boss flies in
@@ -134,6 +140,68 @@ function createGame(levelIndex, emit = () => {}) {
     emit("shoot", s);
   }
 
+  // The middle of the boss's body, and whether a point is on it.
+  g.bossCenter = () => ({ x: g.boss.x + 0.65, y: g.boss.y - 0.15 });
+  g.onBoss = (x, y) => {
+    if (!g.boss || g.boss.dying || !onPlatform(g.boss)) return false;
+    const m = g.bossCenter();
+    return x > m.x - 1.05 && x < m.x + 0.95 && y > m.y - 0.85 && y < m.y + 0.5;
+  };
+
+  // Click a minigun to aim it by hand, and click it again to stop.
+  g.toggleAim = (s) => {
+    g.aiming = g.aiming === s ? null : s;
+    g.firing = g.clicked = false;
+    emit("aim", s);
+  };
+
+  function fireBullet(s, x, y) {
+    const dx = x - middle(s), dy = y - (s.row + 0.4), long = Math.hypot(dx, dy);
+    if (long < 0.3) return false;
+    g.bullets.push({ x: middle(s) + dx / long * 0.4, y: s.row + 0.4 + dy / long * 0.4, vx: dx / long * BULLET_SPEED, vy: dy / long * BULLET_SPEED, damage: SHOOTERS.minigun.damage });
+    s.action = 0;
+    emit("minigun", s);
+    return true;
+  }
+
+  function updateMinigun(s, def) {
+    if (g.aiming !== s) {               // normal mode: shoots by itself, straight ahead
+      const t = target(s);
+      s.angle = 0;
+      if (s.timer <= 0) s.timer = t && fireBullet(s, COLS, s.row + 0.4) ? def.every : 0;
+      return;
+    }
+    const cell = g.aimCell, fire = (x, y) => {
+      s.angle = Math.atan2(y - (s.row + 0.4), x - middle(s));
+      if (!(g.firing || g.clicked) || s.timer > 0 || !fireBullet(s, x, y)) return;
+      s.timer = def.aimedEvery;
+      g.clicked = false;
+    };
+    if (g.aimBoss && g.boss) {
+      const m = g.bossCenter();
+      fire(m.x, m.y);
+    } else if (cell && !(cell.row === s.row && cell.col === s.col)) {
+      // Aim at the robot in that square, or else at the middle of it.
+      const r = g.robots.find((o) => o.row === cell.row && o.health > 0 && Math.floor(o.x) === cell.col);
+      fire(r ? r.x : cell.col + 0.5, cell.row + 0.4);
+    }
+    s.timer = Math.max(0, s.timer);
+  }
+
+  function updateBullets(dt) {
+    for (const b of g.bullets) {
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      const row = Math.floor(b.y);
+      const r = g.robots.find((o) => o.row === row && o.health > 0 && onPlatform(o) && Math.abs(b.x - o.x) < 0.35);
+      if (r) hitRobot(r, b.damage, row);
+      else if (bossCovers(row) && b.x > g.boss.x - 0.2) hitRobot(g.boss, b.damage, row);
+      else continue;
+      b.done = true;
+    }
+    g.bullets = g.bullets.filter((b) => !b.done && b.x > -0.3 && b.x < COLS + 0.6 && b.y > -0.3 && b.y < ROWS + 0.1);
+  }
+
   // Hits everything close by, also in the rows next to it.
   function explode(x, row, def, size = 1) {
     g.blasts.push({ x, row, size, age: 0 });
@@ -183,6 +251,7 @@ function createGame(levelIndex, emit = () => {}) {
         emit("punch", r);
       }
     }
+    if (s.kind === "minigun") return updateMinigun(s, def);
     if (s.timer > 0 || s.kind === "shield") return;
 
     if (s.kind === "nova") {            // charged up: explodes when a robot touches it, and is used up
@@ -403,7 +472,9 @@ function createGame(levelIndex, emit = () => {}) {
     for (const r of g.robots) updateRobot(r, dt);
     if (g.boss) updateBoss(dt);
     updateBolts(dt);
+    updateBullets(dt);
     g.shooters = g.shooters.filter((s) => s.health > 0);
+    if (g.aiming && !g.shooters.includes(g.aiming)) g.aiming = null;
 
     if (g.state !== "playing" || g.spawns.length || g.robots.length || g.boss) return;
     if (g.bossIn > 0) {

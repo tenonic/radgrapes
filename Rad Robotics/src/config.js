@@ -27,11 +27,14 @@ const SHOOTERS = {
   freezer:{ name: "Freezer", cost: 175, health: 300, every: 1.5, damage: SHOT_DAMAGE, slowFor: 4 },
   rocket: { name: "Rocket", cost: 275, health: 300, every: 3, damage: 40, blast: 1.1 },
   // Unlocked with the secret code. It charges up first, then explodes when a robot touches it.
-  nova:   { name: "Nova",   cost: 25,  health: 300, every: 5, damage: 200, blast: 1.2 }
+  nova:   { name: "Nova",   cost: 25,  health: 300, every: 5, damage: 200, blast: 1.2 },
+  // Unlocked with the invisible button in the main menu. The player can aim it by hand.
+  minigun: { name: "Minigun", cost: 350, health: 400, every: 1.5, aimedEvery: 0.5, damage: SHOT_DAMAGE * 2 }
 };
 const KNOCKBACK_SPEED = 2.5;      // how fast a punched robot slides backward
 const SLOWED = 0.5;               // a frozen robot walks and punches at half speed
-const SHOOTER_ORDER = ["lid", "shield", "basic", "boxer", "freezer", "double", "rocket", "laser", "big"];     // "nova" is added when it's unlocked
+const SHOOTER_ORDER = ["lid", "shield", "basic", "boxer", "freezer", "double", "rocket", "laser", "big"];     // "nova" and "minigun" are added when they're unlocked
+const BULLET_SPEED = 9;
 
 // The robots.
 //   armor   part of the health that is armor; it falls off when that much is gone

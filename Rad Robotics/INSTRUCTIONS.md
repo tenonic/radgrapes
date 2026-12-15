@@ -38,6 +38,8 @@ Instructions for the game, recorded in the order they were given.
 - Nova must not appear in the main menu before the code is unlocked.
 - The game doesn't remember the code. Nova and the new arena are locked again every time the game is opened.
 - Remove Levels from the main menu. The levels show up when the player presses Play.
+- Add a secret invisible button in the upper left corner of the main menu. It gives the player a new shooter, the Minigun, which costs 350. Clicking a placed Minigun lets the player aim it: hold the mouse on a square and it fires 2 bullets per second there. Clicking it again goes back to normal mode.
+- When the mouse pointer is on the boss, an aimed Minigun aims at the center of the boss, and clicking fires at it.
 
 ## Tech and running
 
@@ -65,5 +67,6 @@ Instructions for the game, recorded in the order they were given.
 - The secret code (choices by Claude, which the user can change): "Secret Code" in the main menu. Capital letters don't matter.
   - Nova is a small star robot. It charges up for 5 seconds, then explodes when a robot touches it and is used up. The explosion does 10 times the basic damage, also in the rows above and below. It can be used in every level (key 0).
   - The Supernova arena is a glass platform in space, in front of an exploding star. It has 9 waves and no boss, and shows up after pressing Play once it's unlocked.
+- The Minigun (choices by Claude, which the user can change): each bullet does twice the basic damage and hits the first robot it touches, in any row. In normal mode it shoots by itself along its row every 1.5 seconds. Only one Minigun can be aimed at a time. Esc, a right click, or picking a shooter or the hammer also stops aiming. It is locked again every time the game is opened.
 - Boss music: "Full Power", an original song, 190 BPM. It plays higher and with faster drums when the boss is angry.
 - Music (`src/music.js`): "Bolts and Bounces", an original song. D minor, 168 BPM, fast, bouncy and goofy: oom-pah tuba, marimba, a toy-like lead, robot bleeps and slide whistles. It starts again with each level, waits while paused, stops on a win or loss, and gets extra drums during the big wave. M turns music and sounds off.

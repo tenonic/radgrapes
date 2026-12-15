@@ -101,6 +101,8 @@ function showMenu() {
     buttons: column(320, ["PLAY", showLevels], ["BOSS FIGHT", () => startLevel(BOSS_LEVEL, true)],
       ["SECRET CODE", showCode], ["HOW TO PLAY", showHelp], [soundLabel(), switchSound])
   });
+  // The invisible button: the upper left corner, also outside the picture when the window has another shape.
+  if (!SHOOTER_ORDER.includes("minigun")) ui.overlay.buttons.push({ secret: true, label: "", action: unlockMinigun, x: -5000, y: -5000, w: 5110, h: 5110 });
 }
 const soundLabel = () => muted ? "SOUND: OFF" : "SOUND: ON";
 function switchSound() {
@@ -154,6 +156,15 @@ function tryCode() {
     buttons: column(540, ["PLAY SUPERNOVA", () => startLevel(NOVA_LEVEL)], ["MAIN MENU", showMenu])
   });
 }
+function unlockMinigun() {
+  SHOOTER_ORDER.push("minigun");       // not saved either
+  playSound("unlock");
+  showOverlay({
+    title: "SECRET FOUND!", color: "#ffcf5a", titleY: 120, show: "minigun", showY: 275,
+    linesY: 400, lines: ["New shooter: Minigun, for 350 energy", "Click it to aim. Then hold the mouse on a square to fire.", "Click it again to get back to normal."],
+    buttons: column(540, ["PLAY", showLevels], ["MAIN MENU", showMenu])
+  });
+}
 function unlockSupernova() {
   if (unlocked) return;
   unlocked = true;
@@ -193,6 +204,7 @@ function showEndScreen() {
 function setPaused(on) {
   if (on && screen === "playing") {
     screen = "paused";
+    game.firing = game.clicked = false;
     musicWasOn = !!music.timer;        // it's silent during the boss warning
     music.stop();
     showOverlay({ title: "PAUSED", buttons: column(370, ["KEEP PLAYING", () => setPaused(false)], ["START OVER", () => startLevel(levelIndex, practice)], [soundLabel(), switchSound], ["MAIN MENU", showMenu]) });
@@ -204,12 +216,14 @@ function setPaused(on) {
 }
 
 function pick(i) {
+  game.aiming = null;
   const kind = SHOOTER_ORDER[i];
   if (ui.selected === kind) ui.selected = null;         // picking it again puts it back
   else if (game.energy < SHOOTERS[kind].cost) tooPoor();
   else ui.selected = kind;
 }
 function pickHammer() {
+  game.aiming = null;
   ui.selected = ui.selected === "hammer" ? null : "hammer";
 }
 function tooPoor() {
@@ -230,6 +244,10 @@ function readMouse(e) {
   ui.hoverHammer = over(HAMMER_BOX);
   ui.hoverButton = ui.overlay ? ui.overlay.buttons.find(over) || null : null;
 }
+function bossUnderMouse() {
+  if (ui.cell && game.aiming && game.shooterAt(ui.cell.row, ui.cell.col) === game.aiming) return false;
+  return game.onBoss((mouse.x - BOARD_X) / CELL, (mouse.y - BOARD_Y) / CELL);
+}
 function energyUnderMouse() {
   return game.drops.findLast((d) => {
     const [x, y] = toScreen(d.x, d.y);
@@ -243,11 +261,12 @@ function press(button) {
   playSound("click");
 }
 
-canvas.addEventListener("pointermove", readMouse);
-canvas.addEventListener("pointerdown", (e) => {
+window.addEventListener("pointermove", readMouse);
+for (const name of ["pointerup", "pointercancel"]) window.addEventListener(name, () => { game.firing = false; });
+window.addEventListener("pointerdown", (e) => {
   readMouse(e);
   unlockSound();
-  if (e.button === 2) { ui.selected = null; return; }
+  if (e.button === 2) { ui.selected = null; game.aiming = null; return; }
   if (ui.overlay) {
     if (ui.hoverButton) press(ui.hoverButton);
     return;
@@ -257,6 +276,8 @@ canvas.addEventListener("pointerdown", (e) => {
   if (ui.hoverCard >= 0) return pick(ui.hoverCard);
   if (ui.hoverHammer) return pickHammer();
   const drop = energyUnderMouse();
+  const there = ui.cell && game.shooterAt(ui.cell.row, ui.cell.col);
+  if (game.aiming && there !== game.aiming) game.firing = game.clicked = true;      // also while collecting energy
   if (drop) {
     const [x, y] = toScreen(drop.x, drop.y);
     ui.flying.push({ x, y, t: 0 });
@@ -267,15 +288,17 @@ canvas.addEventListener("pointerdown", (e) => {
   } else if (ui.selected && ui.cell) {
     if (game.place(ui.selected, ui.cell.row, ui.cell.col)) ui.selected = null;
     else playSound("no");
+  } else if (there && there.kind === "minigun" && !(game.aiming && bossUnderMouse())) {
+    game.toggleAim(there);             // aim by hand, or back to normal
   }
 });
-canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+window.addEventListener("contextmenu", (e) => e.preventDefault());
 
 // ---- Keyboard ----
 
 window.addEventListener("keydown", (e) => {
   if (e.repeat || e.metaKey || e.ctrlKey) return;
-  const number = e.key === "0" ? 10 : Number(e.key);
+  const number = e.key === "0" ? 10 : e.key === "-" ? 11 : Number(e.key);
   if (ui.overlay && ui.overlay.code !== undefined && typeCode(e.key)) return e.preventDefault();
   if (screen === "playing" && number >= 1 && number <= SHOOTER_ORDER.length) pick(number - 1);
   if (screen === "playing" && game.state === "playing" && e.code === "KeyH") pickHammer();
@@ -286,6 +309,7 @@ window.addEventListener("keydown", (e) => {
     const back = ui.overlay && ui.overlay.buttons.find((b) => b.back);
     if (back) press(back);
     else if (ui.selected) ui.selected = null;
+    else if (game.aiming) game.aiming = null;
     else setPaused(screen === "playing");
   }
 });
@@ -301,6 +325,8 @@ function frame(now) {
   ui.time += dt;
   if (ui.overlay && ui.overlay.wrong > 0) ui.overlay.wrong -= dt;
   if (screen === "playing") {
+    game.aimCell = ui.cell;
+    game.aimBoss = !!game.aiming && bossUnderMouse();
     game.update(dt);
     ui.poor = Math.max(0, ui.poor - dt);
     ui.banner = Math.max(0, ui.banner - dt);
@@ -309,8 +335,8 @@ function frame(now) {
     if (ui.swing && (ui.swing.left -= dt) <= 0) ui.swing = null;
     if (endDelay > 0 && (endDelay -= dt) <= 0) showEndScreen();
   }
-  const clickable = ui.overlay ? ui.hoverButton : ui.hoverCard >= 0 || ui.hoverHammer || energyUnderMouse();
-  canvas.style.cursor = clickable ? "pointer" : "default";
+  const clickable = ui.overlay ? ui.hoverButton && !ui.hoverButton.secret : ui.hoverCard >= 0 || ui.hoverHammer || energyUnderMouse();
+  canvas.style.cursor = clickable ? "pointer" : game.aiming && (ui.cell || game.aimBoss) ? "crosshair" : "default";
   renderer.draw(game, ui, dt);
 }
 

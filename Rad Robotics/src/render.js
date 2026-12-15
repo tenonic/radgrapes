@@ -163,10 +163,10 @@ function createRenderer(canvas) {
       c.translate(b.x + b.w / 2 - 3, b.y + 41); c.scale(0.62, 0.62);
       drawShooter(c, kind, IDLE);
       c.restore();
-      const small = b.w < 94 ? 1.5 : 0;
+      const small = b.w < 82 ? 3 : b.w < 94 ? 1.5 : 0;
       text(def.name, b.x + 7, b.y + 97, 13 - small, ready ? "#ffffff" : "#8d99b8", "left");
       text(String(def.cost), b.x + b.w - 6, b.y + 97, 18 - small, ready ? "#ffd95c" : "#8d8460", "right");
-      text(String((i + 1) % 10), b.x + 11, b.y + 13, 12, "#9db0da");
+      text("1234567890-"[i], b.x + 11, b.y + 13, 12, "#9db0da");
     });
 
     if (game.boss) {                                  // the boss's health, under the platform
@@ -205,6 +205,14 @@ function createRenderer(canvas) {
       if (ok) { c.globalAlpha = 0.6; at(col + 0.5, row + 0.5, k * 0.95, () => drawShooter(c, ui.selected, IDLE)); c.globalAlpha = 1; }
     }
 
+    // Aiming a minigun by hand: light up the gun, and put a target on the square under the mouse.
+    if (game.aiming && game.state === "playing") {
+      const [gx, gy] = toScreen(game.aiming.col, game.aiming.row);
+      c.strokeStyle = "#ffe27a"; c.lineWidth = 5;
+      c.beginPath(); c.roundRect(gx + 4, gy + 4, CELL - 8, CELL - 8, 8); c.stroke();
+      if (!game.boss) text("Hold the mouse on a square to fire. Click the minigun again to stop.", BOARD_X + BOARD_W / 2, 698, 21, "#ffe27a", "center", 5);
+    }
+
     // The hammer marks the shooter it would remove.
     if (ui.selected === "hammer" && ui.cell && game.shooterAt(ui.cell.row, ui.cell.col)) {
       const [x, y] = toScreen(ui.cell.col, ui.cell.row);
@@ -235,6 +243,20 @@ function createRenderer(canvas) {
       const b = game.boss, shake = b.dying ? (Math.random() - 0.5) * 0.1 : 0;
       const y = b.y - 0.15 + Math.sin(b.age * 2) * 0.03 + (b.dying ? (2 - b.dying) * 0.15 : 0);
       at(b.x + 0.65 + shake, y, k, () => { if (b.dying) c.rotate((2 - b.dying) * 0.12); flash(b.hurt); drawBoss(c, b); });
+    }
+    for (const b of game.bullets) at(b.x, b.y, k, () => {
+      c.rotate(Math.atan2(b.vy, b.vx));
+      stroke(c, "rgba(255,200,90,0.45)", 9, [[-30, 0], [0, 0]]);
+      box(c, "#ffd95c", -10, -5, 20, 10, 5, 3);
+    });
+    const onSquare = ui.cell && game.shooterAt(ui.cell.row, ui.cell.col) !== game.aiming;
+    if (game.aiming && game.state === "playing" && !ui.selected && (game.aimBoss && game.boss || onSquare)) {
+      const spot = game.aimBoss && game.boss ? game.bossCenter() : { x: ui.cell.col + 0.5, y: ui.cell.row + 0.45 };
+      at(spot.x, spot.y, k, () => {
+        c.strokeStyle = game.firing ? "#ff4d4d" : "#ffe27a"; c.lineWidth = 5;
+        c.beginPath(); c.arc(0, 0, game.firing ? 24 : 30, 0, 7); c.stroke();
+        for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 2); c.beginPath(); c.moveTo(16, 0); c.lineTo(42, 0); c.stroke(); }
+      });
     }
     for (const b of game.bolts) at(b.x, b.row + 0.45, k, () => {
       for (const [w, color] of [[18, "rgba(255,60,85,0.35)"], [10, "#ff3d55"], [4, "#ffe3e6"]]) stroke(c, color, w, [[-20, 0], [16, 0]]);
@@ -352,7 +374,7 @@ function createRenderer(canvas) {
         const o = ui.overlay;
         text(o.title, WIDTH / 2, o.titleY || 260, 92, o.color || "#8ff3ff", "center", 14);
         if (o.castY) SHOOTER_ORDER.forEach((kind, i) => {
-          c.save(); c.translate(WIDTH / 2 + (i - (SHOOTER_ORDER.length - 1) / 2) * 125, o.castY); c.scale(1.1, 1.1); drawShooter(c, kind, IDLE); c.restore();
+          c.save(); c.translate(WIDTH / 2 + (i - (SHOOTER_ORDER.length - 1) / 2) * Math.min(125, 1200 / SHOOTER_ORDER.length), o.castY); c.scale(1.1, 1.1); drawShooter(c, kind, IDLE); c.restore();
         });
         (o.lines || []).forEach((line, i) => text(line, WIDTH / 2, o.linesY + i * 46, i ? 22 : 30, i ? "#b9c7ea" : "#ffffff"));
         if (o.show) { c.save(); c.translate(WIDTH / 2, o.showY); c.scale(2, 2); drawShooter(c, o.show, { ...IDLE, age: ui.time }); c.restore(); }
@@ -362,7 +384,7 @@ function createRenderer(canvas) {
           c.strokeStyle = o.wrong > 0 ? "#ff6b5e" : "#ffcf5a"; c.lineWidth = 4; c.stroke();
           text(o.code + (ui.time % 1 < 0.5 ? "_" : " "), x, 343, 46, "#ffffff");
         }
-        for (const b of o.buttons) drawButton(b, b === ui.hoverButton);
+        for (const b of o.buttons) if (!b.secret) drawButton(b, b === ui.hoverButton);
       }
     }
   };

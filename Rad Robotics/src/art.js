@@ -251,6 +251,27 @@ SHOOTER_ART.nova = (c, s) => {
   c.restore();
 };
 
+// Minigun: a tough little robot with a red headband and spinning barrels that can point anywhere.
+SHOOTER_ART.minigun = (c, s) => {
+  stand(c, "#5f7a3a");
+  ball(c, "#86a94e", 0, -14, 29, 27);
+  box(c, "#d9434f", -29, -32, 58, 11, 4);                 // headband, with its knot at the back
+  stroke(c, INK, 8, [[-28, -27], [-42, -20]]);
+  stroke(c, "#d9434f", 4, [[-28, -27], [-42, -20]]);
+  eyes(c, -6, -13, 18);
+  c.save();
+  c.translate(0, 5);
+  c.rotate(s.angle || 0);
+  c.translate(-recoil(s), 0);
+  const spin = s.action < 0.5 ? s.action * 14 : 0;
+  for (let i = 0; i < 3; i++) box(c, "#8793a8", 8, Math.sin(spin + i * 2.1) * 7 - 3.5, 42, 7, 2, 2.5);
+  box(c, "#39455f", 34, -12, 7, 24, 2, 3);
+  box(c, "#4a5672", -12, -13, 26, 26, 6);
+  box(c, "#ffcf5a", -6, -5, 13, 10, 2, 2.5);
+  if (s.action < 0.07) ball(c, "#fff0a0", 58, 0, 12, 8, 0);
+  c.restore();
+};
+
 function drawRocket(c, flying) {
   if (flying) {
     const f = 14 + Math.random() * 12;
