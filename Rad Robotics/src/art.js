@@ -340,6 +340,95 @@ function drawRobot(c, kind, r) {
   }
 }
 
+// ---- Spiders (the robots of the Violence arena) ----
+
+// A robot spider, facing left. Same size and place as a robot: (0, 0) is the middle of its square.
+//   pose: walk, punch (0 to 2), raise (front legs up, 0 to 1), slow, push, armored, dark (the armored kind)
+function drawSpider(c, pose) {
+  const dark = pose.dark, armored = pose.armored;
+  const body = dark ? "#3a2347" : "#93a0ab", shade = dark ? "#241430" : "#626e7a", joint = dark ? "#9b5cd6" : "#c3ccd9";
+  const walk = pose.walk * 9;
+  shadow(c, 42);
+  c.save();
+  if (pose.push > 0) c.rotate(Math.min(0.22, pose.push));
+  // Legs: 4 on each side, spread out wide. The far ones are darker and drawn behind the body.
+  const leg = (hipX, footX, phase, near, front) => {
+    const lift = Math.max(0, Math.sin(walk + phase)) * 8, slide = Math.cos(walk + phase) * 5;
+    let foot = [footX + slide, 40 - lift], knee = [hipX + (footX - hipX) * 0.55, -26 - lift * 0.5];
+    if (front && pose.punch) { foot = [-50 - pose.punch * 14, -2]; knee = [-36, -26]; }     // strikes with a front leg
+    if (front && pose.raise) { foot = [footX - 6, 40 - pose.raise * 75]; knee = [hipX - 26, -34 - pose.raise * 30]; }
+    stroke(c, INK, near ? 7 : 6, [[hipX, 0], knee, foot]);
+    stroke(c, near ? shade : "#1d1724", near ? 3.5 : 2.5, [[hipX, 0], knee, foot]);
+    if (near) ball(c, joint, knee[0], knee[1], 3, 3, 1.5);
+  };
+  [[-8, -50, 0], [-3, -22, 1.6], [3, 22, 3.1], [8, 50, 4.7]].forEach(([h, f, p]) => leg(h, f, p + 1, false, false));
+  // The round back part, then the head with 4 red eyes and fangs.
+  ball(c, body, 16, -4, 27, 21);
+  if (armored) {                                          // spiky blackish-purple shell
+    shape(c, "#2a1838", () => { c.ellipse(16, -6, 28, 20, 0, Math.PI, 0); c.closePath(); }, 4);
+    for (const x of [3, 16, 29]) shape(c, "#6b3d8a", () => { c.moveTo(x - 5, -22); c.lineTo(x, -36); c.lineTo(x + 5, -22); c.closePath(); }, 3);
+  } else box(c, shade, 6, -14, 20, 6, 3, 0);
+  [[-11, -56, 0.8], [-5, -26, 2.4], [1, 20, 3.9], [6, 46, 5.5]].forEach(([h, f, p], i) => leg(h, f, p, true, i === 0));
+  ball(c, body, -18, 4, 18, 15);
+  if (armored) shape(c, "#2a1838", () => { c.ellipse(-18, 2, 18, 13, 0, Math.PI, 0); c.closePath(); }, 4);
+  for (const [x, y, r] of [[-30, -1, 4], [-21, -4, 4.5], [-31, 8, 3], [-22, 6, 3]]) ball(c, "#ff4040", x, y, r, r, 0);
+  stroke(c, INK, 4, [[-30, 15], [-35, 22], [-30, 25]]);
+  stroke(c, INK, 4, [[-22, 17], [-25, 24], [-20, 26]]);
+  c.restore();
+  if (pose.slow > 0) {                                    // frozen: ice around its feet
+    shape(c, "rgba(190,236,255,0.85)", () => {
+      [[-44, 43], [-38, 26], [-26, 33], [-14, 20], [0, 30], [14, 20], [26, 32], [38, 24], [44, 43]].forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
+      c.closePath();
+    }, 3);
+    c.fillStyle = "rgba(120,210,255,0.35)";
+    c.beginPath(); c.roundRect(-36, -30, 74, 56, 12); c.fill();
+  }
+}
+function drawSpiderRobot(c, kind, r) {
+  const punch = r.punching ? Math.max(0, 1 - r.punchTimer / 0.25) + Math.max(0, 1 - (r.def.punchEvery - r.punchTimer) / 0.2) : 0;
+  const armored = r.def.armor && r.health > r.def.health - r.def.armor;
+  drawSpider(c, { walk: r.punching ? 0 : r.walk, punch, slow: r.slow, push: r.push, armored, dark: kind === "tough" });
+}
+
+// The Violence boss: a giant version of the spider, with glowing eyes before it attacks.
+function drawSpiderBoss(c, b) {
+  const a = b.attack, raise = a ? 1 - a.t / a.ready : 0, charge = b.shootTimer < 0.6 ? 1 - Math.max(0, b.shootTimer) / 0.6 : 0;
+  c.save();
+  c.translate(0, -12);
+  c.scale(1.9, 1.9);
+  drawSpider(c, { walk: b.walk, raise, punch: 0, slow: 0, push: 0, armored: false, dark: false });
+  if (charge || raise) {
+    c.globalAlpha = Math.max(charge, raise) * 0.8;
+    for (const [x, y, r] of [[-30, -1, 7], [-21, -4, 8], [-31, 8, 5], [-22, 6, 5]]) ball(c, "#ffb0b0", x, y, r, r, 0);
+    c.globalAlpha = 1;
+  }
+  if (b.angry) for (const x of [3, 16, 29]) shape(c, "#d9434f", () => { c.moveTo(x - 4, -22); c.lineTo(x, -34); c.lineTo(x + 4, -22); c.closePath(); }, 2.5);
+  c.restore();
+}
+
+// A web ball, an egg and a goo blob.
+function drawWebBall(c, age) {
+  c.rotate(age * 5);
+  ball(c, "rgba(240,240,255,0.9)", 0, 0, 13, 13, 3);
+  for (let i = 0; i < 3; i++) stroke(c, "#b9c3d6", 2, [[-12 * Math.cos(i), -12 * Math.sin(i)], [12 * Math.cos(i), 12 * Math.sin(i)]]);
+}
+function drawEgg(c, t) {
+  const wobble = Math.sin(t * (12 - t * 3)) * 0.15;
+  c.rotate(wobble);
+  ball(c, "#e8e0f0", 0, 18, 16, 21, 4);
+  stroke(c, "#b49cc8", 3, [[-8, 10], [-2, 16], [-7, 24]]);
+}
+function drawGoo(c) {
+  ball(c, "#7ee04a", 0, 0, 15, 13, 4);
+  ball(c, "#c8ff9a", -5, -4, 5, 4, 0);
+}
+// Stuck in a web: lines over the shooter.
+function drawWebbed(c) {
+  c.strokeStyle = "rgba(240,240,255,0.85)"; c.lineWidth = 2.5;
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; c.beginPath(); c.moveTo(0, -12); c.lineTo(Math.cos(a) * 46, -12 + Math.sin(a) * 46); c.stroke(); }
+  for (const r of [16, 30, 44]) { c.beginPath(); c.arc(0, -12, r, 0, 7); c.stroke(); }
+}
+
 // ---- The bosses ----
 
 // The Supernova boss: a big star with cool glasses. (0, 0) is its middle.

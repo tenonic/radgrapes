@@ -22,6 +22,8 @@ function createGame(levelIndex, emit = () => {}) {
     aimBoss: false,            // is it aimed at the boss instead?
     firing: false,             // is the mouse held down?
     clicked: false,            // a quick click: fires once, as soon as the minigun is ready
+    eggs: [],                  // the spider boss's eggs
+    globs: [],                 // its goo blobs, flying
     marks: [],                 // where the star boss's falling stars will land
     rings: [],                 // the star boss's blast
     bolts: [],                 // the boss's laser shots
@@ -132,6 +134,8 @@ function createGame(levelIndex, emit = () => {}) {
     b.dying = 2;                      // it blows up for 2 seconds, and its robots fall apart with it
     g.bolts = [];
     g.marks = [];
+    g.eggs = [];
+    g.globs = [];
     for (const r of g.robots) hitRobot(r, Infinity);
     emit("bossDying", b);
   }
@@ -145,11 +149,11 @@ function createGame(levelIndex, emit = () => {}) {
   }
 
   // The middle of the boss's body, and whether a point is on it.
-  g.bossCenter = () => g.boss.def.kind === "star" ? { x: g.boss.x + 0.45, y: g.boss.y } : { x: g.boss.x + 0.65, y: g.boss.y - 0.15 };
+  g.bossCenter = () => g.boss.def.kind !== "factory" ? { x: g.boss.x + (g.boss.def.kind === "spider" ? 0.25 : 0.45), y: g.boss.y } : { x: g.boss.x + 0.65, y: g.boss.y - 0.15 };
   g.onBoss = (x, y) => {
     if (!g.boss || g.boss.dying || !onPlatform(g.boss)) return false;
     const m = g.bossCenter();
-    if (g.boss.def.kind === "star") return Math.hypot(x - m.x, y - m.y) < 0.9;
+    if (g.boss.def.kind !== "factory") return Math.hypot(x - m.x, y - m.y) < 0.9;
     return x > m.x - 1.05 && x < m.x + 0.95 && y > m.y - 0.85 && y < m.y + 0.5;
   };
 
@@ -242,6 +246,7 @@ function createGame(levelIndex, emit = () => {}) {
     s.hurt = Math.max(0, s.hurt - dt);
     if (s.stun > 0) {                   // blinded by the star boss's flash
       s.stun -= dt;
+      if (s.stun <= 0) s.webbed = false;
       return;
     }
 
@@ -374,6 +379,7 @@ function createGame(levelIndex, emit = () => {}) {
     }
 
     if (def.kind === "star") return updateStarBoss(b, def, dt);
+    if (def.kind === "spider") return updateSpiderBoss(b, def, dt);
 
     if (b.phase === "move") {
       const step = def.moveSpeed * dt, d = b.lane - b.y;
@@ -482,6 +488,62 @@ function createGame(levelIndex, emit = () => {}) {
     }
   }
 
+  // The giant spider: scuttles between rows, and takes turns with its 4 attacks.
+  function updateSpiderBoss(b, def, dt) {
+    if ((b.robotTimer -= dt) <= 0) {                // spiders from the tunnels
+      b.robotTimer = b.angry ? def.angryRobotEvery : def.robotEvery;
+      b.robots++;
+      addRobot(b.angry && b.robots % 2 ? "tough" : "basic", Math.floor(Math.random() * ROWS), COLS + 0.8, { fromBoss: true });
+    }
+    const a = b.attack;
+    if (a) {                                        // the stomp: legs up, then down
+      if ((a.t -= dt) > 0) return;
+      for (const s of g.shooters) if (bossCovers(s.row) && middle(s) > b.x - def.stompReach) hurtShooter(s, def.stompDamage);
+      const m = g.bossCenter();
+      g.rings.push({ x: m.x - 0.4, y: m.y + 0.3, size: def.stompReach, age: 0 });
+      emit("bossStomp", b);
+      b.attack = null;
+      return;
+    }
+    const step = def.moveSpeed * dt, d = b.lane - b.y;
+    b.y = Math.abs(d) <= step ? b.lane : b.y + Math.sign(d) * step;
+    b.walk += dt * (b.y === b.lane ? 0.3 : 1);
+    if (b.y === b.lane && b.phase !== "hover") {
+      b.phase = "hover";
+      b.timer = def.moveEvery;
+    }
+    if (b.phase === "hover" && (b.timer -= dt) <= 0) {
+      b.phase = "move";
+      const others = [1, 2, 3].filter((lane) => lane !== b.lane);
+      b.lane = others[Math.floor(Math.random() * others.length)];
+    }
+
+    if ((b.shootTimer -= dt) > 0) return;
+    if (!g.shooters.length || b.phase !== "hover") { b.shootTimer = 0; return; }
+    b.shootTimer = b.angry ? def.angryShootEvery : def.shootEvery;
+    b.sinceShot = 0;
+    const choices = def.attacks.filter((k) => k !== b.last);
+    const kind = b.last = choices[Math.floor(Math.random() * choices.length)];
+    const pick = () => g.shooters[Math.floor(Math.random() * g.shooters.length)], m = g.bossCenter();
+    if (kind === "web") {
+      const s = pick(), dx = middle(s) - m.x, dy = s.row + 0.45 - m.y, long = Math.hypot(dx, dy);
+      g.bolts.push({ star: true, web: b.angry ? def.angryWebFor : def.webFor, target: s, x: m.x - 0.6, y: m.y + 0.1, vx: dx / long * def.webSpeed, vy: dy / long * def.webSpeed, age: 0 });
+      emit("bossWeb", b);
+    } else if (kind === "eggs") {
+      for (let i = 0; i < def.eggs; i++) {
+        g.eggs.push({ row: b.lane - i, x: b.x - 0.3 - i * 0.4, t: def.hatchAfter, kind: b.angry && i ? "tough" : "basic" });
+      }
+      emit("bossEggs", b);
+    } else if (kind === "stomp") {
+      b.attack = { kind, t: 1, ready: 1 };
+      emit("bossCharge", b);
+    } else {
+      const s = pick();
+      g.globs.push({ row: s.row, col: s.col, fromX: m.x - 0.5, fromY: m.y, age: 0, time: def.gooTime });
+      emit("bossGoo", b);
+    }
+  }
+
   function starAttack(b, def, dt) {
     const a = b.attack, from = () => g.bossCenter();
     if (a.stage === "warn" && (a.t -= dt) > 0) return;
@@ -520,7 +582,11 @@ function createGame(levelIndex, emit = () => {}) {
         bolt.y += bolt.vy * dt;
         const s = bolt.target;
         if (s.health > 0 && Math.hypot(bolt.x - middle(s), bolt.y - (s.row + 0.45)) < 0.3) {
-          hurtShooter(s, STAR_BOSS.starDamage);
+          if (bolt.web) {                 // stuck in a web: can't shoot for a while
+            s.stun = bolt.web;
+            s.webbed = true;
+            emit("webbed", s);
+          } else hurtShooter(s, STAR_BOSS.starDamage);
           bolt.done = true;
         }
         if (bolt.y < -0.5 || bolt.y > ROWS + 0.5) bolt.done = true;
@@ -600,6 +666,20 @@ function createGame(levelIndex, emit = () => {}) {
       emit("starLand", m);
     }
     g.marks = g.marks.filter((m) => m.t > 0);
+    for (const e of g.eggs) {
+      if ((e.t -= dt) > 0) continue;
+      addRobot(e.kind, e.row, e.x, { fromBoss: true });
+      emit("hatch", e);
+    }
+    g.eggs = g.eggs.filter((e) => e.t > 0);
+    for (const goo of g.globs) {
+      if ((goo.age += dt) < goo.time) continue;
+      for (const s of g.shooters) {
+        if (Math.abs(s.row - goo.row) + Math.abs(s.col - goo.col) <= 1) hurtShooter(s, SPIDER_BOSS.gooDamage);
+      }
+      emit("gooSplat", goo);
+    }
+    g.globs = g.globs.filter((goo) => goo.age < goo.time);
     for (const r of g.rings) r.age += dt;
     g.rings = g.rings.filter((r) => r.age < 0.45);
     g.shooters = g.shooters.filter((s) => s.health > 0);
@@ -610,10 +690,10 @@ function createGame(levelIndex, emit = () => {}) {
       if (!g.bossWarned) { g.bossWarned = true; emit("bossWarning"); }
       g.bossIn -= dt;
       if (g.bossIn <= 0) {
-        const def = levelIndex === BOSS_LEVEL ? BOSS : STAR_BOSS;
+        const def = { workshop: BOSS, space: STAR_BOSS, lair: SPIDER_BOSS }[arenaOf(levelIndex).look];
         g.boss = {
           def, health: def.health, x: COLS + 3, y: 2, lane: 2, phase: "move", timer: 0, shootTimer: 2, sinceShot: 9,
-          open: 0, load: [], angry: false, volley: [], volleyTimer: 0, dodgeTimer: 0, robotTimer: 4, robots: 0, dying: 0, popTimer: 0, hurt: 0, age: 0
+          open: 0, load: [], angry: false, walk: 0, volley: [], volleyTimer: 0, dodgeTimer: 0, robotTimer: 4, robots: 0, dying: 0, popTimer: 0, hurt: 0, age: 0
         };
         emit("bossArrives", g.boss);
       }

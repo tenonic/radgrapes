@@ -45,6 +45,8 @@ Instructions for the game, recorded in the order they were given.
 - After the code is unlocked, Boss Fight in the main menu also offers the Supernova boss fight.
 - Make the Supernova star 2.5 times as strong as the Robot Factory, and give it 4 more different attacks. (The user let Claude choose them.)
 - The Supernova star was too hard. Give it 1.3 times less health.
+- Add another arena called "Violence". Its enemies look like robot spiders, with exactly the same speed and attacks as the regular robots. The armored spider is blackish-purple. Its boss looks like a giant version of the main spider. (The user let Claude choose the boss's attacks.)
+- The Violence arena doesn't need unlocking: it shows up just by pressing Play.
 
 ## Tech and running
 
@@ -75,5 +77,11 @@ Instructions for the game, recorded in the order they were given.
 - The Minigun (choices by Claude, which the user can change): each bullet does twice the basic damage and hits the first robot it touches, in any row. In normal mode it shoots by itself along its row every 1.5 seconds. Only one Minigun can be aimed at a time. Esc, a right click, or picking a shooter or the hammer also stops aiming. It is locked again every time the game is opened.
 - The star boss (choices by Claude, which the user can change): it ends Supernova 5. Each row is 5 stars, fired one after another at one shooter it picks, anywhere on the platform. When a shot or bullet is about to hit it, it zips to other rows, but then it has to wait a few seconds before it can dodge again. It has no hatch: robots keep coming out of the portals during the fight instead. At half health it turns orange and does everything faster.
   - Its health is the Robot Factory's times 2.5, divided by 1.3 (about 1.9 times as much). It takes turns with 5 attacks, never the same one twice in a row: the row of stars; Star Rain (stars fall on 3 shooters, with glowing marks first); Comet Dash (a row flashes red, then it rams along it to column 2, hitting every shooter on the way); Sunglasses Flash (it lifts its glasses and the shooters in its rows can't shoot for 3 seconds); and Supernova Blast (it swells up, then a ring hits every shooter within 3 squares).
+- The Violence arena (choices by Claude, which the user can change): a dark cave with cracked stone squares, cobwebs, green doors, and tunnels with red eyes. It has 5 levels like Supernova, and the giant spider comes at the end of Violence 5. The giant spider can also be picked from Boss Fight. Its 4 attacks, one at a time and never the same twice in a row:
+  - Web: a web ball at one shooter, which then can't shoot for 4 seconds.
+  - Eggs: it lays 2 eggs that hatch into spiders after 3 seconds.
+  - Stomp: it lifts its front legs, then stomps every shooter within 2.5 squares in its rows.
+  - Goo: a blob flies in an arc and splashes a shooter and the ones next to it.
+  - Spiders also keep coming out of the tunnels. At half health it gets red spikes and does everything faster.
 - Boss music: "Full Power", an original song, 190 BPM. It plays higher and with faster drums when the boss is angry.
 - Music (`src/music.js`): "Bolts and Bounces", an original song. D minor, 168 BPM, fast, bouncy and goofy: oom-pah tuba, marimba, a toy-like lead, robot bleeps and slide whistles. It starts again with each level, waits while paused, stops on a win or loss, and gets extra drums during the big wave. M turns music and sounds off.

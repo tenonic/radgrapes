@@ -73,3 +73,16 @@ const STAR_BOSS = {
   dodgeEvery: 5, angryDodgeEvery: 3.5,               // how soon it can dodge again
   robotEvery: 8, angryRobotEvery: 5.5                // a robot from a portal
 };
+
+// The Violence boss: a giant robot spider. It scuttles between rows and takes turns with 4 attacks.
+const SPIDER_BOSS = {
+  kind: "spider", health: 3500, armor: 0, angryAt: 0.5,
+  warning: 10, moveSpeed: 1, moveEvery: 5,
+  shootEvery: 4.5, angryShootEvery: 3.2,             // seconds between attacks
+  attacks: ["web", "eggs", "stomp", "goo"],
+  webFor: 4, angryWebFor: 5, webSpeed: 4,            // a web ball: the shooter it hits can't shoot for a while
+  eggs: 2, hatchAfter: 3,                            // eggs that hatch into spiders
+  stompReach: 2.5, stompDamage: 70,                  // stomps on shooters close to it, in its rows
+  gooDamage: 40, gooTime: 1,                         // a goo blob that splashes a shooter and the ones next to it
+  robotEvery: 9, angryRobotEvery: 6                  // a spider from the tunnels
+};

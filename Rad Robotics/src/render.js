@@ -20,7 +20,7 @@ const toScreen = (x, y) => [BOARD_X + x * CELL, BOARD_Y + y * CELL];
 function createRenderer(canvas) {
   const c = canvas.getContext("2d");
   const pieces = [];                                  // robot parts and sparks flying around
-  let background = null, space = false, scale = 1;
+  let background = null, look = "workshop", scale = 1;
 
   function resize() {
     const fit = Math.min(window.innerWidth / WIDTH, window.innerHeight / HEIGHT);
@@ -88,6 +88,44 @@ function createRenderer(canvas) {
     b.fillStyle = "#6a3f9e"; b.fillRect(0, 136, WIDTH, 3);
   }
 
+  // The Violence arena: a dark cave with stone squares, cobwebs, and tunnels full of red eyes.
+  function drawLair(b) {
+    b.fillStyle = "#120d16"; b.fillRect(0, 0, WIDTH, HEIGHT);
+    const glow = b.createRadialGradient(640, 430, 50, 640, 430, 700);
+    glow.addColorStop(0, "rgba(120,40,90,0.35)"); glow.addColorStop(1, "rgba(0,0,0,0)");
+    b.fillStyle = glow; b.fillRect(0, 0, WIDTH, HEIGHT);
+    const web = (x, y, size, from, to) => {             // a cobweb in a corner
+      b.strokeStyle = "rgba(220,215,235,0.35)"; b.lineWidth = 1.5;
+      for (let i = 0; i <= 5; i++) { const a = from + (to - from) * i / 5; b.beginPath(); b.moveTo(x, y); b.lineTo(x + Math.cos(a) * size, y + Math.sin(a) * size); b.stroke(); }
+      for (const r of [0.3, 0.55, 0.8]) { b.beginPath(); b.arc(x, y, size * r, from, to); b.stroke(); }
+    };
+    b.fillStyle = "#0a070c";
+    b.beginPath(); b.roundRect(BOARD_X - 10, BOARD_Y - 10, BOARD_W + 20, BOARD_H + 26, 10); b.fill();
+    for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) {
+      const [x, y] = toScreen(col, row), light = (row + col) % 2;
+      b.fillStyle = light ? "#4a4250" : "#3e3745";
+      b.beginPath(); b.roundRect(x + 2, y + 2, CELL - 4, CELL - 4, 10); b.fill();
+      b.strokeStyle = "#2a242f"; b.lineWidth = 2;                         // cracks
+      b.beginPath(); b.moveTo(x + 20 + (col * 37 % 50), y + 10); b.lineTo(x + 40 + (row * 23 % 30), y + 50); b.lineTo(x + 30 + (col * 13 % 40), y + 100); b.stroke();
+    }
+    for (const [x, y, from] of [[BOARD_X - 4, BOARD_Y - 4, 0], [BOARD_X + BOARD_W + 4, BOARD_Y - 4, Math.PI / 2], [BOARD_X - 4, BOARD_Y + BOARD_H + 10, -Math.PI / 2], [BOARD_X + 4 * CELL, BOARD_Y + 2 * CELL, 0.4]])
+      web(x, y, from === 0.4 ? 40 : 90, from, from + Math.PI / 2);
+    for (let row = 0; row < ROWS; row++) {
+      const y = BOARD_Y + (row + 0.5) * CELL;
+      b.fillStyle = "#231c2a"; b.beginPath(); b.roundRect(46, y - 47, 92, CELL - 26, 8); b.fill();      // doors
+      b.fillStyle = "#8fd16a"; b.beginPath(); b.roundRect(54, y - 39, 76, CELL - 42, 5); b.fill();
+      b.fillStyle = "#5c9a45"; b.fillRect(90, y - 39, 4, CELL - 42);
+      b.fillStyle = "#2c2532"; b.beginPath(); b.ellipse(1212, y, 54, 58, 0, 0, 7); b.fill();          // tunnels
+      b.fillStyle = "#050306"; b.beginPath(); b.ellipse(1212, y + 4, 42, 46, 0, 0, 7); b.fill();
+      b.fillStyle = "#ff3b3b";
+      for (const [dx, dy] of [[-12, -6], [-2, -8], [8, -6], [-6, 4]]) { b.beginPath(); b.arc(1212 + dx + (row % 2) * 6, y + dy + (row * 7) % 14, 2.6, 0, 7); b.fill(); }
+    }
+    web(0, 138, 120, 0, Math.PI / 2);
+    web(WIDTH, HEIGHT, 140, Math.PI, Math.PI * 1.5);
+    b.fillStyle = "#140e18"; b.fillRect(0, 0, WIDTH, 138);
+    b.fillStyle = "#5a3a6e"; b.fillRect(0, 136, WIDTH, 3);
+  }
+
   // Everything that never moves is drawn once and kept.
   function drawBackground() {
     background = document.createElement("canvas");
@@ -95,7 +133,8 @@ function createRenderer(canvas) {
     background.height = canvas.height;
     const b = background.getContext("2d");
     b.scale(scale, scale);
-    if (space) return drawSpace(b);
+    if (look === "space") return drawSpace(b);
+    if (look === "lair") return drawLair(b);
     b.fillStyle = "#18233d";
     b.fillRect(0, 0, WIDTH, HEIGHT);
     // Circuit lines on the floor around the platform.
@@ -173,10 +212,10 @@ function createRenderer(canvas) {
       const part = game.boss.health / game.boss.def.health;
       text("BOSS", BOARD_X + 34, 698, 24, "#ff7b6b", "center", 6);
       c.fillStyle = INK; c.beginPath(); c.roundRect(BOARD_X + 76, 686, BOARD_W - 80, 24, 8); c.fill();
-      if (part > 0) { c.fillStyle = game.boss.angry ? "#ff4d4d" : game.boss.def.kind === "star" ? "#ffcf3f" : "#b07cff"; c.beginPath(); c.roundRect(BOARD_X + 80, 690, (BOARD_W - 88) * part, 16, 5); c.fill(); }
+      if (part > 0) { c.fillStyle = game.boss.angry ? "#ff4d4d" : ({ star: "#ffcf3f", spider: "#9b5cd6" }[game.boss.def.kind] || "#b07cff"); c.beginPath(); c.roundRect(BOARD_X + 80, 690, (BOARD_W - 88) * part, 16, 5); c.fill(); }
     }
 
-    text(levelName(game.level), 1200, 38, inSpace(game.level) ? 18 : 25, "#ffffff");
+    text(levelName(game.level), 1200, 38, game.level >= ARENA_SIZE ? 18 : 25, "#ffffff");
     const done = game.beaten / game.totalRobots;
     c.fillStyle = "#26355a"; c.beginPath(); c.roundRect(1134, 62, 132, 16, 8); c.fill();
     if (done > 0) { c.fillStyle = "#7ee081"; c.beginPath(); c.roundRect(1134, 62, Math.max(16, 132 * done), 16, 8); c.fill(); }
@@ -243,7 +282,7 @@ function createRenderer(canvas) {
           if (s.stun > 0) c.filter = "grayscale(0.8)";
           drawShooter(c, s.kind, s, blocked);
           c.filter = "none";
-          if (s.stun > 0) drawDizzy(c, ui.time);
+          if (s.stun > 0) (s.webbed ? drawWebbed : drawDizzy)(c, ui.time);
         });
         const left = s.health / SHOOTERS[s.kind].health;
         if (left < 1) at(s.col + 0.5, row + 0.93, k, () => {
@@ -253,14 +292,14 @@ function createRenderer(canvas) {
       }
       for (const r of game.robots) if (r.row === row) {
         const high = r.fall ? (r.fall / ROBOT_FALL) ** 0.6 * 0.75 : 0;      // still dropping out of the boss
-        at(r.x, row + 0.53 - high, k * 0.95, () => { flash(r.hurt); drawRobot(c, r.kind, r); });
+        at(r.x, row + 0.53 - high, k * 0.95, () => { flash(r.hurt); (arenaOf(game.level).look === "lair" ? drawSpiderRobot : drawRobot)(c, r.kind, r); });
       }
     }
 
     if (game.boss) {
       const b = game.boss, shake = b.dying ? (Math.random() - 0.5) * 0.1 : 0;
       const m = game.bossCenter(), y = m.y + Math.sin(b.age * 2) * 0.03 + (b.dying ? (2 - b.dying) * 0.15 : 0);
-      at(m.x + shake, y, k, () => { if (b.dying) c.rotate((2 - b.dying) * 0.12); flash(b.hurt); (b.def.kind === "star" ? drawStarBoss : drawBoss)(c, b); });
+      at(m.x + shake, y, k, () => { if (b.dying) c.rotate((2 - b.dying) * 0.12); flash(b.hurt); ({ star: drawStarBoss, spider: drawSpiderBoss, factory: drawBoss }[b.def.kind])(c, b); });
     }
     for (const r of game.rings) at(r.x, r.y, k, () => {
       const t = r.age / 0.45;
@@ -283,7 +322,12 @@ function createRenderer(canvas) {
         for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 2); c.beginPath(); c.moveTo(16, 0); c.lineTo(42, 0); c.stroke(); }
       });
     }
-    for (const b of game.bolts) if (b.star) at(b.x, b.y, k, () => drawBossStar(c, b.age));
+    for (const e of game.eggs) at(e.x, e.row + 0.5, k, () => drawEgg(c, e.t));
+    for (const goo of game.globs) {
+      const t = goo.age / goo.time, x = goo.fromX + (goo.col + 0.5 - goo.fromX) * t, y = goo.fromY + (goo.row + 0.45 - goo.fromY) * t - Math.sin(t * Math.PI) * 1.6;
+      at(x, y, k, () => drawGoo(c));
+    }
+    for (const b of game.bolts) if (b.star) at(b.x, b.y, k, () => (b.web ? drawWebBall : drawBossStar)(c, b.age));
     else at(b.x, b.row + 0.45, k, () => {
       for (const [w, color] of [[18, "rgba(255,60,85,0.35)"], [10, "#ff3d55"], [4, "#ffe3e6"]]) stroke(c, color, w, [[-20, 0], [16, 0]]);
     });
@@ -343,7 +387,7 @@ function createRenderer(canvas) {
   function drawButton(b, hover) {
     const lift = hover ? 3 : 0, middle = b.x + b.w / 2, y = b.y - lift;
     c.fillStyle = INK; c.beginPath(); c.roundRect(b.x - 3, b.y + 2, b.w + 6, b.h + 6, 14); c.fill();     // the edge below
-    c.fillStyle = b.space ? (hover ? "#ff8fc4" : "#ff5fa8") : b.main ? (hover ? "#ffe27a" : "#ffcf5a") : hover ? "#5b7cc4" : "#3d5c96";
+    c.fillStyle = b.spider ? (hover ? "#b47ff0" : "#9b5cd6") : b.space ? (hover ? "#ff8fc4" : "#ff5fa8") : b.main ? (hover ? "#ffe27a" : "#ffcf5a") : hover ? "#5b7cc4" : "#3d5c96";
     c.beginPath(); c.roundRect(b.x, y, b.w, b.h, 12); c.fill();
     c.strokeStyle = INK; c.lineWidth = 4; c.stroke();
     text(b.label, middle, y + b.h / 2 + 1, b.h > 60 ? 54 : 25, b.main ? INK : "#ffffff");
@@ -379,7 +423,7 @@ function createRenderer(canvas) {
     clearPieces() { pieces.length = 0; },
 
     draw(game, ui, dt) {
-      if (space !== inSpace(game.level)) { space = !space; background = null; }
+      if (look !== arenaOf(game.level).look) { look = arenaOf(game.level).look; background = null; }
       if (!background) drawBackground();
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.drawImage(background, 0, 0);
@@ -407,6 +451,7 @@ function createRenderer(canvas) {
         if (o.castY) SHOOTER_ORDER.forEach((kind, i) => {
           c.save(); c.translate(WIDTH / 2 + (i - (SHOOTER_ORDER.length - 1) / 2) * Math.min(125, 1200 / SHOOTER_ORDER.length), o.castY); c.scale(1.1, 1.1); drawShooter(c, kind, IDLE); c.restore();
         });
+        for (const l of o.labels || []) text(l.text, WIDTH / 2, l.y, 26, "#ffffff");
         (o.lines || []).forEach((line, i) => text(line, WIDTH / 2, o.linesY + i * 46, i ? 22 : 30, i ? "#b9c7ea" : "#ffffff"));
         if (o.show) { c.save(); c.translate(WIDTH / 2, o.showY); c.scale(2, 2); drawShooter(c, o.show, { ...IDLE, age: ui.time }); c.restore(); }
         if (o.code !== undefined) {                   // the box where the code is typed

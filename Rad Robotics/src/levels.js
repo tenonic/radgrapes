@@ -12,12 +12,26 @@ const LEVELS = [
   [[22, 1, 0], [38, 2, 0], [54, 2, 0], [70, 2, 1], [88, 3, 1], [106, 3, 1], [126, 5, 2]],
   [[22, 1, 0], [38, 2, 0], [54, 2, 0], [70, 2, 1], [86, 3, 1], [102, 4, 0], [118, 3, 2], [134, 4, 2], [154, 7, 3]],
   [[20, 1, 0], [35, 2, 0], [50, 2, 1], [65, 3, 0], [80, 3, 1], [95, 3, 2], [110, 4, 1], [125, 4, 2], [140, 4, 2], [158, 6, 3]],
+  [[20, 1, 0], [35, 2, 0], [50, 2, 1], [65, 3, 0], [80, 3, 1], [95, 4, 1], [110, 3, 2], [125, 4, 2], [142, 4, 2], [160, 7, 3]],
+  // The Violence arena: robot spiders, open from the start.
+  [[22, 1, 0], [40, 1, 0], [58, 2, 0], [76, 2, 0], [94, 2, 1], [114, 4, 1]],
+  [[22, 1, 0], [38, 2, 0], [54, 2, 0], [70, 2, 1], [88, 3, 1], [106, 3, 1], [126, 5, 2]],
+  [[22, 1, 0], [38, 2, 0], [54, 2, 0], [70, 2, 1], [86, 3, 1], [102, 4, 0], [118, 3, 2], [134, 4, 2], [154, 7, 3]],
+  [[20, 1, 0], [35, 2, 0], [50, 2, 1], [65, 3, 0], [80, 3, 1], [95, 3, 2], [110, 4, 1], [125, 4, 2], [140, 4, 2], [158, 6, 3]],
   [[20, 1, 0], [35, 2, 0], [50, 2, 1], [65, 3, 0], [80, 3, 1], [95, 4, 1], [110, 3, 2], [125, 4, 2], [142, 4, 2], [160, 7, 3]]
 ];
 
-// Levels are counted from 0, so 4 is level 5.
-const BOSS_LEVEL = 4;                             // the boss comes when every robot is beaten
-const NOVA_LEVEL = 5;                             // the first Supernova level
-const BOSS_LEVELS = [BOSS_LEVEL, LEVELS.length - 1];        // the last Supernova level has the boss too
-const inSpace = (i) => i >= NOVA_LEVEL;
-const levelName = (i) => inSpace(i) ? "SUPERNOVA " + (i - NOVA_LEVEL + 1) : "LEVEL " + (i + 1);
+// Levels are counted from 0, so 4 is level 5. Every arena has 5 levels, and the last one has a boss.
+const ARENAS = [
+  { name: "LEVEL", look: "workshop", enemy: "ROBOT" },
+  { name: "SUPERNOVA", look: "space", enemy: "ROBOT", locked: true },      // unlocked with the secret code
+  { name: "VIOLENCE", look: "lair", enemy: "SPIDER" }
+];
+const ARENA_SIZE = 5;
+const arenaOf = (i) => ARENAS[Math.floor(i / ARENA_SIZE)];
+const BOSS_LEVEL = 4;                                     // the Robot Factory
+const NOVA_LEVEL = 5;                                     // the first Supernova level
+const SPIDER_LEVEL = 10;                                  // the first Violence level
+const BOSS_LEVELS = ARENAS.map((_, a) => a * ARENA_SIZE + ARENA_SIZE - 1);
+const inSpace = (i) => arenaOf(i).look === "space";
+const levelName = (i) => arenaOf(i).name + " " + (i % ARENA_SIZE + 1);

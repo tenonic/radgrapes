@@ -30,7 +30,13 @@ let endDelay = 0;        // a short wait before the win or lose screen
 // What happens on screen when something happens in the game.
 function onEvent(name, data) {
   playSound(name);
-  if (name === "fallApart") renderer.scatter(data.x, data.row, data.kind === "tough" ? ["#8a6f63", "#5e4a42", "#d9534f"] : ["#93a0ab", "#626e7a", "#d9534f"], 11, 26);
+  if (name === "fallApart") {
+    const spider = arenaOf(levelIndex).look === "lair";
+    const colors = data.kind === "tough" ? (spider ? ["#3a2347", "#241430", "#9b5cd6"] : ["#8a6f63", "#5e4a42", "#d9534f"]) : ["#93a0ab", "#626e7a", spider ? "#ff4040" : "#d9534f"];
+    renderer.scatter(data.x, data.row, colors, 11, 26);
+  }
+  if (name === "hatch") renderer.scatter(data.x, data.row, ["#e8e0f0", "#b49cc8"], 7, 14);
+  if (name === "gooSplat") renderer.scatter(data.col + 0.5, data.row, ["#7ee04a", "#c8ff9a"], 10, 12);
   if (name === "armorOff") renderer.scatter(data.x, data.row, ["#c3ccd9", "#e0b83c"], 6, 30);
   if (name === "hit") renderer.scatter(data.x - 0.15, data.row, ["#fff3b0", "#8ff3ff"], 2, 6);
   if (name === "shooterBroken") renderer.scatter(data.col + 0.5, data.row, ["#5d6c8c", "#39455f", "#8ff3ff"], 9, 20);
@@ -53,7 +59,7 @@ function onEvent(name, data) {
   if (name === "bossFlash") ui.whiteout = 0.3;
   if (name === "bossDying") music.stop();
   if (name === "bossGone") {
-    const colors = data.def.kind === "star" ? ["#ffcf3f", "#fff09a", "#ff7a3d", "#1b1430", "#ff5fa8"] : ["#a8434c", "#6b2531", "#e8b92f", "#39455f", "#ffd23f"];
+    const colors = { star: ["#ffcf3f", "#fff09a", "#ff7a3d", "#1b1430", "#ff5fa8"], spider: ["#93a0ab", "#626e7a", "#ff4040", "#c3ccd9", "#39455f"] }[data.def.kind] || ["#a8434c", "#6b2531", "#e8b92f", "#39455f", "#ffd23f"];
     for (const x of [0, 0.7, 1.4]) renderer.scatter(data.x + x, data.y - 0.6, colors, 16, 40);
   }
   if (name === "won" || name === "lost") {
@@ -116,20 +122,37 @@ function switchSound() {
   if (button) button.label = soundLabel();
 }
 
+// The levels, one row for each arena. Supernova only shows up after the secret code.
 function showLevels() {
-  const left = WIDTH / 2 - (NOVA_LEVEL * 140 - 20) / 2, top = unlocked ? 215 : 300;
-  const square = (i, y, more) => ({ label: String(i - (inSpace(i) ? NOVA_LEVEL : 0) + 1), note: BOSS_LEVELS.includes(i) ? "BOSS" : "",
-    action: () => startLevel(i), x: left + (i % NOVA_LEVEL) * 140, y, w: 120, h: 120, main: true, ...more });
+  const left = WIDTH / 2 - (ARENA_SIZE * 140 - 20) / 2;
+  const arenas = ARENAS.map((arena, a) => ({ arena, a })).filter(({ arena }) => !arena.locked || unlocked);
+  const rowY = arenas.length > 2 ? [150, 320, 490] : [180, 365], buttons = [], labels = [];
+  arenas.forEach(({ arena, a }, n) => {
+    if (a) labels.push({ text: arena.name, y: rowY[n] - 22 });
+    for (let k = 0; k < ARENA_SIZE; k++) {
+      const i = a * ARENA_SIZE + k;
+      buttons.push({ label: String(k + 1), note: BOSS_LEVELS.includes(i) ? "BOSS" : "", action: () => startLevel(i),
+        x: left + k * 140, y: rowY[n], w: 120, h: 120, main: true, space: arena.look === "space", spider: arena.look === "lair" });
+    }
+  });
   showOverlay({
-    title: "PICK A LEVEL", titleY: unlocked ? 120 : 190,
-    linesY: 385, lines: unlocked ? ["SUPERNOVA"] : [],
+    title: "PICK A LEVEL", titleY: arenas.length > 2 ? 85 : 110, labels,
+    buttons: [...buttons, { ...column(rowY.at(-1) + 140, ["BACK", showMenu])[0], main: false, back: true }]
+  });
+}
+
+// Straight to a boss. The Supernova boss can be picked once the code is unlocked.
+function showBosses() {
+  const bosses = [["ROBOT FACTORY", BOSS_LEVEL], ...(unlocked ? [["SUPERNOVA STAR", NOVA_LEVEL + ARENA_SIZE - 1, "space"]] : []), ["GIANT SPIDER", SPIDER_LEVEL + ARENA_SIZE - 1, "spider"]];
+  showOverlay({
+    title: "PICK A BOSS", titleY: 170,
     buttons: [
-      ...LEVELS.map((_, i) => i).filter((i) => !inSpace(i)).map((i) => square(i, top)),
-      ...(unlocked ? LEVELS.map((_, i) => i).filter(inSpace).map((i) => square(i, 420, { space: true })) : []),
-      { ...column(unlocked ? 575 : 500, ["BACK", showMenu])[0], main: false, back: true }
+      ...bosses.map(([label, level, look], n) => ({ ...column(270 + n * 62, [label, () => startLevel(level, true)])[0], main: true, space: look === "space", spider: look === "spider" })),
+      { ...column(290 + bosses.length * 62, ["BACK", showMenu])[0], main: false, back: true }
     ]
   });
 }
+
 // ---- The secret code ----
 
 function showCode() {
@@ -179,19 +202,6 @@ function unlockSupernova() {
   SHOOTER_ORDER.push("nova");
 }
 
-// Straight to a boss. The Supernova boss can be picked once the code is unlocked.
-function showBosses() {
-  if (!unlocked) return startLevel(BOSS_LEVEL, true);
-  showOverlay({
-    title: "PICK A BOSS", titleY: 190,
-    buttons: [
-      ...column(300, ["ROBOT FACTORY", () => startLevel(BOSS_LEVEL, true)]),
-      { ...column(362, ["SUPERNOVA STAR", () => startLevel(LEVELS.length - 1, true)])[0], space: true },
-      { ...column(450, ["BACK", showMenu])[0], main: false, back: true }
-    ]
-  });
-}
-
 function showHelp() {
   showOverlay({
     title: "HOW TO PLAY", titleY: 130, linesY: 230,
@@ -212,10 +222,10 @@ function showEndScreen() {
   const again = () => startLevel(levelIndex, practice), menu = ["MAIN MENU", showMenu];
   if (game.state === "lost") {
     screen = "lost";
-    showOverlay({ title: "A ROBOT GOT IN!", color: "#ff7b6b", buttons: column(370, ["TRY AGAIN", again], menu) });
-  } else if (levelIndex === BOSS_LEVEL || levelIndex === LEVELS.length - 1) {
+    showOverlay({ title: "A " + arenaOf(levelIndex).enemy + " GOT IN!", color: "#ff7b6b", buttons: column(370, ["TRY AGAIN", again], menu) });
+  } else if (BOSS_LEVELS.includes(levelIndex)) {
     screen = "finished";
-    showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 150, castY: 300, linesY: 420, lines: [inSpace(levelIndex) ? "You beat the Supernova arena!" : "You beat the boss!"], buttons: column(480, menu, ["PLAY AGAIN", again]) });
+    showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 150, castY: 300, linesY: 420, lines: [levelIndex < ARENA_SIZE ? "You beat the boss!" : "You beat the " + arenaOf(levelIndex).name[0] + arenaOf(levelIndex).name.slice(1).toLowerCase() + " arena!"], buttons: column(480, menu, ["PLAY AGAIN", again]) });
   } else {
     screen = "won";
     showOverlay({ title: levelName(levelIndex) + " CLEAR!", color: "#7ee081", buttons: column(370, ["NEXT LEVEL", () => startLevel(levelIndex + 1)], menu) });
