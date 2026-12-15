@@ -344,7 +344,11 @@ function drawRobot(c, kind, r) {
 
 // The Supernova boss: a big star with cool glasses. (0, 0) is its middle.
 function drawStarBoss(c, b) {
+  const a = b.attack, getting = a && a.stage === "warn" ? 1 - a.t / a.ready : 0;
   const charge = b.volley.length ? 1 : b.shootTimer < 0.6 ? 1 - Math.max(0, b.shootTimer) / 0.6 : 0;
+  const lift = a && a.kind === "flash" ? getting * 36 : 0;           // lifts its glasses for the flash
+  if (a && a.kind === "blast") c.scale(1 + getting * 0.18, 1 + getting * 0.18);
+  if (a && a.kind === "dash") c.rotate(-getting * 0.5);
   const gold = b.angry ? "#ff7a3d" : "#ffcf3f", light = b.angry ? "#ffb36b" : "#fff09a";
   const star = (size, dent) => () => {
     for (let i = 0; i < 10; i++) {
@@ -360,6 +364,9 @@ function drawStarBoss(c, b) {
   if (b.phase === "dodge") for (const x of [-50, 0, 50]) stroke(c, "rgba(255,255,255,0.6)", 5, [[x, b.lane < b.y ? 70 : -70], [x, b.lane < b.y ? 120 : -120]]);
   shape(c, gold, star(98, 0.52), 6);
   shape(c, light, star(64, 0.52), 0);
+  if (lift) for (const x of [-27, 23]) { ball(c, "#ffffff", x, -12, 11, 9, 3); ball(c, "#fff6a0", x + 2, -12, 5, 5, 0); }
+  c.save();
+  c.translate(0, -lift);
   // Cool glasses: two dark lenses with a shine, and a bridge.
   for (const x of [-27, 23]) {
     box(c, "#1b1430", x - 24, -26, 48, 27, 9, 4);
@@ -369,9 +376,18 @@ function drawStarBoss(c, b) {
   stroke(c, INK, 5, [[-51, -16], [-62, -20]]);
   stroke(c, INK, 5, [[47, -16], [58, -20]]);
   if (charge) { c.globalAlpha = charge; for (const x of [-27, 23]) box(c, "#ff5fa8", x - 18, -20, 36, 15, 6, 0); c.globalAlpha = 1; }
+  c.restore();
   // A cool, sideways smile.
   c.beginPath(); c.moveTo(-22, 20); c.quadraticCurveTo(2, 36, 26, 14);
   c.strokeStyle = INK; c.lineWidth = 6; c.lineCap = "round"; c.stroke();
+}
+
+// Blinded by the flash: little stars spin around its head.
+function drawDizzy(c, time) {
+  for (let i = 0; i < 3; i++) {
+    const a = time * 4 + i * 2.1;
+    c.save(); c.translate(Math.cos(a) * 26, -52 + Math.sin(a) * 7); c.scale(0.55, 0.55); drawBossStar(c, time); c.restore();
+  }
 }
 
 // One star from the star boss.

@@ -205,6 +205,18 @@ function createRenderer(canvas) {
       if (ok) { c.globalAlpha = 0.6; at(col + 0.5, row + 0.5, k * 0.95, () => drawShooter(c, ui.selected, IDLE)); c.globalAlpha = 1; }
     }
 
+    // The star boss warns before it attacks: a red row before it rams, and glowing spots where stars will fall.
+    const attack = game.boss && game.boss.attack;
+    if (attack && attack.kind === "dash" && attack.stage === "warn") {
+      const [x, y] = toScreen(0, attack.row);
+      c.fillStyle = `rgba(255,60,60,${0.18 + 0.14 * Math.sin(ui.time * 25)})`;
+      c.beginPath(); c.roundRect(x + 2, y + 2, BOARD_W - 4, CELL - 4, 8); c.fill();
+    }
+    for (const m of game.marks) at(m.col + 0.5, m.row + 0.45, k, () => {
+      c.strokeStyle = `rgba(255,215,80,${0.5 + 0.4 * Math.sin(ui.time * 20)})`; c.lineWidth = 5;
+      c.beginPath(); c.arc(0, 0, 44 - m.t * 10, 0, 7); c.stroke();
+    });
+
     // Aiming a minigun by hand: light up the gun, and put a target on the square under the mouse.
     if (game.aiming && game.state === "playing") {
       const [gx, gy] = toScreen(game.aiming.col, game.aiming.row);
@@ -226,7 +238,13 @@ function createRenderer(canvas) {
       for (const s of mine) {
         const grow = Math.min(1, 0.6 + s.age * 3);
         const blocked = s.kind === "boxer" && game.shooters.some((o) => o.row === row && o.col > s.col && o.col + 0.5 < s.col + 0.5 + s.reachTo);
-        at(s.col + 0.5, row + 0.5, k * 0.95 * grow, () => { flash(s.hurt); drawShooter(c, s.kind, s, blocked); });
+        at(s.col + 0.5, row + 0.5, k * 0.95 * grow, () => {
+          flash(s.hurt);
+          if (s.stun > 0) c.filter = "grayscale(0.8)";
+          drawShooter(c, s.kind, s, blocked);
+          c.filter = "none";
+          if (s.stun > 0) drawDizzy(c, ui.time);
+        });
         const left = s.health / SHOOTERS[s.kind].health;
         if (left < 1) at(s.col + 0.5, row + 0.93, k, () => {
           c.fillStyle = "#131a2b"; c.fillRect(-30, -3, 60, 6);
@@ -244,6 +262,13 @@ function createRenderer(canvas) {
       const m = game.bossCenter(), y = m.y + Math.sin(b.age * 2) * 0.03 + (b.dying ? (2 - b.dying) * 0.15 : 0);
       at(m.x + shake, y, k, () => { if (b.dying) c.rotate((2 - b.dying) * 0.12); flash(b.hurt); (b.def.kind === "star" ? drawStarBoss : drawBoss)(c, b); });
     }
+    for (const r of game.rings) at(r.x, r.y, k, () => {
+      const t = r.age / 0.45;
+      c.globalAlpha = 1 - t;
+      c.strokeStyle = "#ffe27a"; c.lineWidth = 26 * (1 - t) + 4;
+      c.beginPath(); c.arc(0, 0, r.size * 100 * Math.sqrt(t), 0, 7); c.stroke();
+      c.globalAlpha = 1;
+    });
     for (const b of game.bullets) at(b.x, b.y, k, () => {
       c.rotate(Math.atan2(b.vy, b.vx));
       stroke(c, "rgba(255,200,90,0.45)", 9, [[-30, 0], [0, 0]]);
@@ -362,9 +387,14 @@ function createRenderer(canvas) {
       drawBoard(game, ui);
       drawPieces(dt);
       drawTop(game, ui);
+      // The star boss's falling stars, over the top bar, so they can be seen coming.
+      for (const m of game.marks) at(m.col + 0.5, m.row + 0.45 - m.t * 3, CELL / 100, () => { c.scale(1.6, 1.6); drawBossStar(c, ui.time); });
       drawDrops(game, ui);
       drawHammerInHand(ui);
 
+      if (ui.whiteout > 0) {                         // the star boss's flash
+        c.fillStyle = `rgba(255,255,240,${ui.whiteout * 2})`; c.fillRect(0, 0, WIDTH, HEIGHT);
+      }
       if (ui.banner > 0) {
         c.globalAlpha = Math.min(1, ui.banner * 2);
         text(ui.bannerText, WIDTH / 2, 410, 76, "#ffe27a", "center", 14);

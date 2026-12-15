@@ -56,12 +56,19 @@ const BOSS = {
 };
 
 // The Supernova boss: a big star with cool glasses. It fires a row of stars at one shooter,
-// dodges out of the way of shots, and robots keep coming out of the portals.
+// dodges out of the way of shots, and robots keep coming out of the portals. It has 4 more
+// attacks, which it takes turns with.
 const STAR_BOSS = {
-  kind: "star", health: 2400, armor: 0, angryAt: 0.5,
+  // Its health: 2.5 times the Robot Factory's, then 1.3 times less.
+  kind: "star", health: Math.round(BOSS.health * 2.5 / 1.3), armor: 0, angryAt: 0.5,
   warning: 10, moveSpeed: 0.9, dodgeSpeed: 4.5,
   moveEvery: 5,                                      // seconds before it floats to other rows
-  shootEvery: 5, angryShootEvery: 3.5,
+  shootEvery: 5, angryShootEvery: 3.5,              // seconds between attacks
+  attacks: ["row", "rain", "dash", "flash", "blast"],
+  rainStars: 3, rainDamage: 60,                      // stars falling from the sky on 3 shooters
+  dashDamage: 80, dashSpeed: 8, dashTo: 2,           // rams along a row, to column 2
+  stunFor: 3, angryStunFor: 4,                       // its flash: shooters in its rows can't shoot
+  blastReach: 3, blastDamage: 50,                    // a ring that hits every shooter this close
   stars: 5, starDamage: 20, starSpeed: 4.5,          // one row of stars: 5 of them, one after another
   dodgeEvery: 5, angryDodgeEvery: 3.5,               // how soon it can dodge again
   robotEvery: 8, angryRobotEvery: 5.5                // a robot from a portal

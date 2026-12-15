@@ -14,6 +14,7 @@ const ui = {
   banner: 0, bannerText: "",
   flying: [],            // collected energy on its way to the counter
   overlay: null,         // the menu, pause, win and lose screens
+  whiteout: 0,           // the screen flashes white for this long
   hoverButton: null      // the menu button under the mouse
 };
 const SECRET_CODE = "SUPERNOVA";
@@ -49,6 +50,7 @@ function onEvent(name, data) {
     music.wild = true;
     showBanner("IT'S ANGRY!", 1.6);
   }
+  if (name === "bossFlash") ui.whiteout = 0.3;
   if (name === "bossDying") music.stop();
   if (name === "bossGone") {
     const colors = data.def.kind === "star" ? ["#ffcf3f", "#fff09a", "#ff7a3d", "#1b1430", "#ff5fa8"] : ["#a8434c", "#6b2531", "#e8b92f", "#39455f", "#ffd23f"];
@@ -348,6 +350,7 @@ function frame(now) {
     game.aimBoss = !!game.aiming && bossUnderMouse();
     game.update(dt);
     ui.poor = Math.max(0, ui.poor - dt);
+    ui.whiteout = Math.max(0, ui.whiteout - dt);
     ui.banner = Math.max(0, ui.banner - dt);
     for (const f of ui.flying) f.t += dt;
     ui.flying = ui.flying.filter((f) => f.t < 0.4);

@@ -22,6 +22,8 @@ function createGame(levelIndex, emit = () => {}) {
     aimBoss: false,            // is it aimed at the boss instead?
     firing: false,             // is the mouse held down?
     clicked: false,            // a quick click: fires once, as soon as the minigun is ready
+    marks: [],                 // where the star boss's falling stars will land
+    rings: [],                 // the star boss's blast
     bolts: [],                 // the boss's laser shots
     boss: null,
     bossIn: BOSS_LEVELS.includes(levelIndex) ? BOSS.warning : 0,     // seconds until the boss flies in
@@ -126,8 +128,10 @@ function createGame(levelIndex, emit = () => {}) {
     }
     if (b.health > 0) return;
     b.health = 0;
+    b.attack = null;
     b.dying = 2;                      // it blows up for 2 seconds, and its robots fall apart with it
     g.bolts = [];
+    g.marks = [];
     for (const r of g.robots) hitRobot(r, Infinity);
     emit("bossDying", b);
   }
@@ -236,6 +240,10 @@ function createGame(levelIndex, emit = () => {}) {
     s.action += dt;
     s.age += dt;
     s.hurt = Math.max(0, s.hurt - dt);
+    if (s.stun > 0) {                   // blinded by the star boss's flash
+      s.stun -= dt;
+      return;
+    }
 
     // The double shooter's second shot, just after the first.
     if (s.second > 0) {
@@ -409,6 +417,15 @@ function createGame(levelIndex, emit = () => {}) {
 
   // The star boss: floats between rows, fires rows of stars, and dodges.
   function updateStarBoss(b, def, dt) {
+    // Robots from the portals.
+    if ((b.robotTimer -= dt) <= 0) {
+      b.robotTimer = b.angry ? def.angryRobotEvery : def.robotEvery;
+      b.robots++;
+      addRobot(b.angry && b.robots % 2 ? "tough" : "basic", Math.floor(Math.random() * ROWS), COLS + 0.8, { fromBoss: true });
+    }
+    if (b.attack) return starAttack(b, def, dt);
+    if (b.x < BOSS_X) b.x = Math.min(BOSS_X, b.x + 5 * dt);         // back from a dash
+
     b.dodgeTimer -= dt;
     // Dodge: when a shot or bullet is about to hit it, it zips to other rows.
     const danger = g.shots.some((s) => bossCovers(s.row) && s.x > b.x - 1.6) ||
@@ -431,13 +448,6 @@ function createGame(levelIndex, emit = () => {}) {
       b.lane = others[Math.floor(Math.random() * others.length)];
     }
 
-    // Robots from the portals.
-    if ((b.robotTimer -= dt) <= 0) {
-      b.robotTimer = b.angry ? def.angryRobotEvery : def.robotEvery;
-      b.robots++;
-      addRobot(b.angry && b.robots % 2 ? "tough" : "basic", Math.floor(Math.random() * ROWS), COLS + 0.8, { fromBoss: true });
-    }
-
     // A row of stars at one shooter, one star after another.
     if (b.volley.length) {
       if ((b.volleyTimer -= dt) <= 0) {
@@ -447,13 +457,59 @@ function createGame(levelIndex, emit = () => {}) {
         b.sinceShot = 0;
         emit("bossStar", b);
       }
-    } else if ((b.shootTimer -= dt) <= 0) {
-      if (!g.shooters.length) { b.shootTimer = 0; return; }
-      b.shootTimer = b.angry ? def.angryShootEvery : def.shootEvery;
-      const s = g.shooters[Math.floor(Math.random() * g.shooters.length)];
-      b.volley = Array(def.stars).fill(s);
-      b.volleyTimer = 0;
+      return;
     }
+    // The next attack: never the same one twice in a row. It waits until it's still and back in place.
+    if ((b.shootTimer -= dt) > 0) return;
+    if (!g.shooters.length || b.phase !== "hover" || b.x < BOSS_X) { b.shootTimer = 0; return; }
+    b.shootTimer = b.angry ? def.angryShootEvery : def.shootEvery;
+    const choices = def.attacks.filter((a) => a !== b.last);
+    const kind = b.last = choices[Math.floor(Math.random() * choices.length)];
+    const pickShooter = () => g.shooters[Math.floor(Math.random() * g.shooters.length)];
+    if (kind === "row") {
+      b.volley = Array(def.stars).fill(pickShooter());
+      b.volleyTimer = 0;
+    } else if (kind === "rain") {
+      const picked = [...g.shooters].sort(() => Math.random() - 0.5).slice(0, def.rainStars);
+      for (const s of picked) g.marks.push({ row: s.row, col: s.col, t: 1.3 });
+      emit("bossRain", b);
+    } else {
+      // These three warn first, and the boss stays still while it gets ready.
+      const rows = [b.lane - 1, b.lane], busy = rows.filter((r) => g.shooters.some((s) => s.row === r));
+      const row = (busy.length ? busy : rows)[Math.floor(Math.random() * (busy.length || 2))];
+      b.attack = { kind, t: kind === "flash" ? 0.9 : 1.1, ready: kind === "flash" ? 0.9 : 1.1, row, stage: "warn", hit: [] };
+      emit("bossCharge", b);
+    }
+  }
+
+  function starAttack(b, def, dt) {
+    const a = b.attack, from = () => g.bossCenter();
+    if (a.stage === "warn" && (a.t -= dt) > 0) return;
+    if (a.kind === "flash") {                 // shooters in its rows can't shoot for a while
+      for (const s of g.shooters) if (bossCovers(s.row)) s.stun = b.angry ? def.angryStunFor : def.stunFor;
+      emit("bossFlash", b);
+    } else if (a.kind === "blast") {          // a ring that hits every shooter close by
+      const m = from();
+      g.rings.push({ x: m.x, y: m.y, size: def.blastReach, age: 0 });
+      for (const s of g.shooters) if (Math.hypot(middle(s) - m.x, s.row + 0.5 - m.y) < def.blastReach) hurtShooter(s, def.blastDamage);
+      emit("bossBlast", b);
+    } else if (a.kind === "dash") {           // rams along one row, then flies back
+      if (a.stage === "warn") {
+        a.stage = "go";
+        b.y = a.row + 0.5;
+        emit("bossDash", b);
+      }
+      b.x -= def.dashSpeed * dt;
+      for (const s of g.shooters) {
+        if (s.row === a.row && !a.hit.includes(s) && Math.abs(middle(s) - (b.x + 0.45)) < 0.55) {
+          a.hit.push(s);
+          hurtShooter(s, def.dashDamage);
+        }
+      }
+      if (b.x + 0.45 > def.dashTo) return;
+      b.phase = "move";                       // floats back to its rows
+    }
+    b.attack = null;
   }
 
   function updateBolts(dt) {
@@ -536,6 +592,16 @@ function createGame(levelIndex, emit = () => {}) {
     if (g.boss) updateBoss(dt);
     updateBolts(dt);
     updateBullets(dt);
+    for (const m of g.marks) {
+      if ((m.t -= dt) > 0) continue;
+      const s = g.shooterAt(m.row, m.col);
+      if (s) hurtShooter(s, STAR_BOSS.rainDamage);
+      g.blasts.push({ x: m.col + 0.5, row: m.row, size: 0.5, age: 0 });
+      emit("starLand", m);
+    }
+    g.marks = g.marks.filter((m) => m.t > 0);
+    for (const r of g.rings) r.age += dt;
+    g.rings = g.rings.filter((r) => r.age < 0.45);
     g.shooters = g.shooters.filter((s) => s.health > 0);
     if (g.aiming && !g.shooters.includes(g.aiming)) g.aiming = null;
 
