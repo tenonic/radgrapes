@@ -38,11 +38,12 @@ const SHOOTERS = {
   catapult: { name: "Catapult", cost: 225, health: 300, every: 3,   damage: 60, lobTime: 0.8 },    // lobs a coconut over everything
   flame:    { name: "Flame",    cost: 300, health: 350, every: 0.3, damage: 8, reach: 2.5 },      // burns every robot close in front of it
   royal:    { name: "Royal",    cost: 500, health: 600, every: 1.5, damage: SHOT_DAMAGE * 2 },     // fires in its row and the rows next to it
-  hopper:   { name: "Hopper",   cost: 250, health: 300, every: 1.5, damage: 30, hops: 2.5 }    // jumps over attacks, then can jump again 2.5 seconds later
+  hopper:   { name: "Hopper",   cost: 250, health: 300, every: 1.5, damage: 30, hops: 2.5 },   // jumps over attacks, then can jump again 2.5 seconds later
+  choco:    { name: "Choco",    cost: 200, health: 300, every: 1.5, damage: 30, puddingFor: 5 }  // its pudding slows the robot down (like the freezer's ice)
 };
 const HOP_TIME = 0.5;             // how long the Hopper is in the air
 // Which shooter each boss gives when it's beaten. Not saved: they're gone when the game is closed.
-const BOSS_PRIZES = { spider: "web", yeti: "snow", kraken: "bubble", glitch: "glitch", gorilla: "catapult", dragon: "flame", king: "royal", mega: "hopper" };
+const BOSS_PRIZES = { spider: "web", yeti: "snow", kraken: "bubble", glitch: "glitch", gorilla: "catapult", dragon: "flame", king: "royal", mega: "hopper", choco: "choco" };
 const TEAM_SIZE = 11;             // how many shooters fit at the top. With more, the player picks a team.
 const KNOCKBACK_SPEED = 2.5;      // how fast a punched robot slides backward
 const SLOWED = 0.5;               // a frozen robot walks and punches at half speed
@@ -157,7 +158,9 @@ const ATTACKS = {
   fireball: { does: "lob", look: "fire" },      breath: { does: "slam", look: "fire" },
   meteors: { does: "rain", look: "rock" },      eruption: { does: "ring", look: "#ff7a2e" },
   blaster: { does: "beam", look: "spark" },     sparks: { does: "rain", look: "spark" },
-  shockwave: { does: "ring", look: "#8ff3ff" }, minis: { does: "eggs", look: "pad" }
+  shockwave: { does: "ring", look: "#8ff3ff" }, minis: { does: "eggs", look: "pad" },
+  pudding: { does: "lob", look: "pudding" },    puddingRain: { does: "rain", look: "pudding" },
+  sticky: { does: "stun", look: "pudding" },    minibars: { does: "eggs", look: "wrapper" }
 };
 
 // The bosses of the newer arenas. Each moves between rows, robots keep coming while it fights,
@@ -195,6 +198,9 @@ const GORILLA_BOSS = { ...MONSTER, kind: "gorilla", health: 3800, attacks: ["coc
 
 // Volcano: a robot dragon.
 const DRAGON_BOSS = { ...MONSTER, kind: "dragon", health: 4000, attacks: ["fireball", "breath", "meteors", "eruption"] };
+
+// Chocolate Land: a giant chocolate bar that throws chocolate pudding.
+const CHOCO_BOSS = { ...MONSTER, kind: "choco", health: 4100, attacks: ["pudding", "puddingRain", "sticky", "minibars"] };
 
 // BONUS: the Mega Basic, a giant red basic shooter with legs.
 const MEGA_BOSS = { ...MONSTER, kind: "mega", health: 4200, attacks: ["blaster", "sparks", "shockwave", "minis"], beamDamage: 20 };

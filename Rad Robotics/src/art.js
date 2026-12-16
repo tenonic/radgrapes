@@ -378,6 +378,17 @@ SHOOTER_ART.hopper = (c, s) => {
   c.restore();
 };
 
+// Choco: a happy chocolate block with a pudding cannon and a pudding on its head.
+SHOOTER_ART.choco = (c, s) => {
+  stand(c, "#6b3a1e");
+  barrel(c, 14, -4, 38, 17, recoil(s), "#a0623a");
+  box(c, "#6b3a1e", -30, -38, 54, 52, 8);
+  chocoSquares(c, -30, -38, 54, 52, 2, 2);
+  eyes(c, -10, -16);
+  c.beginPath(); c.arc(-1, -3, 7, 0.2, Math.PI - 0.2); c.strokeStyle = INK; c.lineWidth = 3; c.stroke();
+  drawPudding(c, -4, -44, 0.75);
+};
+
 SHOOTER_ART.royal = (c, s) => {
   stand(c, "#b8901f");
   c.save(); c.translate(-recoil(s), 0);
@@ -1320,10 +1331,132 @@ function drawSpark(c, age) {
 
 // What the newer robots wear, so you can tell them apart.
 function drawRobotExtras(c, r, time) {
+  if (r.pudding > 0) {                                    // covered in chocolate pudding: it drips off its head
+    c.save(); c.globalAlpha = Math.min(1, r.pudding);
+    shape(c, "#5a2e14", () => {
+      c.moveTo(-28, -50); c.quadraticCurveTo(0, -74, 28, -50);
+      for (let i = 0; i <= 5; i++) c.lineTo(28 - i * 11.2, -44 + ((i * 5) % 3) * 7 + Math.sin(time * 2 + i) * 2);
+      c.closePath();
+    }, 3);
+    ball(c, "rgba(255,220,180,0.4)", -8, -58, 7, 3, 0);
+    c.restore();
+  }
   if (r.kind === "zoomer" && !r.punching && !(r.stuck > 0)) {          // speed lines behind it
     for (const [y, l] of [[-30, 26], [-8, 34], [14, 22]]) stroke(c, "rgba(255,255,255,0.55)", 4, [[38, y], [38 + l + Math.sin(time * 20 + y) * 5, y]]);
   }
   if (r.kind === "jumper") {                              // springs on its feet
     for (const x of [-10, 10]) stroke(c, "#ffcf3f", 3.5, [[x - 6, 42], [x + 6, 45], [x - 6, 48], [x + 6, 51], [x - 6, 54]]);
   }
+}
+
+// ---- Chocolate Land ----
+
+const CHOCO = "#6b3a1e", CHOCO_DARK = "#4a2612", CHOCO_LIGHT = "#8b5a2b";
+
+// A chocolate bar's front: squares in a grid, with a shine on each.
+function chocoSquares(c, x, y, w, h, cols, rows) {
+  const sw = w / cols, sh = h / rows;
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+    box(c, CHOCO_LIGHT, x + i * sw + 3, y + j * sh + 3, sw - 6, sh - 6, 3, 0);
+    c.fillStyle = "rgba(255,220,180,0.25)"; c.fillRect(x + i * sw + 6, y + j * sh + 5, sw - 14, 3);
+  }
+}
+// Angry eyebrows, eyes and a frown, looking left.
+function angryFace(c, x, y, size = 1) {
+  for (const ex of [x - 9 * size, x + 9 * size]) {
+    ball(c, "#ffffff", ex, y, 6 * size, 6.5 * size, 2.5);
+    ball(c, INK, ex - 2 * size, y + 1, 3 * size, 3.2 * size, 0);
+  }
+  stroke(c, INK, 4 * size, [[x - 17 * size, y - 12 * size], [x - 3 * size, y - 6 * size]]);
+  stroke(c, INK, 4 * size, [[x + 3 * size, y - 6 * size], [x + 17 * size, y - 12 * size]]);
+  c.beginPath(); c.arc(x, y + 17 * size, 8 * size, Math.PI + 0.4, -0.4); c.strokeStyle = INK; c.lineWidth = 3.5 * size; c.stroke();
+}
+
+// A little angry chocolate bar on legs. The armored one is still half in its red and gold wrapper.
+function drawChocoRobot(c, kind, r) {
+  const step = r.punching ? 0 : Math.sin(r.walk * 5), punch = punchOf(r), armored = armoredNow(r);
+  shadow(c, 30);
+  c.save();
+  c.translate(0, -Math.abs(step) * 2);
+  if (r.push > 0) c.rotate(Math.min(0.22, r.push));
+  box(c, CHOCO_DARK, 4 + step * 7, 18, 11, 23, 3);         // legs
+  box(c, CHOCO_DARK, -15 - step * 7, 18, 11, 23, 3);
+  box(c, INK, -19 - step * 7, 37, 18, 7, 3, 0);
+  box(c, INK, 1 + step * 7, 37, 18, 7, 3, 0);
+  box(c, CHOCO_DARK, 12, -20, 26, 10, 5);                  // back arm
+  box(c, CHOCO, -24, -62, 48, 84, 6);                      // the bar
+  chocoSquares(c, -24, -62, 48, 84, 2, 4);
+  poly(c, CHOCO, [[24, -62], [24, -48], [14, -54], [10, -62]], 0);   // a bite out of the corner
+  angryFace(c, -2, -38);
+  if (armored) {                                           // the wrapper, over its bottom half
+    box(c, "#d23a3a", -28, -14, 56, 40, 4);
+    box(c, "#ffcf3f", -28, -14, 56, 8, 2, 2);
+    for (let i = 0; i < 6; i++) poly(c, "#e8e4dc", [[-26 + i * 9, -14], [-22 + i * 9, -20], [-18 + i * 9, -14]], 2);   // torn foil
+    c.font = "bold 13px sans-serif"; c.fillStyle = "#ffe9a8"; c.textAlign = "center"; c.fillText("CHOCO", 0, 13);
+  }
+  const ax = -26 - punch * 22;                             // front arm, which punches
+  box(c, CHOCO_DARK, ax, -16, 34 + punch * 14, 10, 5);
+  ball(c, CHOCO, ax - 3, -11, 9, 9);
+  c.restore();
+  if (r.slow > 0) iceOver(c, 34, -66);
+}
+
+// The Giant Choco Bar: a huge angry chocolate bar in its wrapper, with a big spoon of pudding.
+function drawChocoBoss(c, b) {
+  const a = b.attack, getting = a ? 1 - a.t / a.ready : 0, charge = b.shootTimer < 0.6 ? 1 - Math.max(0, b.shootTimer) / 0.6 : 0;
+  const step = Math.sin(b.walk * 6) * 4, wobble = Math.sin(b.age * 3) * 0.02;
+  c.save(); c.rotate(wobble);
+  for (const [x, s] of [[-40, step], [12, -step]]) {       // legs
+    box(c, CHOCO_DARK, x, 70 + s * 0.3, 28, 34, 8);
+    box(c, INK, x - 4, 98 + s * 0.3, 36, 10, 4, 0);
+  }
+  box(c, CHOCO_DARK, 62, -30, 26, 80, 12);                 // back arm
+  box(c, CHOCO, -70, -150, 140, 230, 10);                  // the bar
+  chocoSquares(c, -70, -150, 140, 230, 3, 6);
+  poly(c, CHOCO, [[70, -150], [70, -112], [52, -122], [46, -140], [36, -150]], 0);    // a big bite
+  for (const [x, y] of [[66, -116], [54, -124], [44, -146]]) ball(c, CHOCO_DARK, x, y, 4, 4, 0);
+  box(c, b.angry ? "#a01e1e" : "#d23a3a", -76, -10, 152, 92, 6);    // the wrapper, torn at the top
+  box(c, "#ffcf3f", -76, -10, 152, 14, 3, 3);
+  for (let i = 0; i < 9; i++) poly(c, "#e8e4dc", [[-74 + i * 17, -10], [-66 + i * 17, -22], [-58 + i * 17, -10]], 2);
+  c.font = "bold 34px sans-serif"; c.fillStyle = "#ffe9a8"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("CHOCO", 0, 42);
+  // Its face, glaring. The eyes glow red when it's about to throw.
+  if (charge || getting) { c.globalAlpha = Math.max(charge, getting) * 0.5; for (const x of [-26, 14]) ball(c, "#ff4040", x, -88, 20, 18, 0); c.globalAlpha = 1; }
+  angryFace(c, -6, -88, 2);
+  if (b.angry) for (const x of [-40, 30]) stroke(c, "#ffffff", 3, [[x, -132], [x + 4, -120], [x - 2, -118]]);   // steam
+  // Front arm with a spoon of pudding, raised to throw.
+  const lift = Math.max(getting, b.sinceShot < 0.5 ? 1 - b.sinceShot / 0.5 : 0, charge * 0.6);
+  c.save(); c.translate(-76, -30); c.rotate(lift * 2.2);
+  box(c, CHOCO_DARK, -13, -8, 26, 84, 12);
+  stroke(c, INK, 9, [[0, 70], [0, 118]]);
+  stroke(c, "#c3ccd9", 5, [[0, 70], [0, 118]]);
+  ball(c, "#c3ccd9", 0, 128, 18, 14, 3);
+  if (b.sinceShot > 0.3) drawPudding(c, 0, 122, 0.8);
+  c.restore();
+  c.restore();
+}
+
+// A blob of chocolate pudding, with a shine and a cherry on top.
+function drawPudding(c, x = 0, y = 0, size = 1) {
+  c.save(); c.translate(x, y); c.scale(size, size);
+  shape(c, "#5a2e14", () => { c.moveTo(-18, 8); c.quadraticCurveTo(-20, -14, 0, -16); c.quadraticCurveTo(20, -14, 18, 8); c.quadraticCurveTo(0, 16, -18, 8); });
+  for (const dx of [-10, 2, 12]) ball(c, "#5a2e14", dx, 9, 4, 5 + Math.abs(dx) % 3, 0);    // drips
+  ball(c, "rgba(255,220,180,0.4)", -7, -8, 5, 3, 0);
+  ball(c, "#e5484d", 2, -17, 5, 5, 2);
+  c.restore();
+}
+// A shooter covered in sticky pudding: it can't shoot for a while.
+function drawPuddinged(c, time) {
+  shape(c, "rgba(90,46,20,0.85)", () => {
+    c.moveTo(-34, -44); c.quadraticCurveTo(0, -60, 34, -44);
+    for (let i = 0; i <= 6; i++) { const x = 34 - i * 11.3, drip = 10 + ((i * 7) % 4) * 6 + Math.sin(time * 2 + i) * 3; c.lineTo(x, -20 + drip); }
+    c.closePath();
+  }, 3);
+  ball(c, "rgba(255,220,180,0.35)", -12, -46, 8, 3, 0);
+}
+// A wrapped mini bar that wobbles, then a chocolate bar jumps out.
+function drawWrapperBar(c, t) {
+  c.rotate(Math.sin(t * (12 - t * 3)) * 0.15);
+  box(c, "#d23a3a", -14, 0, 28, 40, 4);
+  box(c, "#ffcf3f", -14, 14, 28, 8, 2, 2);
+  for (const y of [0, 40]) poly(c, "#e8e4dc", [[-14, y], [-20, y + (y ? 6 : -6)], [0, y], [20, y + (y ? 6 : -6)], [14, y]], 2);
 }

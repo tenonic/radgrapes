@@ -26,7 +26,7 @@ const CREDITS = [
 ];
 
 // How the robots of each arena look.
-const ROBOT_ART = { lair: drawSpiderRobot, ice: drawSnowRobot, sea: drawCrabRobot, glitch: drawGlitchRobot, jungle: drawMonkeyRobot, volcano: drawLavaRobot, bonus: drawWalkerRobot };
+const ROBOT_ART = { lair: drawSpiderRobot, ice: drawSnowRobot, sea: drawCrabRobot, glitch: drawGlitchRobot, jungle: drawMonkeyRobot, volcano: drawLavaRobot, bonus: drawWalkerRobot, choco: drawChocoRobot };
 const toScreen = (x, y) => [BOARD_X + x * CELL, BOARD_Y + y * CELL];
 
 function createRenderer(canvas) {
@@ -315,6 +315,47 @@ function createRenderer(canvas) {
     topBar(b, "#1a0808", "#ff7a2e");
   }
 
+  // Chocolate Land: waffle squares by a chocolate river, with lollipops and candy canes,
+  // chocolate doors on the left and chocolate fountains on the right.
+  function drawChocoLand(b) {
+    const sky = b.createLinearGradient(0, 0, 0, HEIGHT);
+    sky.addColorStop(0, "#f7b6cf"); sky.addColorStop(1, "#ffd9a8");
+    b.fillStyle = sky; b.fillRect(0, 0, WIDTH, HEIGHT);
+    b.fillStyle = "#6b3a1e";                           // chocolate hills
+    b.beginPath(); b.moveTo(0, 700);
+    for (let x = 0; x <= WIDTH; x += 80) b.lineTo(x, 620 - Math.sin(x / 130) * 30);
+    b.lineTo(WIDTH, HEIGHT); b.lineTo(0, HEIGHT); b.fill();
+    b.fillStyle = "#5a2e14";                           // the chocolate river
+    b.beginPath(); b.moveTo(0, 690); for (let x = 0; x <= WIDTH; x += 40) b.lineTo(x, 690 + Math.sin(x / 50) * 5); b.lineTo(WIDTH, HEIGHT); b.lineTo(0, HEIGHT); b.fill();
+    for (const [x, color] of [[30, "#ff5fa8"], [1250, "#7fd4ff"], [610, "#ffcf3f"]]) {      // lollipops
+      b.fillStyle = "#ffffff"; b.fillRect(x - 3, 150, 6, 40);
+      b.fillStyle = color; b.beginPath(); b.arc(x, 150, 18, 0, 7); b.fill();
+      b.strokeStyle = "#ffffff"; b.lineWidth = 4; b.beginPath(); b.arc(x, 150, 9, 0, 5); b.stroke();
+    }
+    b.fillStyle = "#3a1c0c";
+    b.beginPath(); b.roundRect(BOARD_X - 10, BOARD_Y - 10, BOARD_W + 20, BOARD_H + 26, 10); b.fill();
+    squares(b, (x, y, light) => {                      // waffle squares
+      b.fillStyle = light ? "#e0a860" : "#d39a52";
+      b.beginPath(); b.roundRect(x + 2, y + 2, CELL - 4, CELL - 4, 8); b.fill();
+      b.strokeStyle = light ? "#c08440" : "#b5793a"; b.lineWidth = 4;
+      for (let i = 1; i < 4; i++) {
+        b.beginPath(); b.moveTo(x + i * CELL / 4, y + 6); b.lineTo(x + i * CELL / 4, y + CELL - 6); b.stroke();
+        b.beginPath(); b.moveTo(x + 6, y + i * CELL / 4); b.lineTo(x + CELL - 6, y + i * CELL / 4); b.stroke();
+      }
+    });
+    sides(b, "#4a2612", "#8b5a2b", "#6b3a1e", (y) => {
+      b.fillStyle = "#4a2612"; b.beginPath(); b.ellipse(1212, y, 56, 58, 0, 0, 7); b.fill();
+      const pool = b.createRadialGradient(1212, y + 4, 4, 1212, y + 4, 46);
+      pool.addColorStop(0, "#a0623a"); pool.addColorStop(1, "#3a1c0c");
+      b.fillStyle = pool; b.beginPath(); b.ellipse(1212, y + 4, 42, 46, 0, 0, 7); b.fill();
+    });
+    for (let i = 0; i < 50; i++) {                     // sprinkles
+      b.fillStyle = ["#ff5fa8", "#7fd4ff", "#ffcf3f", "#7ee081", "#ffffff"][i % 5];
+      b.save(); b.translate((i * 263) % WIDTH, 140 + (i * 97) % 560); b.rotate(i); b.fillRect(-5, -1.5, 10, 3); b.restore();
+    }
+    topBar(b, "#5a2e14", "#ff9ac0");
+  }
+
   // BONUS: a red and teal shooting range, with targets on the wall and walker doors.
   function drawBonus(b) {
     b.fillStyle = "#2a1420"; b.fillRect(0, 0, WIDTH, HEIGHT);
@@ -387,6 +428,7 @@ function createRenderer(canvas) {
     if (look === "volcano") return drawVolcano(b);
     if (look === "final") return drawThrone(b);
     if (look === "bonus") return drawBonus(b);
+    if (look === "choco") return drawChocoLand(b);
     b.fillStyle = "#18233d";
     b.fillRect(0, 0, WIDTH, HEIGHT);
     // Circuit lines on the floor around the platform.
@@ -464,7 +506,7 @@ function createRenderer(canvas) {
       const part = game.boss.health / game.boss.def.health;
       text("BOSS", BOARD_X + 34, 698, 24, "#ff7b6b", "center", 6);
       c.fillStyle = INK; c.beginPath(); c.roundRect(BOARD_X + 76, 686, BOARD_W - 80, 24, 8); c.fill();
-      if (part > 0) { c.fillStyle = game.boss.angry ? "#ff4d4d" : ({ star: "#ffcf3f", spider: "#9b5cd6", yeti: "#7fd4ff", kraken: "#25b8a8", glitch: "#39e86a", gorilla: "#5cb85c", dragon: "#ff7a2e", king: "#e8b92f", mega: "#ff6b5e" }[game.boss.def.kind] || "#b07cff"); c.beginPath(); c.roundRect(BOARD_X + 80, 690, (BOARD_W - 88) * part, 16, 5); c.fill(); }
+      if (part > 0) { c.fillStyle = game.boss.angry ? "#ff4d4d" : ({ star: "#ffcf3f", spider: "#9b5cd6", yeti: "#7fd4ff", kraken: "#25b8a8", glitch: "#39e86a", gorilla: "#5cb85c", dragon: "#ff7a2e", king: "#e8b92f", mega: "#ff6b5e", choco: "#b07a45" }[game.boss.def.kind] || "#b07cff"); c.beginPath(); c.roundRect(BOARD_X + 80, 690, (BOARD_W - 88) * part, 16, 5); c.fill(); }
     }
 
     if (game.endless) {
@@ -510,7 +552,7 @@ function createRenderer(canvas) {
       c.beginPath(); c.roundRect(x + 2, y + 2, BOARD_W - 4, CELL - 4, 8); c.fill();
     }
     for (const m of game.marks) at(m.col + 0.5, m.row + 0.45, k, () => {
-      c.strokeStyle = `rgba(${{ icicle: "150,225,255", pixel: "57,255,106", rock: "255,122,46", spark: "255,240,140" }[m.look] || "255,215,80"},${0.5 + 0.4 * Math.sin(ui.time * 20)})`; c.lineWidth = 5;
+      c.strokeStyle = `rgba(${{ icicle: "150,225,255", pixel: "57,255,106", rock: "255,122,46", spark: "255,240,140", pudding: "170,100,50" }[m.look] || "255,215,80"},${0.5 + 0.4 * Math.sin(ui.time * 20)})`; c.lineWidth = 5;
       c.beginPath(); c.arc(0, 0, 44 - m.t * 10, 0, 7); c.stroke();
     });
 
@@ -540,7 +582,7 @@ function createRenderer(canvas) {
           if (s.stun > 0) c.filter = "grayscale(0.8)";
           drawShooter(c, s.kind, s, blocked);
           c.filter = "none";
-          if (s.stun > 0) ({ web: drawWebbed, ice: drawIced, ink: drawInked, bubble: drawBubbled, lag: drawLag }[s.stunLook] || drawDizzy)(c, ui.time);
+          if (s.stun > 0) ({ web: drawWebbed, ice: drawIced, ink: drawInked, bubble: drawBubbled, lag: drawLag, pudding: drawPuddinged }[s.stunLook] || drawDizzy)(c, ui.time);
         });
         const left = s.health / SHOOTERS[s.kind].health;
         if (left < 1) at(s.col + 0.5, row + 0.93, k, () => {
@@ -565,7 +607,7 @@ function createRenderer(canvas) {
     if (game.boss) {
       const b = game.boss, blowsUp = b.dying && b.def.kind !== "dragon", shake = blowsUp ? (Math.random() - 0.5) * 0.1 : 0;   // the dragon falls over instead
       const m = game.bossCenter(), y = m.y + (b.dying ? 0 : Math.sin(b.age * 2) * 0.03) + (blowsUp ? (2 - b.dying) * 0.15 : 0);
-      at(m.x + shake, y, k, () => { if (blowsUp) c.rotate((2 - b.dying) * 0.12); flash(b.hurt); ({ star: drawStarBoss, spider: drawSpiderBoss, factory: drawBoss, yeti: drawYetiBoss, kraken: drawKrakenBoss, glitch: drawGlitchBoss, gorilla: drawGorillaBoss, dragon: drawDragonBoss, king: drawKingBoss, mega: drawMegaBoss }[b.def.kind])(c, b); });
+      at(m.x + shake, y, k, () => { if (blowsUp) c.rotate((2 - b.dying) * 0.12); flash(b.hurt); ({ star: drawStarBoss, spider: drawSpiderBoss, factory: drawBoss, yeti: drawYetiBoss, kraken: drawKrakenBoss, glitch: drawGlitchBoss, gorilla: drawGorillaBoss, dragon: drawDragonBoss, king: drawKingBoss, mega: drawMegaBoss, choco: drawChocoBoss }[b.def.kind])(c, b); });
     }
     for (const r of game.rings) at(r.x, r.y, k, () => {
       const t = r.age / 0.45;
@@ -588,11 +630,11 @@ function createRenderer(canvas) {
         for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 2); c.beginPath(); c.moveTo(16, 0); c.lineTo(42, 0); c.stroke(); }
       });
     }
-    for (const e of game.eggs) at(e.x, e.row + 0.5, k, () => ({ snow: drawSnowPile, copy: drawCopyBox, vine: drawVineMonkey, pad: drawSpawnPad }[e.look] || drawEgg)(c, e.t));
+    for (const e of game.eggs) at(e.x, e.row + 0.5, k, () => ({ snow: drawSnowPile, copy: drawCopyBox, vine: drawVineMonkey, pad: drawSpawnPad, wrapper: drawWrapperBar }[e.look] || drawEgg)(c, e.t));
     for (const s of game.slams) at(COLS + 0.3, s.row + 0.5, k, () => drawSlam(c, (COLS + 0.3 - s.to) * 100 * Math.min(1, s.age / 0.12), 1 - Math.max(0, s.age - 0.3) / 0.2, s.look));
     for (const goo of game.globs) {
       const t = goo.age / goo.time, x = goo.fromX + (goo.col + 0.5 - goo.fromX) * t, y = goo.fromY + (goo.row + 0.45 - goo.fromY) * t - Math.sin(t * Math.PI) * 1.6;
-      at(x, y, k, () => ({ snow: drawSnowball, coconut: drawCoconut, fire: drawFireball }[goo.look] || drawGoo)(c));
+      at(x, y, k, () => ({ snow: drawSnowball, coconut: drawCoconut, fire: drawFireball, pudding: drawPudding }[goo.look] || drawGoo)(c));
     }
     for (const b of game.bolts) if (b.star) at(b.x, b.y, k, () => ({ web: drawWebBall, bubble: drawBubble, pixel: drawPixelBolt, spark: drawSpark }[b.look] || drawBossStar)(c, b.age));
     else if (b.look === "spark") at(b.x, b.row + 0.4, k, () => drawSpark(c, b.age));       // from a walker
@@ -627,7 +669,8 @@ function createRenderer(canvas) {
     }
     for (const s of game.shots) {
       const special = { web: () => { c.scale(0.7, 0.7); drawWebBall(c, s.age); }, snow: () => { c.scale(1.2, 1.2); drawSnowball(c); }, bubble: () => drawBubble(c, s.age),
-        royal: () => { ball(c, "#ffcf3f", 0, 0, 9, 9, 3); ball(c, "#ffffff", -2, -2, 3, 3, 0); } }[s.kind];
+        royal: () => { ball(c, "#ffcf3f", 0, 0, 9, 9, 3); ball(c, "#ffffff", -2, -2, 3, 3, 0); },
+        choco: () => { c.rotate(Math.sin(s.age * 12) * 0.2); drawPudding(c, 0, 0, 0.6); } }[s.kind];
       if (special) { at(s.x, s.row + 0.43, k, special); continue; }
       if (s.kind === "rocket") { at(s.x, s.row + 0.28 + Math.min(0.2, s.age * 0.5), k, () => drawRocket(c, true)); continue; }
       if (s.kind === "freezer") {
@@ -761,7 +804,7 @@ function createRenderer(canvas) {
       drawPieces(dt);
       drawTop(game, ui);
       // The star boss's falling stars, over the top bar, so they can be seen coming.
-      for (const m of game.marks) at(m.col + 0.5, m.row + 0.45 - m.t * 3, CELL / 100, () => { c.scale(1.6, 1.6); ({ icicle: drawIcicle, pixel: drawPixelBlock, rock: drawRock, spark: drawSpark }[m.look] || drawBossStar)(c, ui.time); });
+      for (const m of game.marks) at(m.col + 0.5, m.row + 0.45 - m.t * 3, CELL / 100, () => { c.scale(1.6, 1.6); ({ icicle: drawIcicle, pixel: drawPixelBlock, rock: drawRock, spark: drawSpark, pudding: () => drawPudding(c) }[m.look] || drawBossStar)(c, ui.time); });
       drawDrops(game, ui);
       drawHammerInHand(ui);
 

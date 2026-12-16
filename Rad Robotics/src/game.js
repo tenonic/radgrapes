@@ -253,6 +253,7 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
         o.slow = def.slowFor;
       }
       if (def.stickFor) { o.stuck = def.stickFor; emit("stuck", o); }
+      if (def.puddingFor) { o.pudding = def.puddingFor; emit("puddingHit", o); }
       if (def.pushBack) { if (!o.def.heavy) o.push += def.pushBack; emit("bubblePop", o); }
     }
   }
@@ -362,10 +363,10 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
       r.punching = false;
       return;
     }
-    if (r.slow > 0) {
-      r.slow -= dt;
-      dt *= SLOWED;
-    }
+    // Frozen or covered in pudding: it walks and punches at half speed (both together aren't slower).
+    if (r.pudding > 0) r.pudding -= dt;
+    if (r.slow > 0) r.slow -= dt;
+    if (r.slow > 0 || r.pudding > 0) dt *= SLOWED;
     if (r.jump) {                       // in the air, hopping over a shooter
       r.jump.t += dt;
       const k = Math.min(1, r.jump.t / JUMP_TIME);
@@ -448,7 +449,7 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
     }
     const look = g.arena.mixed ? MIXED_LOOKS[Math.floor(Math.random() * MIXED_LOOKS.length)] : undefined;
     if (!g.seen.includes(kind)) { g.seen.push(kind); emit("newKind", kind); }
-    g.robots.push({ kind, def, row, x, look, health: def.health, walk: Math.random() * 5, hurt: 0, punching: false, punchTimer: 0, slow: 0, push: 0, stuck: 0, fall: 0,
+    g.robots.push({ kind, def, row, x, look, health: def.health, walk: Math.random() * 5, hurt: 0, punching: false, punchTimer: 0, slow: 0, pudding: 0, push: 0, stuck: 0, fall: 0,
       fires: !!g.arena.shoots, fireTimer: 1 + Math.random() * WALKER.every, firing: 0, ...more });
   }
 

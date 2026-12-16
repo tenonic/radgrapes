@@ -45,12 +45,14 @@ function onEvent(name, data) {
       glitch: tough ? ["#4b2f66", "#39ff6a", "#ff2bd6"] : ["#2f3550", "#39ff6a", "#ff2bd6"],
       jungle: tough ? ["#6b5a3a", "#5a6b3a", "#f0d2a8"] : ["#a8754a", "#7a5233", "#f0d2a8"],
       volcano: tough ? ["#2e2438", "#1a1424", "#ff7a2e"] : ["#3d302c", "#2a201e", "#ff7a2e"],
+      choco: tough ? ["#d23a3a", "#ffcf3f", "#6b3a1e"] : ["#6b3a1e", "#8b5a2b", "#4a2612"],
       bonus: tough ? ["#c93a3a", "#c3ccd9", "#5d6c8c"] : ["#ff6b5e", "#5d6c8c", "#ffe27a"]
     }[look] || (tough ? ["#8a6f63", "#5e4a42", "#d9534f"] : ["#93a0ab", "#626e7a", "#d9534f"]);
     renderer.scatter(data.x, data.row, colors, 11, 26);
   }
+  if (name === "puddingHit") renderer.scatter(data.x, data.row, ["#5a2e14", "#8b5a2b"], 5, 10);
   if (name === "hatch") renderer.scatter(data.x, data.row, ["#e8e0f0", "#b49cc8"], 7, 14);
-  if (name === "gooSplat") renderer.scatter(data.col + 0.5, data.row, ({ snow: ["#f4f8ff", "#c8dcf0"], coconut: ["#7a4a2a", "#f4ecd8"], fire: ["#ff7a2e", "#ffe27a"] }[data.look] || ["#7ee04a", "#c8ff9a"]), 10, 12);
+  if (name === "gooSplat") renderer.scatter(data.col + 0.5, data.row, ({ snow: ["#f4f8ff", "#c8dcf0"], coconut: ["#7a4a2a", "#f4ecd8"], fire: ["#ff7a2e", "#ffe27a"], pudding: ["#5a2e14", "#8b5a2b"] }[data.look] || ["#7ee04a", "#c8ff9a"]), 10, 12);
   if (name === "bossInk") ui.inkout = 0.7;
   if (name === "armorOff") renderer.scatter(data.x, data.row, ["#c3ccd9", "#e0b83c"], 6, 30);
   if (name === "hit") renderer.scatter(data.x - 0.15, data.row, ["#fff3b0", "#8ff3ff"], 2, 6);
@@ -91,6 +93,7 @@ function onEvent(name, data) {
       yeti: ["#f4f8ff", "#c8d6e8", "#5d6c8c", "#a8e0ff", "#5fd0ff"], kraken: ["#8a4fc4", "#5a2f8a", "#5d6c8c", "#f0c8e8", "#e8f6ff"],
       glitch: ["#3a3f5c", "#39ff6a", "#ff2bd6", "#2be8ff", "#06180c"], gorilla: ["#3d3a40", "#8e9bb0", "#5d6c8c", "#ff4040", "#241325"],
       dragon: ["#c43a2e", "#e8b06a", "#8a2a20", "#ff7a2e", "#f4f0e0"], king: ["#5d6c8c", "#ffcf3f", "#a01e3a", "#1b1430", "#39e86a"],
+      choco: ["#6b3a1e", "#8b5a2b", "#d23a3a", "#ffcf3f", "#5a2e14"],
       mega: ["#ff6b5e", "#b8392f", "#5d6c8c", "#ffcf3f", "#ffe27a"] }[data.def.kind] || ["#a8434c", "#6b2531", "#e8b92f", "#39455f", "#ffd23f"];
     for (const x of [0, 0.7, 1.4]) renderer.scatter(data.x + x, data.y - 0.6, colors, 16, 40);
   }
@@ -254,7 +257,8 @@ const PRIZE_HELP = {
   catapult: "It throws coconuts over everything. Big damage.",
   flame: "It burns every robot close in front of it.",
   royal: "It fires in its own row and the rows next to it.",
-  hopper: "It jumps over attacks, then can jump again soon."
+  hopper: "It jumps over attacks, then can jump again soon.",
+  choco: "Its chocolate pudding slows a robot down."
 };
 
 // Pick which shooters go on the cards at the top (up to TEAM_SIZE), then go.
@@ -340,7 +344,7 @@ function showEndScreen(creditsDone = false) {
 }
 
 // "VIOLENCE" becomes "Violence". Gl1TcH keeps its own way of writing.
-const arenaName = (arena) => arena.name === arena.name.toUpperCase() ? arena.name[0] + arena.name.slice(1).toLowerCase() : arena.name;
+const arenaName = (arena) => arena.name === arena.name.toUpperCase() ? arena.name.split(" ").map((w) => w[0] + w.slice(1).toLowerCase()).join(" ") : arena.name;
 
 function setPaused(on) {
   if (on && screen === "playing") {
