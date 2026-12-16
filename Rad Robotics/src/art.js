@@ -1227,3 +1227,102 @@ function drawSlam(c, long, fade, look) {
   }
   c.globalAlpha = 1;
 }
+
+// ---- BONUS: the walkers (red basic shooters on legs, facing left) and the Mega Basic ----
+
+//   paint: other colors, for the Mega Basic: { red, dark, eye }
+function drawWalkerRobot(c, kind, r, paint = {}) {
+  const step = r.punching ? 0 : Math.sin(r.walk * 5), tough = kind === "tough", armored = armoredNow(r);
+  const kick = r.firing > 0 ? r.firing / 0.2 * 7 : 0, butt = punchOf(r);
+  const red = paint.red || (tough ? "#c93a3a" : "#ff6b5e"), dark = paint.dark || (tough ? "#7a2020" : "#b8392f");
+  shadow(c, 32);
+  c.save();
+  c.translate(-butt * 8, -Math.abs(step) * 2);            // headbutts the shooter in front of it
+  if (r.push > 0) c.rotate(Math.min(0.22, r.push));
+  c.scale(-1, 1);                                         // drawn like a shooter, then turned around
+  for (const [x, s] of [[-16, step], [4, -step]]) {       // walking legs
+    box(c, "#39455f", x + s * 6, 12, 12, 26, 3);
+    box(c, INK, x - 4 + s * 6, 34, 20, 8, 3, 0);
+  }
+  box(c, dark, -16, 2, 32, 18, 5);                        // hips
+  barrel(c, 16, -6, 36, 16, kick, paint.eye || "#ffe27a");
+  ball(c, red, -2, -10, 30, 28);
+  eyes(c, -4, -13);
+  stroke(c, INK, 3.5, [[-12, -25], [-1, -20]]);           // angry eyebrows
+  stroke(c, INK, 3.5, [[8, -20], [19, -25]]);
+  if (armored) {                                          // a helmet and a chest plate
+    shape(c, "#c3ccd9", () => { c.moveTo(-33, -22); c.quadraticCurveTo(-30, -45, -2, -45); c.quadraticCurveTo(26, -45, 29, -22); c.closePath(); });
+    box(c, "#c3ccd9", -20, 4, 36, 15, 4);
+    for (const x of [-14, 10]) ball(c, "#6b778c", x, 11, 2.4, 2.4, 0);
+  }
+  stroke(c, "#6d7fa6", 3, [[-12, armored ? -44 : -38], [-14, -50]]);
+  ball(c, paint.eye || "#ffe27a", -14, -52, 5, 5, 3);
+  c.restore();
+  if (r.slow > 0) iceOver(c, 36, -50);
+}
+
+// The Mega Basic: a giant walker. Its barrel glows before it fires.
+function drawMegaBoss(c, b) {
+  const charge = b.shootTimer < 0.6 ? 1 - Math.max(0, b.shootTimer) / 0.6 : 0, getting = b.attack ? 1 - b.attack.t / b.attack.ready : 0;
+  const glow = c.createRadialGradient(0, 0, 20, 0, 0, 150);
+  glow.addColorStop(0, `rgba(255,90,80,${0.2 + charge * 0.3 + getting * 0.3})`); glow.addColorStop(1, "rgba(255,90,80,0)");
+  c.fillStyle = glow; c.fillRect(-150, -150, 300, 300);
+  c.save();
+  if (getting) c.translate((Math.random() - 0.5) * 6 * getting, 0);     // shakes before a shock wave
+  c.translate(0, -8);
+  c.scale(2.4, 2.4);
+  const fired = Math.max(0, 0.2 - b.sinceShot);
+  drawWalkerRobot(c, "basic", { walk: b.walk * 1.5, punching: false, firing: fired, push: 0, slow: 0, health: 1, def: { armor: 0 } },
+    { red: b.angry ? "#e02a2a" : "#ff6b5e", dark: b.angry ? "#7a1010" : "#b8392f", eye: charge > 0.3 ? "#ffffff" : "#ffe27a" });
+  shape(c, "#ffcf3f", () => {                             // a gold crown, since it's the biggest basic
+    [[-24, -34], [-26, -50], [-16, -42], [-8, -54], [0, -42], [8, -50], [6, -34]].forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
+    c.closePath();
+  }, 2);
+  c.restore();
+}
+
+// A pad where the Mega Basic builds a new walker.
+function drawSpawnPad(c, t) {
+  const pulse = 0.5 + 0.5 * Math.sin(t * 14);
+  ball(c, "#39455f", 0, 36, 32, 9, 3);
+  ball(c, "#8ff3ff", 0, 35, 24, 6, 0);
+  c.fillStyle = `rgba(143,243,255,${0.2 + pulse * 0.3})`;
+  c.fillRect(-20, -40 + t * 20, 40, 74 - t * 20);
+}
+
+// A crackling yellow shot.
+function drawSpark(c, age) {
+  const glow = c.createRadialGradient(0, 0, 3, 0, 0, 22);
+  glow.addColorStop(0, "rgba(255,240,140,0.9)"); glow.addColorStop(1, "rgba(255,200,60,0)");
+  c.fillStyle = glow; c.fillRect(-22, -22, 44, 44);
+  ball(c, "#ffe27a", 0, 0, 8, 8, 3);
+  c.rotate(age * 12);
+  for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 2); stroke(c, "#fff8d8", 3, [[10, 0], [15, 3], [19, -2]]); }
+}
+
+// What the newer robots wear, so you can tell them apart.
+function drawRobotExtras(c, r, time) {
+  if (r.kind === "zoomer" && !r.punching && !(r.stuck > 0)) {          // speed lines behind it
+    for (const [y, l] of [[-30, 26], [-8, 34], [14, 22]]) stroke(c, "rgba(255,255,255,0.55)", 4, [[38, y], [38 + l + Math.sin(time * 20 + y) * 5, y]]);
+  }
+  if (r.kind === "jumper") {                              // springs on its feet
+    for (const x of [-10, 10]) stroke(c, "#ffcf3f", 3.5, [[x - 6, 42], [x + 6, 45], [x - 6, 48], [x + 6, 51], [x - 6, 54]]);
+  }
+  if (r.kind === "healer") {                              // a green cross floating over its head
+    c.save();
+    c.translate(0, -96 + Math.sin(time * 3) * 4);
+    box(c, "#ffffff", -13, -13, 26, 26, 6, 3);
+    box(c, "#3fcf5c", -4, -10, 8, 20, 1, 0);
+    box(c, "#3fcf5c", -10, -4, 20, 8, 1, 0);
+    c.restore();
+  }
+  if (r.healGlow > 0) {                                   // just got fixed: a green glow and a rising +
+    c.globalAlpha = Math.min(1, r.healGlow / 0.3);
+    c.fillStyle = "rgba(90,255,120,0.25)";
+    c.beginPath(); c.ellipse(0, -10, 46, 58, 0, 0, 7); c.fill();
+    const up = (0.6 - r.healGlow) * 60;
+    box(c, "#5aff78", -4, -86 - up, 8, 22, 2, 2);
+    box(c, "#5aff78", -11, -79 - up, 22, 8, 2, 2);
+    c.globalAlpha = 1;
+  }
+}

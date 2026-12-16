@@ -26,7 +26,7 @@ const CREDITS = [
 ];
 
 // How the robots of each arena look.
-const ROBOT_ART = { lair: drawSpiderRobot, ice: drawSnowRobot, sea: drawCrabRobot, glitch: drawGlitchRobot, jungle: drawMonkeyRobot, volcano: drawLavaRobot };
+const ROBOT_ART = { lair: drawSpiderRobot, ice: drawSnowRobot, sea: drawCrabRobot, glitch: drawGlitchRobot, jungle: drawMonkeyRobot, volcano: drawLavaRobot, bonus: drawWalkerRobot };
 const toScreen = (x, y) => [BOARD_X + x * CELL, BOARD_Y + y * CELL];
 
 function createRenderer(canvas) {
@@ -315,6 +315,33 @@ function createRenderer(canvas) {
     topBar(b, "#1a0808", "#ff7a2e");
   }
 
+  // BONUS: a red and teal shooting range, with targets on the wall and walker doors.
+  function drawBonus(b) {
+    b.fillStyle = "#2a1420"; b.fillRect(0, 0, WIDTH, HEIGHT);
+    for (let y = 150; y < HEIGHT; y += 46) {                // stripes on the wall
+      b.fillStyle = (y / 46) % 2 < 1 ? "#33182a" : "#2a1420"; b.fillRect(0, y, WIDTH, 23);
+    }
+    for (const [x, y] of [[70, 700], [1210, 150], [640, 152], [330, 702], [950, 702]]) {   // targets
+      for (const [r, color] of [[26, "#ff6b5e"], [18, "#ffffff"], [10, "#ff6b5e"], [4, "#ffffff"]]) {
+        b.fillStyle = color; b.beginPath(); b.arc(x, y, r, 0, 7); b.fill();
+      }
+    }
+    b.fillStyle = "#140a12";
+    b.beginPath(); b.roundRect(BOARD_X - 10, BOARD_Y - 10, BOARD_W + 20, BOARD_H + 26, 10); b.fill();
+    squares(b, (x, y, light) => {
+      b.fillStyle = light ? "#3b4a5e" : "#334154";
+      b.beginPath(); b.roundRect(x + 2, y + 2, CELL - 4, CELL - 4, 7); b.fill();
+      b.strokeStyle = "rgba(143,243,255,0.35)"; b.lineWidth = 2;          // teal lane lines
+      b.beginPath(); b.moveTo(x + 8, y + CELL - 10); b.lineTo(x + CELL - 8, y + CELL - 10); b.stroke();
+    });
+    sides(b, "#4a2030", "#8ff3ff", "#2fb8c8", (y) => {
+      b.fillStyle = "#1a0c14"; b.beginPath(); b.roundRect(1162, y - 52, 100, 104, 12); b.fill();
+      b.fillStyle = "#ff6b5e"; b.beginPath(); b.roundRect(1172, y - 42, 80, 84, 8); b.fill();
+      b.fillStyle = "#ffe27a"; for (let i = 0; i < 4; i++) b.fillRect(1176 + i * 20, y - 4, 12, 8);    // warning stripes
+    });
+    topBar(b, "#1e0c16", "#ff6b5e");
+  }
+
   // FINAL BOSS: the Robot King's throne room. Gold and black floor, banners in every arena's color,
   // and on the right, a portal from each arena.
   function drawThrone(b) {
@@ -359,6 +386,7 @@ function createRenderer(canvas) {
     if (look === "jungle") return drawJungle(b);
     if (look === "volcano") return drawVolcano(b);
     if (look === "final") return drawThrone(b);
+    if (look === "bonus") return drawBonus(b);
     b.fillStyle = "#18233d";
     b.fillRect(0, 0, WIDTH, HEIGHT);
     // Circuit lines on the floor around the platform.
@@ -436,7 +464,7 @@ function createRenderer(canvas) {
       const part = game.boss.health / game.boss.def.health;
       text("BOSS", BOARD_X + 34, 698, 24, "#ff7b6b", "center", 6);
       c.fillStyle = INK; c.beginPath(); c.roundRect(BOARD_X + 76, 686, BOARD_W - 80, 24, 8); c.fill();
-      if (part > 0) { c.fillStyle = game.boss.angry ? "#ff4d4d" : ({ star: "#ffcf3f", spider: "#9b5cd6", yeti: "#7fd4ff", kraken: "#25b8a8", glitch: "#39e86a", gorilla: "#5cb85c", dragon: "#ff7a2e", king: "#e8b92f" }[game.boss.def.kind] || "#b07cff"); c.beginPath(); c.roundRect(BOARD_X + 80, 690, (BOARD_W - 88) * part, 16, 5); c.fill(); }
+      if (part > 0) { c.fillStyle = game.boss.angry ? "#ff4d4d" : ({ star: "#ffcf3f", spider: "#9b5cd6", yeti: "#7fd4ff", kraken: "#25b8a8", glitch: "#39e86a", gorilla: "#5cb85c", dragon: "#ff7a2e", king: "#e8b92f", mega: "#ff6b5e" }[game.boss.def.kind] || "#b07cff"); c.beginPath(); c.roundRect(BOARD_X + 80, 690, (BOARD_W - 88) * part, 16, 5); c.fill(); }
     }
 
     if (game.endless) {
@@ -482,7 +510,7 @@ function createRenderer(canvas) {
       c.beginPath(); c.roundRect(x + 2, y + 2, BOARD_W - 4, CELL - 4, 8); c.fill();
     }
     for (const m of game.marks) at(m.col + 0.5, m.row + 0.45, k, () => {
-      c.strokeStyle = `rgba(${{ icicle: "150,225,255", pixel: "57,255,106", rock: "255,122,46" }[m.look] || "255,215,80"},${0.5 + 0.4 * Math.sin(ui.time * 20)})`; c.lineWidth = 5;
+      c.strokeStyle = `rgba(${{ icicle: "150,225,255", pixel: "57,255,106", rock: "255,122,46", spark: "255,240,140" }[m.look] || "255,215,80"},${0.5 + 0.4 * Math.sin(ui.time * 20)})`; c.lineWidth = 5;
       c.beginPath(); c.arc(0, 0, 44 - m.t * 10, 0, 7); c.stroke();
     });
 
@@ -521,15 +549,23 @@ function createRenderer(canvas) {
         });
       }
       for (const r of game.robots) if (r.row === row) {
-        const high = r.fall ? (r.fall / ROBOT_FALL) ** 0.6 * 0.75 : 0;      // still dropping out of the boss
-        at(r.x, row + 0.53 - high, k * 0.95, () => { flash(r.hurt); (ROBOT_ART[r.look || game.arena.look] || drawRobot)(c, r.kind, r); c.filter = "none"; if (r.stuck > 0) { c.scale(0.8, 0.8); drawWebbed(c); } });
+        const size = r.def.size || 1;
+        let high = r.fall ? (r.fall / ROBOT_FALL) ** 0.6 * 0.75 : 0;        // still dropping out of the boss
+        if (r.jump) high += Math.sin(Math.min(1, r.jump.t / JUMP_TIME) * Math.PI) * 0.9;     // hopping over a shooter
+        if (r.kind === "jumper") high += 0.1;                                // standing on its springs
+        // Bigger and smaller robots keep their feet on the ground. The newer ones are drawn as a basic or tough robot of the arena.
+        at(r.x, row + 0.53 - high - (size - 1) * 0.42, k * 0.95 * size, () => {
+          flash(r.hurt); (ROBOT_ART[r.look || game.arena.look] || drawRobot)(c, r.def.base || r.kind, r); c.filter = "none";
+          drawRobotExtras(c, r, ui.time);
+          if (r.stuck > 0) { c.scale(0.8, 0.8); drawWebbed(c); }
+        });
       }
     }
 
     if (game.boss) {
       const b = game.boss, blowsUp = b.dying && b.def.kind !== "dragon", shake = blowsUp ? (Math.random() - 0.5) * 0.1 : 0;   // the dragon falls over instead
       const m = game.bossCenter(), y = m.y + (b.dying ? 0 : Math.sin(b.age * 2) * 0.03) + (blowsUp ? (2 - b.dying) * 0.15 : 0);
-      at(m.x + shake, y, k, () => { if (blowsUp) c.rotate((2 - b.dying) * 0.12); flash(b.hurt); ({ star: drawStarBoss, spider: drawSpiderBoss, factory: drawBoss, yeti: drawYetiBoss, kraken: drawKrakenBoss, glitch: drawGlitchBoss, gorilla: drawGorillaBoss, dragon: drawDragonBoss, king: drawKingBoss }[b.def.kind])(c, b); });
+      at(m.x + shake, y, k, () => { if (blowsUp) c.rotate((2 - b.dying) * 0.12); flash(b.hurt); ({ star: drawStarBoss, spider: drawSpiderBoss, factory: drawBoss, yeti: drawYetiBoss, kraken: drawKrakenBoss, glitch: drawGlitchBoss, gorilla: drawGorillaBoss, dragon: drawDragonBoss, king: drawKingBoss, mega: drawMegaBoss }[b.def.kind])(c, b); });
     }
     for (const r of game.rings) at(r.x, r.y, k, () => {
       const t = r.age / 0.45;
@@ -552,13 +588,14 @@ function createRenderer(canvas) {
         for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 2); c.beginPath(); c.moveTo(16, 0); c.lineTo(42, 0); c.stroke(); }
       });
     }
-    for (const e of game.eggs) at(e.x, e.row + 0.5, k, () => ({ snow: drawSnowPile, copy: drawCopyBox, vine: drawVineMonkey }[e.look] || drawEgg)(c, e.t));
+    for (const e of game.eggs) at(e.x, e.row + 0.5, k, () => ({ snow: drawSnowPile, copy: drawCopyBox, vine: drawVineMonkey, pad: drawSpawnPad }[e.look] || drawEgg)(c, e.t));
     for (const s of game.slams) at(COLS + 0.3, s.row + 0.5, k, () => drawSlam(c, (COLS + 0.3 - s.to) * 100 * Math.min(1, s.age / 0.12), 1 - Math.max(0, s.age - 0.3) / 0.2, s.look));
     for (const goo of game.globs) {
       const t = goo.age / goo.time, x = goo.fromX + (goo.col + 0.5 - goo.fromX) * t, y = goo.fromY + (goo.row + 0.45 - goo.fromY) * t - Math.sin(t * Math.PI) * 1.6;
       at(x, y, k, () => ({ snow: drawSnowball, coconut: drawCoconut, fire: drawFireball }[goo.look] || drawGoo)(c));
     }
-    for (const b of game.bolts) if (b.star) at(b.x, b.y, k, () => ({ web: drawWebBall, bubble: drawBubble, pixel: drawPixelBolt }[b.look] || drawBossStar)(c, b.age));
+    for (const b of game.bolts) if (b.star) at(b.x, b.y, k, () => ({ web: drawWebBall, bubble: drawBubble, pixel: drawPixelBolt, spark: drawSpark }[b.look] || drawBossStar)(c, b.age));
+    else if (b.look === "spark") at(b.x, b.row + 0.4, k, () => drawSpark(c, b.age));       // from a walker
     else at(b.x, b.row + 0.45, k, () => {
       for (const [w, color] of [[18, "rgba(255,60,85,0.35)"], [10, "#ff3d55"], [4, "#ffe3e6"]]) stroke(c, color, w, [[-20, 0], [16, 0]]);
     });
@@ -724,7 +761,7 @@ function createRenderer(canvas) {
       drawPieces(dt);
       drawTop(game, ui);
       // The star boss's falling stars, over the top bar, so they can be seen coming.
-      for (const m of game.marks) at(m.col + 0.5, m.row + 0.45 - m.t * 3, CELL / 100, () => { c.scale(1.6, 1.6); ({ icicle: drawIcicle, pixel: drawPixelBlock, rock: drawRock }[m.look] || drawBossStar)(c, ui.time); });
+      for (const m of game.marks) at(m.col + 0.5, m.row + 0.45 - m.t * 3, CELL / 100, () => { c.scale(1.6, 1.6); ({ icicle: drawIcicle, pixel: drawPixelBlock, rock: drawRock, spark: drawSpark }[m.look] || drawBossStar)(c, ui.time); });
       drawDrops(game, ui);
       drawHammerInHand(ui);
 

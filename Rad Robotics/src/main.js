@@ -30,19 +30,22 @@ let practice = false;    // straight to the boss, without the rest of the level
 let bestWave = 0;        // the best endless run (not saved, like the secret code)
 let newPrize = null;     // a shooter just won from a boss, to show on the win screen
 let endDelay = 0;        // a short wait before the win or lose screen
+const ROBOT_NAMES = { zoomer: "ZOOMER", jumper: "JUMPER", healer: "HEALER", bigbot: "BIG BOT" };
+const seenKinds = new Set();   // the newer robots already shown with a banner (not saved)
 
 // What happens on screen when something happens in the game.
 function onEvent(name, data) {
   playSound(name);
   if (name === "fallApart") {
-    const look = data.look || game.arena.look, tough = data.kind === "tough";
+    const look = data.look || game.arena.look, tough = (data.def.base || data.kind) === "tough";
     const colors = {
       lair: tough ? ["#3a2347", "#241430", "#9b5cd6"] : ["#93a0ab", "#626e7a", "#ff4040"],
       ice: tough ? ["#d6e6f5", "#3d6fd1", "#93a0ab"] : ["#f4f8ff", "#e0474c", "#93a0ab"],
       sea: tough ? ["#3b5a8a", "#263c5e", "#c9b48a"] : ["#e2734f", "#a94b33", "#ffe27a"],
       glitch: tough ? ["#4b2f66", "#39ff6a", "#ff2bd6"] : ["#2f3550", "#39ff6a", "#ff2bd6"],
       jungle: tough ? ["#6b5a3a", "#5a6b3a", "#f0d2a8"] : ["#a8754a", "#7a5233", "#f0d2a8"],
-      volcano: tough ? ["#2e2438", "#1a1424", "#ff7a2e"] : ["#3d302c", "#2a201e", "#ff7a2e"]
+      volcano: tough ? ["#2e2438", "#1a1424", "#ff7a2e"] : ["#3d302c", "#2a201e", "#ff7a2e"],
+      bonus: tough ? ["#c93a3a", "#c3ccd9", "#5d6c8c"] : ["#ff6b5e", "#5d6c8c", "#ffe27a"]
     }[look] || (tough ? ["#8a6f63", "#5e4a42", "#d9534f"] : ["#93a0ab", "#626e7a", "#d9534f"]);
     renderer.scatter(data.x, data.row, colors, 11, 26);
   }
@@ -58,6 +61,10 @@ function onEvent(name, data) {
   }
   if (name === "nova") renderer.scatter(data.col + 0.5, data.row, ["#ffb23f", "#ffe89a", "#ff5fa8"], 14, 18);
   if (name === "bigWave") showBanner("BIG WAVE!", 2.4);
+  if (name === "newKind" && ROBOT_NAMES[data] && !seenKinds.has(data)) {     // the first time you meet a newer robot
+    seenKinds.add(data);
+    setTimeout(() => showBanner("NEW ROBOT: " + ROBOT_NAMES[data] + "!", 2.6), data === "bigbot" ? 2600 : 0);    // after BIG WAVE!
+  }
   if (name === "bigWave") music.wild = true;
   if (name === "bossWarning") {
     music.stop();                      // a tense silence, then the boss's song
@@ -83,7 +90,8 @@ function onEvent(name, data) {
     const colors = { star: ["#ffcf3f", "#fff09a", "#ff7a3d", "#1b1430", "#ff5fa8"], spider: ["#93a0ab", "#626e7a", "#ff4040", "#c3ccd9", "#39455f"],
       yeti: ["#f4f8ff", "#c8d6e8", "#5d6c8c", "#a8e0ff", "#5fd0ff"], kraken: ["#8a4fc4", "#5a2f8a", "#5d6c8c", "#f0c8e8", "#e8f6ff"],
       glitch: ["#3a3f5c", "#39ff6a", "#ff2bd6", "#2be8ff", "#06180c"], gorilla: ["#3d3a40", "#8e9bb0", "#5d6c8c", "#ff4040", "#241325"],
-      dragon: ["#c43a2e", "#e8b06a", "#8a2a20", "#ff7a2e", "#f4f0e0"], king: ["#5d6c8c", "#ffcf3f", "#a01e3a", "#1b1430", "#39e86a"] }[data.def.kind] || ["#a8434c", "#6b2531", "#e8b92f", "#39455f", "#ffd23f"];
+      dragon: ["#c43a2e", "#e8b06a", "#8a2a20", "#ff7a2e", "#f4f0e0"], king: ["#5d6c8c", "#ffcf3f", "#a01e3a", "#1b1430", "#39e86a"],
+      mega: ["#ff6b5e", "#b8392f", "#5d6c8c", "#ffcf3f", "#ffe27a"] }[data.def.kind] || ["#a8434c", "#6b2531", "#e8b92f", "#39455f", "#ffd23f"];
     for (const x of [0, 0.7, 1.4]) renderer.scatter(data.x + x, data.y - 0.6, colors, 16, 40);
   }
   if (name === "won" || name === "lost") {
@@ -160,7 +168,7 @@ function showLevels() {
   const arenas = ARENAS.map((arena, a) => ({ arena, a })).filter(({ arena }) => !arena.locked || unlocked);
   const size = 72, gap = 8, wide = ARENA_SIZE * (size + gap) - gap, buttons = [], labels = [];
   arenas.forEach(({ arena, a }, n) => {
-    const left = WIDTH * (n % 3 * 2 + 1) / 6 - wide / 2, y = 175 + Math.floor(n / 3) * 150;
+    const left = WIDTH * (n % 3 * 2 + 1) / 6 - wide / 2, y = 160 + Math.floor(n / 3) * 125;
     labels.push({ text: arena.name === "LEVEL" ? "MAIN" : arena.name, x: left + wide / 2, y: y - 22 });
     for (let k = 0; k < ARENA_SIZE; k++) {
       const i = firstLevel(a) + k;
@@ -307,7 +315,7 @@ function endCredits() {
 function showEndScreen(creditsDone = false) {
   ui.selected = null;
   const again = restart, menu = ["MAIN MENU", showMenu];
-  if (game.state === "won" && levelIndex === bossLevel(ARENAS.length - 1) && !practice && !creditsDone) return rollCredits();
+  if (game.state === "won" && BOSS_LEVELS.includes(levelIndex) && arenaOf(levelIndex).boss === KING_BOSS && !practice && !creditsDone) return rollCredits();
   if (game.state === "lost" && game.endless) {
     screen = "lost";
     const lasted = Math.max(0, game.wave - 1), record = lasted > bestWave;
@@ -320,7 +328,7 @@ function showEndScreen(creditsDone = false) {
     showOverlay({ title: "A " + game.arena.enemy + " GOT IN!", color: "#ff7b6b", buttons: column(370, ["TRY AGAIN", again], menu) });
   } else if (BOSS_LEVELS.includes(levelIndex)) {
     screen = "finished";
-    const line = levelIndex < ARENA_SIZE ? "You beat the boss!" : arenaOf(levelIndex) === ARENAS.at(-1) ? "You beat the Robot King, and the whole game!" : "You beat the " + arenaName(arenaOf(levelIndex)) + " arena!";
+    const line = levelIndex < ARENA_SIZE ? "You beat the boss!" : arenaOf(levelIndex).boss === KING_BOSS ? "You beat the Robot King, and the whole game!" : "You beat the " + arenaName(arenaOf(levelIndex)) + " arena!";
     if (newPrize) showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 110, show: newPrize, showY: 265, linesY: 395,
       lines: [line, "New shooter: " + SHOOTERS[newPrize].name + ", for " + SHOOTERS[newPrize].cost + " energy", PRIZE_HELP[newPrize]], buttons: column(530, menu, ["PLAY AGAIN", again]) });
     else showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 150, castY: 300, linesY: 420, lines: [line], buttons: column(480, menu, ["PLAY AGAIN", again]) });

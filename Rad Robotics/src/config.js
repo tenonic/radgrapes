@@ -57,10 +57,24 @@ const BULLET_SPEED = 9;
 
 // The robots.
 //   armor   part of the health that is armor; it falls off when that much is gone
+//   base    which robot it's drawn as (in each arena's look);  size  how big it's drawn
 const ROBOTS = {
   basic: { health: 160, armor: 0,   speed: 0.15, punchEvery: 1.6, punchDamage: 40 },
-  tough: { health: 400, armor: 240, speed: 0.15, punchEvery: 1.6, punchDamage: 40 }
+  tough: { health: 400, armor: 240, speed: 0.15, punchEvery: 1.6, punchDamage: 40 },
+  // The newer robots. They show up bit by bit in the later levels (see SPECIALS).
+  zoomer: { base: "basic", size: 0.78, health: 90, armor: 0, speed: 0.38, punchEvery: 1.2, punchDamage: 25 },     // small and fast
+  jumper: { base: "basic", health: 160, armor: 0, speed: 0.15, punchEvery: 1.6, punchDamage: 40, jumps: true },     // hops over the first shooter in its way
+  healer: { base: "basic", health: 200, armor: 0, speed: 0.13, punchEvery: 1.6, punchDamage: 30,
+            healEvery: 3, heal: 40, healReach: 1.5 },          // fixes the robots near it (also in the rows next to it)
+  bigbot: { base: "tough", size: 1.4, health: 1400, armor: 500, speed: 0.08, punchEvery: 2.4, punchDamage: 160, heavy: true }   // can't be pushed back
 };
+const JUMP_TIME = 0.6;            // seconds a jump takes
+// When the newer robots start to show up (levels counted from 0, so 2 is level 3). From the
+// 3rd wave of a level on, one basic robot of each wave becomes one of them; in the big wave,
+// one tough robot becomes a Big Bot.
+const SPECIALS = { zoomer: 2, jumper: 3, healer: 6, bigbot: 4 };
+// The BONUS arena's enemies: red basic shooters with legs, which fire at your shooters in their row.
+const WALKER = { every: 5, damage: 10 };
 
 // The boss. It hovers on the right and covers two rows at a time.
 //   angryAt   below this part of its health it gets faster and drops more robots
@@ -137,11 +151,13 @@ const ATTACKS = {
   slam: { does: "slam", look: "tentacle" },     ink: { does: "stun", look: "ink" },
   bubble: { does: "bubble" },                   whirlpool: { does: "ring", look: "#5fe0d0" },
   pixels: { does: "rain", look: "pixel" },      lag: { does: "lag" },
-  copy: { does: "eggs", look: "copy" },         beam: { does: "beam" },
+  copy: { does: "eggs", look: "copy" },         beam: { does: "beam", look: "pixel" },
   coconut: { does: "lob", look: "coconut" },    vine: { does: "slam", look: "vine" },
   pound: { does: "ring", look: "#c9a26b" },     monkeys: { does: "eggs", look: "vine" },
   fireball: { does: "lob", look: "fire" },      breath: { does: "slam", look: "fire" },
-  meteors: { does: "rain", look: "rock" },      eruption: { does: "ring", look: "#ff7a2e" }
+  meteors: { does: "rain", look: "rock" },      eruption: { does: "ring", look: "#ff7a2e" },
+  blaster: { does: "beam", look: "spark" },     sparks: { does: "rain", look: "spark" },
+  shockwave: { does: "ring", look: "#8ff3ff" }, minis: { does: "eggs", look: "pad" }
 };
 
 // The bosses of the newer arenas. Each moves between rows, robots keep coming while it fights,
@@ -179,6 +195,9 @@ const GORILLA_BOSS = { ...MONSTER, kind: "gorilla", health: 3800, attacks: ["coc
 
 // Volcano: a robot dragon.
 const DRAGON_BOSS = { ...MONSTER, kind: "dragon", health: 4000, attacks: ["fireball", "breath", "meteors", "eruption"] };
+
+// BONUS: the Mega Basic, a giant red basic shooter with legs.
+const MEGA_BOSS = { ...MONSTER, kind: "mega", health: 4200, attacks: ["blaster", "sparks", "shockwave", "minis"], beamDamage: 20 };
 
 // FINAL BOSS: the Robot King. It has an attack from every arena, and robots from every arena fight for it.
 const KING_BOSS = {
