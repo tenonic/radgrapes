@@ -1247,10 +1247,11 @@ function drawSlam(c, long, fade, look) {
     stroke(c, "#ff9d3b", 40, pts);
     stroke(c, "#fff0b0", 16, pts);
   } else {
-    const [skin, spots] = look === "vine" ? ["#3f8a3a", "#8ad88a"] : ["#8a4fc4", "#f0c8e8"];
+    const spiky = look === "vine" || look === "tail";
+    const [skin, spots] = look === "tail" ? ["#5b6b34", "#3a4622"] : look === "vine" ? ["#3f8a3a", "#8ad88a"] : ["#8a4fc4", "#f0c8e8"];
     stroke(c, INK, 34, pts);
     stroke(c, skin, 24, pts);
-    for (let k = 1; k < 12; k += 2) look === "vine"
+    for (let k = 1; k < 12; k += 2) spiky
       ? poly(c, spots, [[pts[k][0], pts[k][1] - 8], [pts[k][0] - 12, pts[k][1] - 22], [pts[k][0] + 6, pts[k][1] - 18]], 2)
       : ball(c, spots, pts[k][0], pts[k][1] + 6, 5, 4, 0);
   }
@@ -1459,4 +1460,108 @@ function drawWrapperBar(c, t) {
   box(c, "#d23a3a", -14, 0, 28, 40, 4);
   box(c, "#ffcf3f", -14, 14, 28, 8, 2, 2);
   for (const y of [0, 40]) poly(c, "#e8e4dc", [[-14, y], [-20, y + (y ? 6 : -6)], [0, y], [20, y + (y ? 6 : -6)], [14, y]], 2);
+}
+
+// ---- Swamp ----
+
+// A crocodile, low and long, facing left. (0, 0) is the middle of its square; its feet are at y 38.
+//   pose: walk, lunge (0 to 2, a bite forward), open (jaw, 0 to 1), tail (raised, 0 to 1),
+//         armored, skin, dark, belly, eye, push, slow
+function drawCroc(c, pose) {
+  const step = Math.sin(pose.walk * 6), skin = pose.skin, dark = pose.dark, belly = pose.belly || "#c9c18a";
+  const open = pose.open || 0;                            // the crocs keep their mouths closed (open is 0), even when they bite
+  // A short straight leg, with claws.
+  const leg = (x, s, color) => {
+    const pts = [[x, 14], [x - 4 + s * 3, 32]];
+    stroke(c, INK, 9, pts); stroke(c, color, 5.5, pts);
+    const [fx, fy] = pts[1];
+    for (const d of [-4, 0, 4]) stroke(c, INK, 2, [[fx + d, fy], [fx + d - 3, fy + 3]]);
+  };
+  c.save();
+  c.translate(-(pose.lunge || 0) * 6, 6);                // low to the ground
+  if (pose.push > 0) c.rotate(Math.min(0.15, pose.push));
+  leg(-8, step, dark);                                    // the far legs, behind the body
+  leg(26, -step, dark);
+  // The tail, which lifts before a smack.
+  c.save(); c.translate(22, 6); c.rotate(-(pose.tail || 0) * 1.2);
+  shape(c, skin, () => { c.moveTo(0, -12); c.quadraticCurveTo(24, -8, 46, 4); c.lineTo(47, 7); c.quadraticCurveTo(24, 9, 0, 12); c.closePath(); }, 3);
+  for (let i = 0; i < 5; i++) poly(c, dark, [[3 + i * 8, -9 + i * 2.5], [6 + i * 8, -15 + i * 3.2], [9 + i * 8, -8 + i * 2.5]], 0);
+  c.restore();
+  // The lower jaw, under the head. It drops open to bite, showing the mouth.
+  c.save(); c.translate(-22, 12); c.rotate(open * 0.5);
+  if (open > 0.05) box(c, "#8a2e2e", -32, -6, 34, 8, 2, 0);
+  shape(c, skin, () => { c.moveTo(2, -1); c.lineTo(-32, -1); c.quadraticCurveTo(-36, 1, -33, 4); c.lineTo(2, 6); c.closePath(); }, 3);
+  for (let i = 0; i < 4; i++) poly(c, "#f4f0e0", [[-29 + i * 7, -1], [-27 + i * 7, -6], [-25 + i * 7, -1]], 1);
+  c.restore();
+  // The body and head: one long shape from the snout to the hips.
+  shape(c, skin, () => {
+    c.moveTo(-56, 9); c.quadraticCurveTo(-57, 3, -50, 3); c.lineTo(-30, 2);
+    c.quadraticCurveTo(-26, -6, -20, -6); c.quadraticCurveTo(-14, -6, -10, -4);
+    c.quadraticCurveTo(6, -15, 26, -6); c.quadraticCurveTo(32, 2, 26, 14);
+    c.quadraticCurveTo(4, 22, -14, 18); c.quadraticCurveTo(-20, 15, -24, 12); c.lineTo(-56, 11); c.closePath();
+  }, 3);
+  shape(c, belly, () => { c.moveTo(-16, 16); c.quadraticCurveTo(4, 22, 24, 14); c.quadraticCurveTo(4, 16, -16, 13); c.closePath(); }, 0);
+  c.globalAlpha = 0.3;                                    // scaly skin
+  for (const [x, y] of [[-4, 2], [6, 6], [16, 2], [-12, 8], [12, 11], [0, 12], [-40, 6], [-32, 5]]) ball(c, dark, x, y, 3.5, 2.5, 0);
+  c.globalAlpha = 1;
+  // Two rows of bumpy scales down its back (metal plates on the armored one).
+  for (let k = 0; k < 7; k++) {
+    const t = 0.1 + k * 0.13, x = (1 - t) ** 2 * -10 + 2 * (1 - t) * t * 6 + t * t * 26, y = (1 - t) ** 2 * -4 + 2 * (1 - t) * t * -15 + t * t * -6;
+    if (pose.armored) { ball(c, "#b8c0cc", x, y + 1, 4.5, 3.5, 2); ball(c, "#6b778c", x, y + 1, 1.2, 1.2, 0); }
+    else { ball(c, dark, x, y + 1, 2.6, 2.2, 0); ball(c, dark, x + 1, y + 5, 2, 1.7, 0); }
+  }
+  // The mouth line and teeth sticking out of the upper jaw.
+  stroke(c, INK, 2, [[-54, 10], [-24, 11]]);
+  for (let i = 0; i < 5; i++) poly(c, "#f4f0e0", [[-52 + i * 6, 10], [-50 + i * 6, 15], [-48 + i * 6, 10]], 1);
+  ball(c, dark, -52, 3, 1.8, 1.4, 0);                     // nostril
+  ball(c, skin, -20, -6, 5.5, 5, 2.5);                    // the eye, on top of its head, with a slit
+  ball(c, pose.eye, -20, -7, 3.4, 3.2, 1.5);
+  box(c, INK, -20.7, -9.8, 1.4, 5.6, 0.7, 0);
+  leg(-16, -step, skin);                                  // the near legs
+  leg(18, step, skin);
+  c.restore();
+  if (pose.slow > 0) iceOver(c, 40, -22);
+}
+
+function drawCrocRobot(c, kind, r) {
+  const tough = kind === "tough";
+  shadow(c, 40);
+  const big = 1.025 * 1.15;                                // 2.5% bigger, then 15% bigger
+  c.save(); c.translate(0, -38 * (big - 1)); c.scale(big, big);     // feet stay on the ground
+  drawCroc(c, { walk: r.punching ? 0 : r.walk, lunge: punchOf(r), armored: armoredNow(r), skin: tough ? "#4a5a30" : "#5b6b34", dark: tough ? "#2e381c" : "#3a4622",
+    eye: "#d8c84a", push: r.push, slow: r.slow });
+  c.restore();
+}
+
+// The Giant Croc: a huge robot crocodile. It lifts its tail before a smack or a spin, and opens its jaws before a bite.
+function drawCrocBoss(c, b) {
+  const a = b.attack, getting = a ? 1 - a.t / a.ready : 0, how = a && ATTACKS[a.kind];
+  const tail = how && (how.does === "slam" || how.does === "ring") ? getting : 0;     // its mouth stays closed, even when it bites
+  c.save();
+  c.translate(-8, 10);
+  if (how && how.does === "ring") c.rotate(Math.sin(b.age * 30) * 0.05 * getting);
+  shadow(c, 100);
+  c.scale(2.255, 2.255);                                  // 2.2, then 2.5% bigger
+  drawCroc(c, { walk: b.walk, open: 0, tail, skin: b.angry ? "#4e4a26" : "#4a5a2a", dark: b.angry ? "#2e2a14" : "#2e3a1a",
+    belly: "#bfb27a", eye: b.angry ? "#ff4040" : "#d8c84a" });
+  c.restore();
+}
+
+// Jaws snapping shut over a shooter.
+function drawChomp(c, t) {
+  const shut = Math.min(1, t / 0.15), gap = 46 * (1 - shut);
+  c.globalAlpha = 1 - Math.max(0, t - 0.3) / 0.2;
+  for (const side of [-1, 1]) {
+    c.save(); c.translate(0, side * (gap + 6));
+    box(c, "#5b6b34", -50, side < 0 ? -26 : 0, 100, 26, 10);
+    for (let i = 0; i < 7; i++) poly(c, "#ffffff", [[-42 + i * 13, 0], [-36 + i * 13, -side * 12], [-30 + i * 13, 0]], 2);
+    c.restore();
+  }
+  c.globalAlpha = 1;
+}
+// A croc egg that wobbles, then a robot croc hatches out.
+function drawCrocEgg(c, t) {
+  c.rotate(Math.sin(t * (12 - t * 3)) * 0.15);
+  ball(c, "#f0ecd8", 0, 18, 18, 23, 4);
+  for (const [x, y] of [[-6, 8], [7, 18], [-4, 28]]) ball(c, "#6fa85a", x, y, 4, 3, 0);
 }

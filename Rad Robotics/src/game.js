@@ -33,6 +33,7 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
     slams: [],                 // the kraken's tentacle hitting a row
     zaps: [],                  // the glitch shooter's zaps, for drawing
     lobs: [],                  // catapult coconuts in the air
+    chomps: [],                // the giant croc's bites, for drawing
     bolts: [],                 // the boss's laser shots (and the BONUS walkers' shots)
     seen: [],                  // the kinds of robots that have come so far
     boss: null,
@@ -725,9 +726,11 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
       b.volleyLook = how.look;
       b.volleyTimer = 0;
     } else {
-      // These warn first, and the boss stays still while it gets ready. The slam picks a row with shooters.
+      // These warn first, and the boss stays still while it gets ready. The slam picks a row with shooters,
+      // and the bite picks the shooter closest to the boss.
       const busy = [...new Set(g.shooters.map((s) => s.row))];
-      b.attack = { kind, t: 1.1, ready: 1.1, stage: "warn", row: busy[Math.floor(Math.random() * busy.length)] };
+      const closest = g.shooters.reduce((a, s) => !a || s.col > a.col ? s : a, null);
+      b.attack = { kind, t: 1.1, ready: 1.1, stage: "warn", row: busy[Math.floor(Math.random() * busy.length)], target: closest };
       emit("bossCharge", b);
     }
   }
@@ -741,6 +744,13 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
       g.rings.push({ x: m.x, y: m.y, size: def.blastReach, age: 0, color: how.look });
       for (const s of g.shooters) if (Math.hypot(middle(s) - m.x, s.row + 0.5 - m.y) < def.blastReach) hurtShooter(s, def.blastDamage);
       emit("bossWhirl", b);
+    } else if (how.does === "bite") {               // a huge bite that breaks a shooter (the Hopper can jump over it)
+      const s = a.target;
+      if (s && s.health > 0) {
+        g.chomps.push({ row: s.row, col: s.col, age: 0 });
+        hurtShooter(s, s.health);
+      }
+      emit("bossBite", b);
     } else if (how.does === "slam") {               // something long slams down a whole row
       g.slams.push({ row: a.row, age: 0, to: def.slamTo, look: how.look });
       for (const s of g.shooters) if (s.row === a.row && s.col >= def.slamTo) hurtShooter(s, def.slamDamage);
@@ -886,6 +896,8 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
     g.rings = g.rings.filter((r) => r.age < 0.45);
     for (const s of g.slams) s.age += dt;
     g.slams = g.slams.filter((s) => s.age < 0.5);
+    for (const ch of g.chomps) ch.age += dt;
+    g.chomps = g.chomps.filter((ch) => ch.age < 0.5);
     for (const z of g.zaps) z.age += dt;
     g.zaps = g.zaps.filter((z) => z.age < 0.3);
     for (const lob of g.lobs) {

@@ -45,6 +45,7 @@ function onEvent(name, data) {
       glitch: tough ? ["#4b2f66", "#39ff6a", "#ff2bd6"] : ["#2f3550", "#39ff6a", "#ff2bd6"],
       jungle: tough ? ["#6b5a3a", "#5a6b3a", "#f0d2a8"] : ["#a8754a", "#7a5233", "#f0d2a8"],
       volcano: tough ? ["#2e2438", "#1a1424", "#ff7a2e"] : ["#3d302c", "#2a201e", "#ff7a2e"],
+      swamp: tough ? ["#4a5a30", "#b8c0cc", "#2e381c"] : ["#5b6b34", "#3a4622", "#c9c18a"],
       choco: tough ? ["#d23a3a", "#ffcf3f", "#6b3a1e"] : ["#6b3a1e", "#8b5a2b", "#4a2612"],
       bonus: tough ? ["#c93a3a", "#c3ccd9", "#5d6c8c"] : ["#ff6b5e", "#5d6c8c", "#ffe27a"]
     }[look] || (tough ? ["#8a6f63", "#5e4a42", "#d9534f"] : ["#93a0ab", "#626e7a", "#d9534f"]);
@@ -94,6 +95,7 @@ function onEvent(name, data) {
       glitch: ["#3a3f5c", "#39ff6a", "#ff2bd6", "#2be8ff", "#06180c"], gorilla: ["#3d3a40", "#8e9bb0", "#5d6c8c", "#ff4040", "#241325"],
       dragon: ["#c43a2e", "#e8b06a", "#8a2a20", "#ff7a2e", "#f4f0e0"], king: ["#5d6c8c", "#ffcf3f", "#a01e3a", "#1b1430", "#39e86a"],
       choco: ["#6b3a1e", "#8b5a2b", "#d23a3a", "#ffcf3f", "#5a2e14"],
+      croc: ["#4a5a2a", "#2e3a1a", "#bfb27a", "#f4f0e0", "#d8c84a"],
       mega: ["#ff6b5e", "#b8392f", "#5d6c8c", "#ffcf3f", "#ffe27a"] }[data.def.kind] || ["#a8434c", "#6b2531", "#e8b92f", "#39455f", "#ffd23f"];
     for (const x of [0, 0.7, 1.4]) renderer.scatter(data.x + x, data.y - 0.6, colors, 16, 40);
   }

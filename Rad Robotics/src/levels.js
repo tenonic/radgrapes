@@ -25,12 +25,13 @@ const ARENAS = [
   { name: "VOLCANO", look: "volcano", enemy: "LAVA BOT", boss: DRAGON_BOSS, bossName: "LAVA DRAGON", colors: ["#ff7a2e", "#ffa060"] },
   { name: "CHOCOLATE LAND", look: "choco", enemy: "CHOCO BAR", boss: CHOCO_BOSS, bossName: "GIANT CHOCO BAR", colors: ["#8b5a2b", "#b07a45"] },
   { name: "BONUS", look: "bonus", enemy: "WALKER", boss: MEGA_BOSS, bossName: "MEGA BASIC", colors: ["#ff6b5e", "#ff9a90"], shoots: true },   // its enemies fire back
+  { name: "SWAMP", look: "swamp", enemy: "CROC", boss: CROC_BOSS, bossName: "GIANT CROC", colors: ["#3f7a3a", "#5fa05a"] },
   { name: "FINAL BOSS", look: "final", enemy: "ROBOT", boss: KING_BOSS, bossName: "THE ROBOT KING", colors: ["#e0404a", "#ff7078"], mixed: true }
 ];
 // Endless mode: robots from every arena. It starts in the throne room, then changes after each boss.
 const ENDLESS_ARENA = { name: "ENDLESS", look: "final", enemy: "ROBOT", mixed: true };
 // In the FINAL BOSS arena, the robots come from every arena.
-const MIXED_LOOKS = ["workshop", "lair", "ice", "sea", "glitch", "jungle", "volcano", "choco"];
+const MIXED_LOOKS = ["workshop", "lair", "ice", "sea", "glitch", "jungle", "volcano", "choco", "swamp"];
 const ARENA_SIZE = 5;
 
 const LEVELS = [

@@ -102,6 +102,7 @@ const SOUNDS = {
   bossCopy: () => { note("square", 700, 700, 0.08, 0.07); note("square", 1050, 1050, 0.08, 0.07, 0.12); },
   bossPixel: () => { note("square", 1200, 900, 0.06, 0.05); },
   puddingHit: () => { burst("lowpass", 600, 0.15, 0.5); note("sine", 220, 110, 0.12, 0.12); },
+  bossBite: () => { burst("lowpass", 900, 0.12, 0.9); note("square", 300, 80, 0.15, 0.2); burst("bandpass", 2000, 0.08, 0.5, 0.1); },
   hop: () => { note("sine", 300, 900, 0.15, 0.12); },
   jump: () => { note("triangle", 220, 880, 0.18, 0.12); },
   walkerShoot: () => { note("sawtooth", 1500, 500, 0.08, 0.05); burst("highpass", 3000, 0.05, 0.15); },

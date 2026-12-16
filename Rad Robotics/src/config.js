@@ -160,7 +160,9 @@ const ATTACKS = {
   blaster: { does: "beam", look: "spark" },     sparks: { does: "rain", look: "spark" },
   shockwave: { does: "ring", look: "#8ff3ff" }, minis: { does: "eggs", look: "pad" },
   pudding: { does: "lob", look: "pudding" },    puddingRain: { does: "rain", look: "pudding" },
-  sticky: { does: "stun", look: "pudding" },    minibars: { does: "eggs", look: "wrapper" }
+  sticky: { does: "stun", look: "pudding" },    minibars: { does: "eggs", look: "wrapper" },
+  tail: { does: "slam", look: "tail" },         tailSpin: { does: "ring", look: "#6fbf4a" },
+  chomp: { does: "bite" },                      crocEggs: { does: "eggs", look: "crocEgg" }
 };
 
 // The bosses of the newer arenas. Each moves between rows, robots keep coming while it fights,
@@ -201,6 +203,9 @@ const DRAGON_BOSS = { ...MONSTER, kind: "dragon", health: 4000, attacks: ["fireb
 
 // Chocolate Land: a giant chocolate bar that throws chocolate pudding.
 const CHOCO_BOSS = { ...MONSTER, kind: "choco", health: 4100, attacks: ["pudding", "puddingRain", "sticky", "minibars"] };
+
+// Swamp: a giant robot crocodile. Its bite breaks the shooter closest to it.
+const CROC_BOSS = { ...MONSTER, kind: "croc", health: 4300, attacks: ["tail", "tailSpin", "chomp", "crocEggs"] };
 
 // BONUS: the Mega Basic, a giant red basic shooter with legs.
 const MEGA_BOSS = { ...MONSTER, kind: "mega", health: 4200, attacks: ["blaster", "sparks", "shockwave", "minis"], beamDamage: 20 };

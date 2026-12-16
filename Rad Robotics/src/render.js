@@ -26,7 +26,7 @@ const CREDITS = [
 ];
 
 // How the robots of each arena look.
-const ROBOT_ART = { lair: drawSpiderRobot, ice: drawSnowRobot, sea: drawCrabRobot, glitch: drawGlitchRobot, jungle: drawMonkeyRobot, volcano: drawLavaRobot, bonus: drawWalkerRobot, choco: drawChocoRobot };
+const ROBOT_ART = { lair: drawSpiderRobot, ice: drawSnowRobot, sea: drawCrabRobot, glitch: drawGlitchRobot, jungle: drawMonkeyRobot, volcano: drawLavaRobot, bonus: drawWalkerRobot, choco: drawChocoRobot, swamp: drawCrocRobot };
 const toScreen = (x, y) => [BOARD_X + x * CELL, BOARD_Y + y * CELL];
 
 function createRenderer(canvas) {
@@ -315,6 +315,47 @@ function createRenderer(canvas) {
     topBar(b, "#1a0808", "#ff7a2e");
   }
 
+  // Swamp: a wooden dock over murky green water, with lily pads, cattails and fog.
+  // Wooden hut doors on the left, and dark water on the right with croc eyes peeking out.
+  function drawSwamp(b) {
+    const sky = b.createLinearGradient(0, 0, 0, HEIGHT);
+    sky.addColorStop(0, "#1e2e22"); sky.addColorStop(1, "#2f4a2c");
+    b.fillStyle = sky; b.fillRect(0, 0, WIDTH, HEIGHT);
+    b.fillStyle = "#2a4a30";                           // murky water
+    b.fillRect(0, 140, WIDTH, HEIGHT - 140);
+    b.strokeStyle = "rgba(140,190,120,0.18)"; b.lineWidth = 2;
+    for (let i = 0; i < 30; i++) { b.beginPath(); b.ellipse((i * 211) % WIDTH, 150 + (i * 89) % 560, 30, 6, 0, 0, 7); b.stroke(); }
+    for (let i = 0; i < 14; i++) {                     // lily pads
+      const x = (i * 337 + 40) % WIDTH, y = i % 2 ? 150 + (i * 7) % 12 : 690 + (i * 5) % 18;
+      b.fillStyle = "#4f8a3a"; b.beginPath(); b.moveTo(x, y); b.arc(x, y, 16, 0.4, Math.PI * 2 - 0.1); b.fill();
+      if (i % 4 === 0) { b.fillStyle = "#ff9ac0"; b.beginPath(); b.arc(x + 4, y - 4, 5, 0, 7); b.fill(); }
+    }
+    for (const x of [20, 110, 1170, 1260]) for (let k = 0; k < 3; k++) {     // cattails
+      b.strokeStyle = "#5a7a3a"; b.lineWidth = 3; b.beginPath(); b.moveTo(x + k * 8, 720); b.lineTo(x + k * 8 + 4, 640 - k * 10); b.stroke();
+      b.fillStyle = "#6b4a2a"; b.beginPath(); b.roundRect(x + k * 8, 630 - k * 10, 8, 22, 4); b.fill();
+    }
+    b.fillStyle = "#2a1c10";
+    b.beginPath(); b.roundRect(BOARD_X - 10, BOARD_Y - 10, BOARD_W + 20, BOARD_H + 26, 10); b.fill();
+    squares(b, (x, y, light, row, col) => {            // wooden planks
+      b.fillStyle = light ? "#8a6a44" : "#7a5c3a";
+      b.beginPath(); b.roundRect(x + 2, y + 2, CELL - 4, CELL - 4, 6); b.fill();
+      b.strokeStyle = "rgba(40,25,10,0.45)"; b.lineWidth = 2;
+      for (let i = 1; i < 4; i++) { b.beginPath(); b.moveTo(x + 4, y + i * CELL / 4); b.lineTo(x + CELL - 4, y + i * CELL / 4); b.stroke(); }
+      b.fillStyle = "rgba(90,140,60,0.5)";             // moss
+      b.beginPath(); b.ellipse(x + 20 + (col * 31) % 70, y + CELL - 14, 14, 6, 0, 0, 7); b.fill();
+    });
+    sides(b, "#5a3e22", "#3a2a18", "#2a1c10", (y, row) => {
+      b.fillStyle = "#14241a"; b.beginPath(); b.ellipse(1212, y, 56, 58, 0, 0, 7); b.fill();
+      if (row % 2 === 0) for (const dx of [-12, 12]) {     // croc eyes peeking out
+        b.fillStyle = "#5b6b34"; b.beginPath(); b.arc(1212 + dx, y - 4, 9, Math.PI, 0); b.fill();
+        b.fillStyle = "#ffd23f"; b.beginPath(); b.arc(1212 + dx, y - 6, 4, 0, 7); b.fill();
+      }
+    });
+    b.fillStyle = "rgba(200,230,200,0.08)";            // fog
+    for (let i = 0; i < 6; i++) { b.beginPath(); b.ellipse((i * 260) % WIDTH, 160 + (i * 113) % 520, 200, 30, 0, 0, 7); b.fill(); }
+    topBar(b, "#14241a", "#6fbf4a");
+  }
+
   // Chocolate Land: waffle squares by a chocolate river, with lollipops and candy canes,
   // chocolate doors on the left and chocolate fountains on the right.
   function drawChocoLand(b) {
@@ -429,6 +470,7 @@ function createRenderer(canvas) {
     if (look === "final") return drawThrone(b);
     if (look === "bonus") return drawBonus(b);
     if (look === "choco") return drawChocoLand(b);
+    if (look === "swamp") return drawSwamp(b);
     b.fillStyle = "#18233d";
     b.fillRect(0, 0, WIDTH, HEIGHT);
     // Circuit lines on the floor around the platform.
@@ -506,7 +548,7 @@ function createRenderer(canvas) {
       const part = game.boss.health / game.boss.def.health;
       text("BOSS", BOARD_X + 34, 698, 24, "#ff7b6b", "center", 6);
       c.fillStyle = INK; c.beginPath(); c.roundRect(BOARD_X + 76, 686, BOARD_W - 80, 24, 8); c.fill();
-      if (part > 0) { c.fillStyle = game.boss.angry ? "#ff4d4d" : ({ star: "#ffcf3f", spider: "#9b5cd6", yeti: "#7fd4ff", kraken: "#25b8a8", glitch: "#39e86a", gorilla: "#5cb85c", dragon: "#ff7a2e", king: "#e8b92f", mega: "#ff6b5e", choco: "#b07a45" }[game.boss.def.kind] || "#b07cff"); c.beginPath(); c.roundRect(BOARD_X + 80, 690, (BOARD_W - 88) * part, 16, 5); c.fill(); }
+      if (part > 0) { c.fillStyle = game.boss.angry ? "#ff4d4d" : ({ star: "#ffcf3f", spider: "#9b5cd6", yeti: "#7fd4ff", kraken: "#25b8a8", glitch: "#39e86a", gorilla: "#5cb85c", dragon: "#ff7a2e", king: "#e8b92f", mega: "#ff6b5e", choco: "#b07a45", croc: "#5fa05a" }[game.boss.def.kind] || "#b07cff"); c.beginPath(); c.roundRect(BOARD_X + 80, 690, (BOARD_W - 88) * part, 16, 5); c.fill(); }
     }
 
     if (game.endless) {
@@ -546,10 +588,16 @@ function createRenderer(canvas) {
 
     // The star boss warns before it attacks: a red row before it rams, and glowing spots where stars will fall.
     const attack = game.boss && game.boss.attack;
-    if (attack && (attack.kind === "dash" || attack.kind === "slam") && attack.stage === "warn") {
+    const does = attack && ATTACKS[attack.kind] && ATTACKS[attack.kind].does;
+    if (attack && (attack.kind === "dash" || does === "slam") && attack.stage === "warn") {
       const [x, y] = toScreen(0, attack.row);
       c.fillStyle = `rgba(255,60,60,${0.18 + 0.14 * Math.sin(ui.time * 25)})`;
       c.beginPath(); c.roundRect(x + 2, y + 2, BOARD_W - 4, CELL - 4, 8); c.fill();
+    }
+    if (does === "bite" && attack.target && attack.target.health > 0) {     // the shooter about to be bitten
+      const [x, y] = toScreen(attack.target.col, attack.target.row);
+      c.fillStyle = `rgba(255,40,40,${0.3 + 0.2 * Math.sin(ui.time * 25)})`;
+      c.beginPath(); c.roundRect(x + 2, y + 2, CELL - 4, CELL - 4, 8); c.fill();
     }
     for (const m of game.marks) at(m.col + 0.5, m.row + 0.45, k, () => {
       c.strokeStyle = `rgba(${{ icicle: "150,225,255", pixel: "57,255,106", rock: "255,122,46", spark: "255,240,140", pudding: "170,100,50" }[m.look] || "255,215,80"},${0.5 + 0.4 * Math.sin(ui.time * 20)})`; c.lineWidth = 5;
@@ -607,7 +655,7 @@ function createRenderer(canvas) {
     if (game.boss) {
       const b = game.boss, blowsUp = b.dying && b.def.kind !== "dragon", shake = blowsUp ? (Math.random() - 0.5) * 0.1 : 0;   // the dragon falls over instead
       const m = game.bossCenter(), y = m.y + (b.dying ? 0 : Math.sin(b.age * 2) * 0.03) + (blowsUp ? (2 - b.dying) * 0.15 : 0);
-      at(m.x + shake, y, k, () => { if (blowsUp) c.rotate((2 - b.dying) * 0.12); flash(b.hurt); ({ star: drawStarBoss, spider: drawSpiderBoss, factory: drawBoss, yeti: drawYetiBoss, kraken: drawKrakenBoss, glitch: drawGlitchBoss, gorilla: drawGorillaBoss, dragon: drawDragonBoss, king: drawKingBoss, mega: drawMegaBoss, choco: drawChocoBoss }[b.def.kind])(c, b); });
+      at(m.x + shake, y, k, () => { if (blowsUp) c.rotate((2 - b.dying) * 0.12); flash(b.hurt); ({ star: drawStarBoss, spider: drawSpiderBoss, factory: drawBoss, yeti: drawYetiBoss, kraken: drawKrakenBoss, glitch: drawGlitchBoss, gorilla: drawGorillaBoss, dragon: drawDragonBoss, king: drawKingBoss, mega: drawMegaBoss, choco: drawChocoBoss, croc: drawCrocBoss }[b.def.kind])(c, b); });
     }
     for (const r of game.rings) at(r.x, r.y, k, () => {
       const t = r.age / 0.45;
@@ -630,7 +678,7 @@ function createRenderer(canvas) {
         for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 2); c.beginPath(); c.moveTo(16, 0); c.lineTo(42, 0); c.stroke(); }
       });
     }
-    for (const e of game.eggs) at(e.x, e.row + 0.5, k, () => ({ snow: drawSnowPile, copy: drawCopyBox, vine: drawVineMonkey, pad: drawSpawnPad, wrapper: drawWrapperBar }[e.look] || drawEgg)(c, e.t));
+    for (const e of game.eggs) at(e.x, e.row + 0.5, k, () => ({ snow: drawSnowPile, copy: drawCopyBox, vine: drawVineMonkey, pad: drawSpawnPad, wrapper: drawWrapperBar, crocEgg: drawCrocEgg }[e.look] || drawEgg)(c, e.t));
     for (const s of game.slams) at(COLS + 0.3, s.row + 0.5, k, () => drawSlam(c, (COLS + 0.3 - s.to) * 100 * Math.min(1, s.age / 0.12), 1 - Math.max(0, s.age - 0.3) / 0.2, s.look));
     for (const goo of game.globs) {
       const t = goo.age / goo.time, x = goo.fromX + (goo.col + 0.5 - goo.fromX) * t, y = goo.fromY + (goo.row + 0.45 - goo.fromY) * t - Math.sin(t * Math.PI) * 1.6;
@@ -655,6 +703,7 @@ function createRenderer(canvas) {
       c.globalAlpha = 1;
     });
     // Shots: crackling balls of electricity.
+    for (const ch of game.chomps) at(ch.col + 0.5, ch.row + 0.45, k, () => drawChomp(c, ch.age));
     for (const z of game.zaps) {                      // glitch zaps: a jagged neon line that fades
       const [x1, y] = toScreen(z.from, z.row + 0.4), [x2] = toScreen(z.to, z.row + 0.4);
       c.globalAlpha = 1 - z.age / 0.3;
