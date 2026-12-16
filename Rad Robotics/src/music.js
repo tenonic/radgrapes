@@ -4,6 +4,8 @@
 // robot bleeps and slide whistles.
 // "Full Power" plays during the boss fight: 190 beats per minute, with a driving bass and big
 // drums. It hits at full strength right away, drops to almost nothing, and builds up again.
+// "Crown of Bolts" plays against the Robot King: 200 beats per minute and very dramatic. It
+// mixes the parts of both songs, with a new part of huge held chords, a choir and timpani.
 //
 // How it's written: every bar has 8 slots (eighth notes). "." is a rest and "-" holds the
 // note before it. Each bar also has a chord, which the tuba and the "pah" chords follow.
@@ -82,6 +84,31 @@ const BOSS_SONG = {
     ["build", ["marimba"], 1], ["charge", ["brass", "toy"], 3], ["chase", ["bleep", "brass"], 3]
   ]
 };
+// The final boss song. Strength 4 is the new dramatic part: held chords, a choir, timpani and crashes.
+// The other parts are borrowed: "tune" and "sunny" from the level song, the rest from the boss song.
+const FINAL_SONG = {
+  beatsPerMinute: 200,
+  boss: true,
+  sections: {
+    doom: [
+      ["Dm", "D5 - - - D5 . D5 ."],
+      ["Bb", "F5 - - - F5 . E5 D5"],
+      ["Gm", "G5 - - - Bb5 - A5 G5"],
+      ["A7", "A5 - - - C#6 - E6 -"]
+    ],
+    tune: SONG.sections.tune,
+    sunny: SONG.sections.sunny,
+    charge: BOSS_SONG.sections.charge,
+    chase: BOSS_SONG.sections.chase,
+    build: BOSS_SONG.sections.build
+  },
+  order: [
+    ["doom", ["brass", "choir"], 4], ["charge", ["brass", "toy"], 3], ["tune", ["brass", "toy"], 3],
+    ["chase", ["toy", "brass"], 3], ["doom", ["brass", "choir"], 4], ["sunny", ["choir", "toy"], 3],
+    ["build", ["choir"], 1], ["tune", ["brass", "bleep"], 3], ["chase", ["brass", "choir"], 3]
+  ]
+};
+
 // Each chord: the tuba's two notes, then the notes of the "pah" chord.
 const CHORDS = {
   Dm: ["D2", "A2", "F4", "A4"], Gm: ["G2", "D2", "G4", "Bb4"], A7: ["A2", "E2", "G4", "C#5"],
@@ -96,7 +123,7 @@ function pitch(name) {
 }
 
 // Works out a song's flat list of bars, and the seconds per slot.
-for (const song of [SONG, BOSS_SONG]) {
+for (const song of [SONG, BOSS_SONG, FINAL_SONG]) {
   song.bars = song.order.flatMap(([section, players, power = 2]) =>
     song.sections[section].map(([chord, notes], i, all) => ({ chord, notes: notes.split(" "), players, power, at: i, last: i === all.length - 1 })));
   song.slot = 60 / song.beatsPerMinute / 2;
@@ -169,7 +196,22 @@ const music = {
     const SLOT = this.song.slot, lift = this.wild ? 2 ** (2 / 12) : 1;
     const [low, , ...chord] = CHORDS[bar.chord], root = pitch(low) * lift;
     // Loud from the first beat; the build-up starts soft and grows bar by bar.
-    if (s === 0) this.bus.gain.setValueAtTime(bar.power === 1 ? 0.3 + bar.at * 0.15 : 1.2, t);
+    if (s === 0) this.bus.gain.setValueAtTime(bar.power === 1 ? 0.3 + bar.at * 0.15 : bar.power === 4 ? 0.9 : 1.2, t);
+    if (bar.power === 4) {
+      // The dramatic part: a crash and a held brass chord every bar, timpani, and a bass that only hits on the big beats.
+      if (s === 0) {
+        this.tap(t, "highpass", 3000, 1.6, 0.4);
+        this.tone("sine", 60, t, 0.9, 0.5, { bend: 0.5 });
+        for (const n of chord) for (const off of [0.994, 1.006]) this.tone("sawtooth", pitch(n) * lift * off, t, SLOT * 7.6, 0.04, { cutoff: 1800 });
+      }
+      if (s === 0 || s === 3 || s === 6) {
+        this.tone("sawtooth", root, t, SLOT * (s === 6 ? 1.8 : 2.6), 0.3, { cutoff: 900 });
+        this.tone("sine", s ? 80 : 70, t, 0.45, 0.45, { bend: 0.55 });         // timpani
+      }
+      if (s === 4) this.tap(t, "bandpass", 1300, 0.2, 0.55);
+      if (bar.last && s >= 4) for (const part of [0, 0.5]) this.tone("sine", 75, t + part * SLOT, 0.12, 0.25 + (s - 4) * 0.08, { bend: 0.7 });    // timpani roll
+      return;
+    }
     if (bar.power === 1) {
       // Almost silent: a heartbeat, then a drum roll that gets louder and faster.
       if (s === 0 || s === 1) this.tone("sine", 110, t, 0.2, 0.6, { bend: 0.4 });
@@ -211,6 +253,7 @@ const music = {
       }
       if (bar.players.includes("toy")) this.tone("sawtooth", f, t, long * 0.85, 0.075, { cutoff: 2600 });
       if (bar.players.includes("bleep")) this.tone("square", f, t, long * 0.6, 0.075, { bend: 1.06, cutoff: 3500 });
+      if (bar.players.includes("choir")) for (const [mult, off] of [[1, 0.996], [1, 1.004], [0.5, 1]]) this.tone("triangle", f * mult * off, t, long * 1.1 + 0.15, 0.07, { cutoff: 2400 });
       if (bar.players.includes("brass")) for (const off of [0.995, 1.006]) this.tone("sawtooth", f / 2 * off, t, long * 0.9, 0.11, { cutoff: 2000 });
     }
   },

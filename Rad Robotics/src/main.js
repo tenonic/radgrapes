@@ -63,7 +63,7 @@ function onEvent(name, data) {
     music.stop();                      // a tense silence, then the boss's song
     showBanner("WARNING! BOSS!", 3);
   }
-  if (name === "bossArrives") music.play(BOSS_SONG);
+  if (name === "bossArrives") music.play(data.def.kind === "king" ? FINAL_SONG : BOSS_SONG);     // the Robot King has its own song
   if (name === "bossAngry") {
     music.wild = true;
     showBanner("IT'S ANGRY!", 1.6);

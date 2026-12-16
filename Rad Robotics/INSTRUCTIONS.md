@@ -62,6 +62,7 @@ Instructions for the game, recorded in the order they were given.
 - When the Lava Dragon is beaten, it falls down onto the ground, dizzy, with its tail pointing straight up.
 - Add new shooters that the player wins by beating bosses (Claude's idea, which the user picked).
 - Add a "Credits" button to the main menu that rolls the credits. (Claude's choice: they still also roll after the Robot King. From the menu they start right away, without "YOU WIN!", and go back to the menu at the end, or on a click or Esc.)
+- Add a new song for the final boss. It sounds very dramatic and "instant", and combines chunks of the main level song and the boss song.
 
 ## Tech and running
 
@@ -118,5 +119,6 @@ Instructions for the game, recorded in the order they were given.
   - Lava Dragon: Flame (300). It keeps burning every robot within 2.5 squares in front of it.
   - Robot King: Royal (500). It fires in its own row and the rows above and below.
   - Only 11 shooters fit at the top. When the player owns more, a "PICK YOUR TEAM" screen comes before each level (but not for Try Again or Start Over). It remembers the last team.
+- Final boss music: "Crown of Bolts", an original song, 200 BPM. It plays when the Robot King arrives (in FINAL BOSS 5, Boss Fight and Endless) and starts at full strength. Its new dramatic part has a crash and huge held brass chords on every bar, a choir, timpani and a bass that only hits on the big beats. It takes turns with chunks of the other songs: the level song's main tune and sunny part played over the boss drums, and the boss song's charge, chase and build-up. It plays higher when the king is angry.
 - Boss music: "Full Power", an original song, 190 BPM. It plays higher and with faster drums when the boss is angry.
 - Music (`src/music.js`): "Bolts and Bounces", an original song. D minor, 168 BPM, fast, bouncy and goofy: oom-pah tuba, marimba, a toy-like lead, robot bleeps and slide whistles. It starts again with each level, waits while paused, stops on a win or loss, and gets extra drums during the big wave. M turns music and sounds off.
