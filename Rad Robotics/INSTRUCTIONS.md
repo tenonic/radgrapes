@@ -48,6 +48,16 @@ Instructions for the game, recorded in the order they were given.
 - Add another arena called "Violence". Its enemies look like robot spiders, with exactly the same speed and attacks as the regular robots. The armored spider is blackish-purple. Its boss looks like a giant version of the main spider. (The user let Claude choose the boss's attacks.)
 - The Violence arena doesn't need unlocking: it shows up just by pressing Play.
 - Add 3 more arenas. One of them is called "Gl1TcH". (The user let Claude choose the other two and everything else about them.)
+- Add 3 more arenas. One of them is called "FINAL BOSS". (Again, the user let Claude choose the rest.)
+- Make the Robot King look evil and a bit scary. Make the Lava Dragon not look like it's biting a sausage.
+- When the player beats the Robot King in normal mode, the credits from Robot Rampage come out:
+  - Game idea: radgrapes
+  - Code: Claude
+  - Graphics: Claude
+  - Sound effects: Claude
+  - Music: Claude
+  - Level design: Claude
+  - (Claude's choices, like in Robot Rampage: "YOU WIN!" shows for 3 seconds, then the credits roll up over 16 seconds with the main song and end with "Thanks for playing!". Then the win screen shows. A click or Esc skips the credits. Beating the Robot King from Boss Fight doesn't show them.)
 
 ## Tech and running
 
@@ -88,6 +98,10 @@ Instructions for the game, recorded in the order they were given.
   - Frostbite: an ice platform on a snowy night, with igloo doors and ice caves. The enemies are snowbots (robot snowmen on treads, with bucket helmets and carrot noses); the armored ones wear ice armor. The boss, the Ice Yeti, has: Snowball (it splashes a shooter and the ones next to it), Icy Breath (shooters in its rows are frozen for 3 seconds), Icicles (they fall on 3 shooters) and Snowbots (it builds 2 new ones).
   - Abyss: deep under the sea, on sandy tiles, with seaweed, bubbles and dark caves. The enemies are robot crabs; the armored ones are blue with a barnacle shell. The boss, the Robo Kraken, has: Tentacle Slam (a row flashes red, then a tentacle hits every shooter in it from column 3 on), Ink (the screen goes dark and shooters in its rows can't shoot for 3 seconds), Bubble (traps one shooter for 4 seconds) and Whirlpool (hits every shooter within 3 squares).
   - Gl1TcH: a broken computer world with neon lines, broken squares and error windows, and the screen tears now and then. The enemies are dark neon robots that split into color copies. The boss, The Gl1TcH, is a giant broken computer screen with a pixel face. It jumps between rows instead of moving. It has: Pixel Rain (on 4 shooters), LAG (3 shooters anywhere freeze for 3 seconds), Copy-Paste (it copies 2 robots that are on the platform) and Pixel Beam (a row of 6 pixels at one shooter).
-  - The level picker shows the arenas in two columns.
+- Jungle, Volcano and FINAL BOSS (choices by Claude, which the user can change): they come after Gl1TcH and work the same way: 5 levels each, open from the start, same waves and robot stats, and each boss is in Boss Fight.
+  - Jungle: mossy stone tiles among big leaves and vines. The enemies are robot monkeys; the armored ones wear a jungle-green helmet and chest plate. The boss, the Mecha Gorilla, has: Coconut (it splashes a shooter and the ones next to it), Vine Whip (a row flashes red, then a vine hits every shooter in it from column 3 on), Chest Pound (hits every shooter within 3 squares) and Monkey Call (2 monkeys slide down vines).
+  - Volcano: dark rock with glowing cracks, lava rivers and a volcano. The enemies are lava robots; the armored ones have shiny obsidian plates. The boss, the Lava Dragon (a pointed snout with sharp teeth, and a jaw that opens with fire inside), has: Fireball (splashes), Fire Breath (a whole row, like the vine), Meteors (they fall on 3 shooters) and Eruption (hits every shooter within 3 squares).
+  - FINAL BOSS: the Robot King's throne room, with banners and portals in every arena's color. Its robots come from every arena, mixed. The boss, the Robot King, is dark and evil-looking: horns, a spiked crown, glowing red eyes, a jagged grin, a torn cape and a spiked scepter. It has more health than any other boss (5000), attacks a bit more often, and has 8 attacks, one from each of the other new bosses: Snowball, Icicles, Tentacle Slam, Bubble, LAG, Copy-Paste, Fireball and Chest Pound. Beating it says "You beat the Robot King, and the whole game!"
+  - The level picker shows the arenas in three columns, and Boss Fight shows the bosses in two columns.
 - Boss music: "Full Power", an original song, 190 BPM. It plays higher and with faster drums when the boss is angry.
 - Music (`src/music.js`): "Bolts and Bounces", an original song. D minor, 168 BPM, fast, bouncy and goofy: oom-pah tuba, marimba, a toy-like lead, robot bleeps and slide whistles. It starts again with each level, waits while paused, stops on a win or loss, and gets extra drums during the big wave. M turns music and sounds off.

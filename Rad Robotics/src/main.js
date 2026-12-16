@@ -16,6 +16,7 @@ const ui = {
   overlay: null,         // the menu, pause, win and lose screens
   whiteout: 0,           // the screen flashes white for this long
   inkout: 0,             // the screen goes dark with ink for this long
+  credits: -1,           // seconds into the credits, or -1 when they're not rolling
   hoverButton: null      // the menu button under the mouse
 };
 const SECRET_CODE = "SUPERNOVA";
@@ -32,17 +33,19 @@ let endDelay = 0;        // a short wait before the win or lose screen
 function onEvent(name, data) {
   playSound(name);
   if (name === "fallApart") {
-    const look = arenaOf(levelIndex).look, tough = data.kind === "tough";
+    const look = data.look || arenaOf(levelIndex).look, tough = data.kind === "tough";
     const colors = {
       lair: tough ? ["#3a2347", "#241430", "#9b5cd6"] : ["#93a0ab", "#626e7a", "#ff4040"],
       ice: tough ? ["#d6e6f5", "#3d6fd1", "#93a0ab"] : ["#f4f8ff", "#e0474c", "#93a0ab"],
       sea: tough ? ["#3b5a8a", "#263c5e", "#c9b48a"] : ["#e2734f", "#a94b33", "#ffe27a"],
-      glitch: tough ? ["#4b2f66", "#39ff6a", "#ff2bd6"] : ["#2f3550", "#39ff6a", "#ff2bd6"]
+      glitch: tough ? ["#4b2f66", "#39ff6a", "#ff2bd6"] : ["#2f3550", "#39ff6a", "#ff2bd6"],
+      jungle: tough ? ["#6b5a3a", "#5a6b3a", "#f0d2a8"] : ["#a8754a", "#7a5233", "#f0d2a8"],
+      volcano: tough ? ["#2e2438", "#1a1424", "#ff7a2e"] : ["#3d302c", "#2a201e", "#ff7a2e"]
     }[look] || (tough ? ["#8a6f63", "#5e4a42", "#d9534f"] : ["#93a0ab", "#626e7a", "#d9534f"]);
     renderer.scatter(data.x, data.row, colors, 11, 26);
   }
   if (name === "hatch") renderer.scatter(data.x, data.row, ["#e8e0f0", "#b49cc8"], 7, 14);
-  if (name === "gooSplat") renderer.scatter(data.col + 0.5, data.row, data.look === "snow" ? ["#f4f8ff", "#c8dcf0"] : ["#7ee04a", "#c8ff9a"], 10, 12);
+  if (name === "gooSplat") renderer.scatter(data.col + 0.5, data.row, ({ snow: ["#f4f8ff", "#c8dcf0"], coconut: ["#7a4a2a", "#f4ecd8"], fire: ["#ff7a2e", "#ffe27a"] }[data.look] || ["#7ee04a", "#c8ff9a"]), 10, 12);
   if (name === "bossInk") ui.inkout = 0.7;
   if (name === "armorOff") renderer.scatter(data.x, data.row, ["#c3ccd9", "#e0b83c"], 6, 30);
   if (name === "hit") renderer.scatter(data.x - 0.15, data.row, ["#fff3b0", "#8ff3ff"], 2, 6);
@@ -68,7 +71,8 @@ function onEvent(name, data) {
   if (name === "bossGone") {
     const colors = { star: ["#ffcf3f", "#fff09a", "#ff7a3d", "#1b1430", "#ff5fa8"], spider: ["#93a0ab", "#626e7a", "#ff4040", "#c3ccd9", "#39455f"],
       yeti: ["#f4f8ff", "#c8d6e8", "#5d6c8c", "#a8e0ff", "#5fd0ff"], kraken: ["#8a4fc4", "#5a2f8a", "#5d6c8c", "#f0c8e8", "#e8f6ff"],
-      glitch: ["#3a3f5c", "#39ff6a", "#ff2bd6", "#2be8ff", "#06180c"] }[data.def.kind] || ["#a8434c", "#6b2531", "#e8b92f", "#39455f", "#ffd23f"];
+      glitch: ["#3a3f5c", "#39ff6a", "#ff2bd6", "#2be8ff", "#06180c"], gorilla: ["#3d3a40", "#8e9bb0", "#5d6c8c", "#ff4040", "#241325"],
+      dragon: ["#c43a2e", "#e8b06a", "#8a2a20", "#ff7a2e", "#f4f0e0"], king: ["#5d6c8c", "#ffcf3f", "#a01e3a", "#1b1430", "#39e86a"] }[data.def.kind] || ["#a8434c", "#6b2531", "#e8b92f", "#39455f", "#ffd23f"];
     for (const x of [0, 0.7, 1.4]) renderer.scatter(data.x + x, data.y - 0.6, colors, 16, 40);
   }
   if (name === "won" || name === "lost") {
@@ -131,12 +135,12 @@ function switchSound() {
   if (button) button.label = soundLabel();
 }
 
-// The levels: 5 buttons for each arena, in two columns. Supernova only shows up after the secret code.
+// The levels: 5 buttons for each arena, in three columns. Supernova only shows up after the secret code.
 function showLevels() {
   const arenas = ARENAS.map((arena, a) => ({ arena, a })).filter(({ arena }) => !arena.locked || unlocked);
-  const size = 92, gap = 12, wide = ARENA_SIZE * (size + gap) - gap, buttons = [], labels = [];
+  const size = 72, gap = 8, wide = ARENA_SIZE * (size + gap) - gap, buttons = [], labels = [];
   arenas.forEach(({ arena, a }, n) => {
-    const left = (n % 2 ? WIDTH * 0.75 : WIDTH * 0.25) - wide / 2, y = 165 + Math.floor(n / 2) * 160;
+    const left = WIDTH * (n % 3 * 2 + 1) / 6 - wide / 2, y = 175 + Math.floor(n / 3) * 150;
     labels.push({ text: arena.name === "LEVEL" ? "MAIN" : arena.name, x: left + wide / 2, y: y - 22 });
     for (let k = 0; k < ARENA_SIZE; k++) {
       const i = firstLevel(a) + k;
@@ -150,14 +154,16 @@ function showLevels() {
   });
 }
 
-// Straight to a boss. The Supernova boss can be picked once the code is unlocked.
+// Straight to a boss, in two columns. The Supernova boss can be picked once the code is unlocked.
 function showBosses() {
   const bosses = ARENAS.map((arena, a) => ({ arena, a })).filter(({ arena }) => !arena.locked || unlocked);
+  const half = Math.ceil(bosses.length / 2);
   showOverlay({
     title: "PICK A BOSS", titleY: 90,
     buttons: [
-      ...bosses.map(({ arena, a }, n) => ({ ...column(170 + n * 62, [arena.bossName, () => startLevel(bossLevel(a), true)])[0], main: true, colors: arena.colors })),
-      { ...column(190 + bosses.length * 62, ["BACK", showMenu])[0], main: false, back: true }
+      ...bosses.map(({ arena, a }, n) => ({ ...column(180 + n % half * 66, [arena.bossName, () => startLevel(bossLevel(a), true)])[0],
+        x: WIDTH / 2 + (n < half ? -330 : 30), main: true, colors: arena.colors })),
+      { ...column(200 + half * 66, ["BACK", showMenu])[0], main: false, back: true }
     ]
   });
 }
@@ -226,15 +232,29 @@ function showHelp() {
   });
 }
 
-function showEndScreen() {
+// After the Robot King is beaten in a normal game (not from Boss Fight): "YOU WIN!", then the credits roll.
+const CREDITS_TIME = 3 + 16;
+function rollCredits() {
+  screen = "credits";
+  ui.credits = 0;
+  music.play(SONG);
+}
+function endCredits() {
+  ui.credits = -1;
+  music.stop();
+  showEndScreen(true);
+}
+
+function showEndScreen(creditsDone = false) {
   ui.selected = null;
   const again = () => startLevel(levelIndex, practice), menu = ["MAIN MENU", showMenu];
+  if (game.state === "won" && levelIndex === bossLevel(ARENAS.length - 1) && !practice && !creditsDone) return rollCredits();
   if (game.state === "lost") {
     screen = "lost";
     showOverlay({ title: "A " + arenaOf(levelIndex).enemy + " GOT IN!", color: "#ff7b6b", buttons: column(370, ["TRY AGAIN", again], menu) });
   } else if (BOSS_LEVELS.includes(levelIndex)) {
     screen = "finished";
-    showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 150, castY: 300, linesY: 420, lines: [levelIndex < ARENA_SIZE ? "You beat the boss!" : "You beat the " + arenaName(arenaOf(levelIndex)) + " arena!"], buttons: column(480, menu, ["PLAY AGAIN", again]) });
+    showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 150, castY: 300, linesY: 420, lines: [levelIndex < ARENA_SIZE ? "You beat the boss!" : arenaOf(levelIndex) === ARENAS.at(-1) ? "You beat the Robot King, and the whole game!" : "You beat the " + arenaName(arenaOf(levelIndex)) + " arena!"], buttons: column(480, menu, ["PLAY AGAIN", again]) });
   } else {
     screen = "won";
     showOverlay({ title: levelName(levelIndex) + " CLEAR!", color: "#7ee081", buttons: column(370, ["NEXT LEVEL", () => startLevel(levelIndex + 1)], menu) });
@@ -314,6 +334,7 @@ window.addEventListener("pointerdown", (e) => {
     if (ui.hoverButton) press(ui.hoverButton);
     return;
   }
+  if (screen === "credits") return endCredits();      // a click skips the credits
   if (game.state !== "playing") return;
 
   if (ui.hoverCard >= 0) return pick(ui.hoverCard);
@@ -348,6 +369,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyM") switchSound();
   if (ui.overlay && e.key === "Enter") return press(ui.overlay.buttons[0]);
   if (e.code === "KeyP") setPaused(screen === "playing");
+  if (e.key === "Escape" && screen === "credits") return endCredits();
   if (e.key === "Escape") {
     const back = ui.overlay && ui.overlay.buttons.find((b) => b.back);
     if (back) press(back);
@@ -380,6 +402,7 @@ function frame(now) {
     if (ui.swing && (ui.swing.left -= dt) <= 0) ui.swing = null;
     if (endDelay > 0 && (endDelay -= dt) <= 0) showEndScreen();
   }
+  if (screen === "credits" && (ui.credits += dt) >= CREDITS_TIME) endCredits();
   const clickable = ui.overlay ? ui.hoverButton && !ui.hoverButton.secret : ui.hoverCard >= 0 || ui.hoverHammer || energyUnderMouse();
   canvas.style.cursor = clickable ? "pointer" : game.aiming && (ui.cell || game.aimBoss) ? "crosshair" : "default";
   renderer.draw(game, ui, dt);

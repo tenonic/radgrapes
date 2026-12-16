@@ -356,7 +356,8 @@ function createGame(levelIndex, emit = () => {}) {
 
   function addRobot(kind, row, x, more) {
     const def = ROBOTS[kind];
-    g.robots.push({ kind, def, row, x, health: def.health, walk: Math.random() * 5, hurt: 0, punching: false, punchTimer: 0, slow: 0, push: 0, fall: 0, ...more });
+    const look = arenaOf(levelIndex).look === "final" ? MIXED_LOOKS[Math.floor(Math.random() * MIXED_LOOKS.length)] : undefined;
+    g.robots.push({ kind, def, row, x, look, health: def.health, walk: Math.random() * 5, hurt: 0, punching: false, punchTimer: 0, slow: 0, push: 0, fall: 0, ...more });
   }
 
   // It flies in, then repeats: move to other rows, hover, open the hatch and drop robots.
@@ -601,32 +602,32 @@ function createGame(levelIndex, emit = () => {}) {
     if (!g.shooters.length || b.phase !== "hover") { b.shootTimer = 0; return; }
     b.shootTimer = b.angry ? def.angryShootEvery : def.shootEvery;
     b.sinceShot = 0;
-    const choices = def.attacks.filter((k) => k !== b.last);
-    const kind = b.last = choices[Math.floor(Math.random() * choices.length)];
+    const choices = def.attacks.length > 1 ? def.attacks.filter((k) => k !== b.last) : def.attacks;
+    const kind = b.last = choices[Math.floor(Math.random() * choices.length)], how = ATTACKS[kind];
     const pick = () => g.shooters[Math.floor(Math.random() * g.shooters.length)];
     const some = (n) => [...g.shooters].sort(() => Math.random() - 0.5).slice(0, n);
-    if (kind === "snowball") {                      // flies in an arc and splashes
+    if (how.does === "lob") {                       // flies in an arc and splashes
       const s = pick();
-      g.globs.push({ row: s.row, col: s.col, fromX: m.x - 0.5, fromY: m.y - 0.3, age: 0, time: def.lobTime, damage: def.lobDamage, look: "snow" });
-      emit("bossSnowball", b);
-    } else if (kind === "icicles" || kind === "pixels") {     // things fall from the sky, with glowing marks first
-      for (const s of some(def.rainCount)) g.marks.push({ row: s.row, col: s.col, t: 1.3, damage: def.rainDamage, look: def.rainLook });
+      g.globs.push({ row: s.row, col: s.col, fromX: m.x - 0.5, fromY: m.y - 0.3, age: 0, time: def.lobTime, damage: def.lobDamage, look: how.look });
+      emit("bossLob", b);
+    } else if (how.does === "rain") {               // things fall from the sky, with glowing marks first
+      for (const s of some(def.rainCount)) g.marks.push({ row: s.row, col: s.col, t: 1.3, damage: def.rainDamage, look: how.look });
       emit("bossRain", b);
-    } else if (kind === "snowmen" || kind === "copy") {       // new robots appear after a moment
+    } else if (how.does === "eggs") {               // new robots appear after a moment
       const copies = g.robots.filter((r) => onPlatform(r)).map((r) => r.kind);
       for (let i = 0; i < def.eggs; i++) {
         const robot = kind === "copy" && copies.length ? copies[Math.floor(Math.random() * copies.length)] : b.angry && i ? "tough" : "basic";
-        g.eggs.push({ row: b.lane - i, x: b.x - 0.3 - i * 0.4, t: def.hatchAfter, kind: robot, look: def.eggLook });
+        g.eggs.push({ row: b.lane - i, x: b.x - 0.3 - i * 0.4, t: def.hatchAfter, kind: robot, look: how.look });
       }
-      emit(kind === "copy" ? "bossCopy" : "bossSnowmen", b);
-    } else if (kind === "bubble") {                 // traps one shooter
+      emit(kind === "copy" ? "bossCopy" : "bossBuild", b);
+    } else if (how.does === "bubble") {             // traps one shooter
       const s = pick(), x = m.x - 0.6, y = m.y + 0.2, dx = middle(s) - x, dy = s.row + 0.45 - y, long = Math.hypot(dx, dy);
       g.bolts.push({ star: true, stun: b.angry ? def.angryBubbleFor : def.bubbleFor, look: "bubble", target: s, x, y, vx: dx / long * def.bubbleSpeed, vy: dy / long * def.bubbleSpeed, age: 0 });
       emit("bossBubble", b);
-    } else if (kind === "lag") {                    // shooters anywhere freeze up
+    } else if (how.does === "lag") {                // shooters anywhere freeze up
       for (const s of some(def.lagCount)) stun(s, b.angry ? def.angryStunFor : def.stunFor, "lag");
       emit("bossLag", b);
-    } else if (kind === "beam") {
+    } else if (how.does === "beam") {
       b.volley = Array(def.beamCount).fill(pick());
       b.volleyTimer = 0;
     } else {
@@ -638,16 +639,16 @@ function createGame(levelIndex, emit = () => {}) {
   }
 
   function monsterAttack(b, def, a) {
-    const m = g.bossCenter();
-    if (a.kind === "freeze" || a.kind === "ink") {  // shooters in its rows can't shoot for a while
-      for (const s of g.shooters) if (bossCovers(s.row)) stun(s, b.angry ? def.angryStunFor : def.stunFor, def.stunLook);
-      emit(a.kind === "ink" ? "bossInk" : "bossFreeze", b);
-    } else if (a.kind === "whirlpool") {            // hits every shooter close by
-      g.rings.push({ x: m.x, y: m.y, size: def.blastReach, age: 0, color: "#5fe0d0" });
+    const m = g.bossCenter(), how = ATTACKS[a.kind];
+    if (how.does === "stun") {                      // shooters in its rows can't shoot for a while
+      for (const s of g.shooters) if (bossCovers(s.row)) stun(s, b.angry ? def.angryStunFor : def.stunFor, how.look);
+      emit(how.look === "ink" ? "bossInk" : "bossFreeze", b);
+    } else if (how.does === "ring") {               // hits every shooter close by
+      g.rings.push({ x: m.x, y: m.y, size: def.blastReach, age: 0, color: how.look });
       for (const s of g.shooters) if (Math.hypot(middle(s) - m.x, s.row + 0.5 - m.y) < def.blastReach) hurtShooter(s, def.blastDamage);
       emit("bossWhirl", b);
-    } else if (a.kind === "slam") {                 // a tentacle slams down a whole row
-      g.slams.push({ row: a.row, age: 0 });
+    } else if (how.does === "slam") {               // something long slams down a whole row
+      g.slams.push({ row: a.row, age: 0, to: def.slamTo, look: how.look });
       for (const s of g.shooters) if (s.row === a.row && s.col >= def.slamTo) hurtShooter(s, def.slamDamage);
       emit("bossSlam", b);
     }

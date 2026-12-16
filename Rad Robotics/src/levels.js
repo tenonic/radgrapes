@@ -20,8 +20,13 @@ const ARENAS = [
   { name: "VIOLENCE", look: "lair", enemy: "SPIDER", boss: SPIDER_BOSS, bossName: "GIANT SPIDER", colors: ["#9b5cd6", "#b47ff0"] },
   { name: "FROSTBITE", look: "ice", enemy: "SNOWBOT", boss: YETI_BOSS, bossName: "ICE YETI", colors: ["#7fd4ff", "#b5e8ff"] },
   { name: "ABYSS", look: "sea", enemy: "CRAB", boss: KRAKEN_BOSS, bossName: "ROBO KRAKEN", colors: ["#25b8a8", "#4fd8c8"] },
-  { name: "Gl1TcH", look: "glitch", enemy: "GL1TCH", boss: GLITCH_BOSS, bossName: "THE Gl1TcH", colors: ["#39e86a", "#7dff9e"] }
+  { name: "Gl1TcH", look: "glitch", enemy: "GL1TCH", boss: GLITCH_BOSS, bossName: "THE Gl1TcH", colors: ["#39e86a", "#7dff9e"] },
+  { name: "JUNGLE", look: "jungle", enemy: "MONKEY", boss: GORILLA_BOSS, bossName: "MECHA GORILLA", colors: ["#5cb85c", "#8ad88a"] },
+  { name: "VOLCANO", look: "volcano", enemy: "LAVA BOT", boss: DRAGON_BOSS, bossName: "LAVA DRAGON", colors: ["#ff7a2e", "#ffa060"] },
+  { name: "FINAL BOSS", look: "final", enemy: "ROBOT", boss: KING_BOSS, bossName: "THE ROBOT KING", colors: ["#e0404a", "#ff7078"] }
 ];
+// In the FINAL BOSS arena, the robots come from every arena.
+const MIXED_LOOKS = ["workshop", "lair", "ice", "sea", "glitch", "jungle", "volcano"];
 const ARENA_SIZE = 5;
 
 const LEVELS = [

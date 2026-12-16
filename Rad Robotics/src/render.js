@@ -15,6 +15,18 @@ const cardBox = (i) => {
   const w = Math.min(98, (CARDS_W + CARD_GAP) / SHOOTER_ORDER.length - CARD_GAP);
   return { x: CARD_X + i * (w + CARD_GAP), y: CARD_Y, w, h: CARD_H };
 };
+// The credits at the end of the game, the same as in Robot Rampage.
+const CREDITS = [
+  ["Game idea", "radgrapes"],
+  ["Code", "Claude"],
+  ["Graphics", "Claude"],
+  ["Sound effects", "Claude"],
+  ["Music", "Claude"],
+  ["Level design", "Claude"]
+];
+
+// How the robots of each arena look.
+const ROBOT_ART = { lair: drawSpiderRobot, ice: drawSnowRobot, sea: drawCrabRobot, glitch: drawGlitchRobot, jungle: drawMonkeyRobot, volcano: drawLavaRobot };
 const toScreen = (x, y) => [BOARD_X + x * CELL, BOARD_Y + y * CELL];
 
 function createRenderer(canvas) {
@@ -246,6 +258,92 @@ function createRenderer(canvas) {
     topBar(b, "#0b0b18", "#39ff6a");
   }
 
+  // Jungle: mossy stone tiles among big leaves and vines, with temple doors and a dark cave.
+  function drawJungle(b) {
+    b.fillStyle = "#0f2a18"; b.fillRect(0, 0, WIDTH, HEIGHT);
+    for (let i = 0; i < 40; i++) {                    // big leaves
+      const x = Math.random() * WIDTH, y = 140 + Math.random() * 580, a = Math.random() * 6;
+      b.fillStyle = ["#1f5a2a", "#2a7a36", "#17421f"][i % 3];
+      b.save(); b.translate(x, y); b.rotate(a); b.beginPath(); b.ellipse(0, 0, 50, 18, 0, 0, 7); b.fill(); b.restore();
+    }
+    b.fillStyle = "#1a2a14";
+    b.beginPath(); b.roundRect(BOARD_X - 10, BOARD_Y - 10, BOARD_W + 20, BOARD_H + 26, 10); b.fill();
+    squares(b, (x, y, light, row, col) => {
+      b.fillStyle = light ? "#7a8a64" : "#6a7a56";
+      b.beginPath(); b.roundRect(x + 2, y + 2, CELL - 4, CELL - 4, 8); b.fill();
+      b.fillStyle = "rgba(90,170,70,0.55)";             // moss
+      b.beginPath(); b.ellipse(x + 20 + (col * 29) % 70, y + CELL - 16, 22, 9, 0, 0, 7); b.fill();
+      b.strokeStyle = "rgba(40,50,30,0.6)"; b.lineWidth = 2; b.strokeRect(x + 10, y + 10, CELL - 20, CELL - 20);
+    });
+    sides(b, "#5a5040", "#ffcf5a", "#e09a35", (y, row) => {
+      b.fillStyle = "#3a3428"; b.beginPath(); b.ellipse(1212, y, 56, 58, 0, 0, 7); b.fill();
+      b.fillStyle = "#060a04"; b.beginPath(); b.ellipse(1212, y + 4, 42, 46, 0, 0, 7); b.fill();
+      b.fillStyle = "#ffe27a"; for (const dx of [-10, 4]) { b.beginPath(); b.arc(1212 + dx + (row % 2) * 6, y - 6 + row * 3, 3, 0, 7); b.fill(); }
+    });
+    b.strokeStyle = "#2f6a2a"; b.lineWidth = 6; b.lineCap = "round";      // hanging vines
+    for (const x of [150, 420, 760, 1060, 1250]) { b.beginPath(); b.moveTo(x, 138); b.quadraticCurveTo(x + 20, 190, x - 6, 230 + (x % 70)); b.stroke(); }
+    topBar(b, "#10240f", "#5cb85c");
+  }
+
+  // Volcano: dark rock tiles with glowing cracks, rivers of lava, and a volcano behind.
+  function drawVolcano(b) {
+    const sky = b.createLinearGradient(0, 0, 0, HEIGHT);
+    sky.addColorStop(0, "#2a0a0a"); sky.addColorStop(1, "#5a1a0a");
+    b.fillStyle = sky; b.fillRect(0, 0, WIDTH, HEIGHT);
+    b.fillStyle = "#1a0d0d";                          // the volcano
+    b.beginPath(); b.moveTo(360, HEIGHT); b.lineTo(580, 200); b.lineTo(700, 200); b.lineTo(920, HEIGHT); b.fill();
+    b.fillStyle = "#ff7a2e"; b.beginPath(); b.ellipse(640, 202, 62, 10, 0, 0, 7); b.fill();
+    b.fillStyle = "#ff5a1e";                          // lava rivers
+    for (const y of [150, 700]) { b.beginPath(); b.moveTo(0, y); for (let x = 0; x <= WIDTH; x += 40) b.lineTo(x, y + Math.sin(x / 60) * 6); b.lineTo(WIDTH, y + 16); b.lineTo(0, y + 16); b.fill(); }
+    b.fillStyle = "#120808";
+    b.beginPath(); b.roundRect(BOARD_X - 10, BOARD_Y - 10, BOARD_W + 20, BOARD_H + 26, 10); b.fill();
+    squares(b, (x, y, light, row, col) => {
+      b.fillStyle = light ? "#3d302c" : "#33282a";
+      b.beginPath(); b.roundRect(x + 2, y + 2, CELL - 4, CELL - 4, 8); b.fill();
+      b.strokeStyle = "rgba(255,122,46,0.65)"; b.lineWidth = 2.5;           // glowing cracks
+      b.beginPath(); b.moveTo(x + 14 + (col * 23) % 40, y + 8); b.lineTo(x + 50 + (row * 17) % 30, y + 60); b.lineTo(x + 30 + (col * 11) % 60, y + CELL - 8); b.stroke();
+    });
+    sides(b, "#3a2420", "#ffcf5a", "#e09a35", (y, row) => {
+      b.fillStyle = "#2a1410"; b.beginPath(); b.ellipse(1212, y, 56, 58, 0, 0, 7); b.fill();
+      const lava = b.createRadialGradient(1212, y + 4, 4, 1212, y + 4, 46);
+      lava.addColorStop(0, "#ffe27a"); lava.addColorStop(0.5, "#ff7a2e"); lava.addColorStop(1, "#5a1a0a");
+      b.fillStyle = lava; b.beginPath(); b.ellipse(1212, y + 4, 42, 46, 0, 0, 7); b.fill();
+    });
+    b.fillStyle = "#ffb03b";                          // sparks
+    for (let i = 0; i < 60; i++) { b.globalAlpha = 0.4 + Math.random() * 0.6; b.fillRect(Math.random() * WIDTH, 140 + Math.random() * 580, 3, 3); }
+    b.globalAlpha = 1;
+    topBar(b, "#1a0808", "#ff7a2e");
+  }
+
+  // FINAL BOSS: the Robot King's throne room. Gold and black floor, banners in every arena's color,
+  // and on the right, a portal from each arena.
+  function drawThrone(b) {
+    b.fillStyle = "#1a0f24"; b.fillRect(0, 0, WIDTH, HEIGHT);
+    for (let y = 140; y < HEIGHT; y += 40) for (let x = (y / 40 % 2) * 40; x < WIDTH; x += 80) {     // stone wall
+      b.fillStyle = "#22142e"; b.fillRect(x + 2, y + 2, 76, 36);
+    }
+    const colors = ["#ffcf5a", "#ff5fa8", "#9b5cd6", "#7fd4ff", "#25b8a8", "#39e86a", "#5cb85c", "#ff7a2e", "#e0404a"];
+    b.fillStyle = "#0a0610";
+    b.beginPath(); b.roundRect(BOARD_X - 10, BOARD_Y - 10, BOARD_W + 20, BOARD_H + 26, 10); b.fill();
+    squares(b, (x, y, light) => {
+      b.fillStyle = light ? "#2a2030" : "#141018";
+      b.beginPath(); b.roundRect(x + 2, y + 2, CELL - 4, CELL - 4, 6); b.fill();
+      b.strokeStyle = "rgba(232,185,47,0.7)"; b.lineWidth = 2;
+      b.beginPath(); b.roundRect(x + 8, y + 8, CELL - 16, CELL - 16, 4); b.stroke();
+    });
+    sides(b, "#3a2a10", "#ffcf5a", "#e09a35", (y, row) => {
+      for (const [size, i] of [[1, 0], [0.75, 1], [0.5, 2]]) {
+        b.fillStyle = i === 2 ? "#0a0610" : colors[(row * 2 + i + 1) % colors.length];
+        b.beginPath(); b.ellipse(1212, y, 48 * size, 56 * size, 0, 0, 7); b.fill();
+      }
+    });
+    topBar(b, "#140a1c", "#e8b92f");
+    colors.forEach((col, i) => {                      // banners, hanging under the top bar
+      const x = 170 + i * 115;
+      b.fillStyle = col; b.beginPath(); b.moveTo(x - 14, 139); b.lineTo(x + 14, 139); b.lineTo(x + 14, 160); b.lineTo(x, 152); b.lineTo(x - 14, 160); b.fill();
+    });
+  }
+
   // Everything that never moves is drawn once and kept.
   function drawBackground() {
     background = document.createElement("canvas");
@@ -258,6 +356,9 @@ function createRenderer(canvas) {
     if (look === "ice") return drawIce(b);
     if (look === "sea") return drawSea(b);
     if (look === "glitch") return drawGlitch(b);
+    if (look === "jungle") return drawJungle(b);
+    if (look === "volcano") return drawVolcano(b);
+    if (look === "final") return drawThrone(b);
     b.fillStyle = "#18233d";
     b.fillRect(0, 0, WIDTH, HEIGHT);
     // Circuit lines on the floor around the platform.
@@ -335,7 +436,7 @@ function createRenderer(canvas) {
       const part = game.boss.health / game.boss.def.health;
       text("BOSS", BOARD_X + 34, 698, 24, "#ff7b6b", "center", 6);
       c.fillStyle = INK; c.beginPath(); c.roundRect(BOARD_X + 76, 686, BOARD_W - 80, 24, 8); c.fill();
-      if (part > 0) { c.fillStyle = game.boss.angry ? "#ff4d4d" : ({ star: "#ffcf3f", spider: "#9b5cd6", yeti: "#7fd4ff", kraken: "#25b8a8", glitch: "#39e86a" }[game.boss.def.kind] || "#b07cff"); c.beginPath(); c.roundRect(BOARD_X + 80, 690, (BOARD_W - 88) * part, 16, 5); c.fill(); }
+      if (part > 0) { c.fillStyle = game.boss.angry ? "#ff4d4d" : ({ star: "#ffcf3f", spider: "#9b5cd6", yeti: "#7fd4ff", kraken: "#25b8a8", glitch: "#39e86a", gorilla: "#5cb85c", dragon: "#ff7a2e", king: "#e8b92f" }[game.boss.def.kind] || "#b07cff"); c.beginPath(); c.roundRect(BOARD_X + 80, 690, (BOARD_W - 88) * part, 16, 5); c.fill(); }
     }
 
     text(levelName(game.level), 1200, 38, game.level >= ARENA_SIZE ? 18 : 25, "#ffffff");
@@ -375,7 +476,7 @@ function createRenderer(canvas) {
       c.beginPath(); c.roundRect(x + 2, y + 2, BOARD_W - 4, CELL - 4, 8); c.fill();
     }
     for (const m of game.marks) at(m.col + 0.5, m.row + 0.45, k, () => {
-      c.strokeStyle = `rgba(${{ icicle: "150,225,255", pixel: "57,255,106" }[m.look] || "255,215,80"},${0.5 + 0.4 * Math.sin(ui.time * 20)})`; c.lineWidth = 5;
+      c.strokeStyle = `rgba(${{ icicle: "150,225,255", pixel: "57,255,106", rock: "255,122,46" }[m.look] || "255,215,80"},${0.5 + 0.4 * Math.sin(ui.time * 20)})`; c.lineWidth = 5;
       c.beginPath(); c.arc(0, 0, 44 - m.t * 10, 0, 7); c.stroke();
     });
 
@@ -415,14 +516,14 @@ function createRenderer(canvas) {
       }
       for (const r of game.robots) if (r.row === row) {
         const high = r.fall ? (r.fall / ROBOT_FALL) ** 0.6 * 0.75 : 0;      // still dropping out of the boss
-        at(r.x, row + 0.53 - high, k * 0.95, () => { flash(r.hurt); ({ lair: drawSpiderRobot, ice: drawSnowRobot, sea: drawCrabRobot, glitch: drawGlitchRobot }[arenaOf(game.level).look] || drawRobot)(c, r.kind, r); });
+        at(r.x, row + 0.53 - high, k * 0.95, () => { flash(r.hurt); (ROBOT_ART[r.look || arenaOf(game.level).look] || drawRobot)(c, r.kind, r); });
       }
     }
 
     if (game.boss) {
       const b = game.boss, shake = b.dying ? (Math.random() - 0.5) * 0.1 : 0;
       const m = game.bossCenter(), y = m.y + Math.sin(b.age * 2) * 0.03 + (b.dying ? (2 - b.dying) * 0.15 : 0);
-      at(m.x + shake, y, k, () => { if (b.dying) c.rotate((2 - b.dying) * 0.12); flash(b.hurt); ({ star: drawStarBoss, spider: drawSpiderBoss, factory: drawBoss, yeti: drawYetiBoss, kraken: drawKrakenBoss, glitch: drawGlitchBoss }[b.def.kind])(c, b); });
+      at(m.x + shake, y, k, () => { if (b.dying) c.rotate((2 - b.dying) * 0.12); flash(b.hurt); ({ star: drawStarBoss, spider: drawSpiderBoss, factory: drawBoss, yeti: drawYetiBoss, kraken: drawKrakenBoss, glitch: drawGlitchBoss, gorilla: drawGorillaBoss, dragon: drawDragonBoss, king: drawKingBoss }[b.def.kind])(c, b); });
     }
     for (const r of game.rings) at(r.x, r.y, k, () => {
       const t = r.age / 0.45;
@@ -445,11 +546,11 @@ function createRenderer(canvas) {
         for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 2); c.beginPath(); c.moveTo(16, 0); c.lineTo(42, 0); c.stroke(); }
       });
     }
-    for (const e of game.eggs) at(e.x, e.row + 0.5, k, () => ({ snow: drawSnowPile, copy: drawCopyBox }[e.look] || drawEgg)(c, e.t));
-    for (const s of game.slams) at(COLS + 0.3, s.row + 0.5, k, () => drawTentacle(c, (COLS + 0.3 - KRAKEN_BOSS.slamTo) * 100 * Math.min(1, s.age / 0.12), 1 - Math.max(0, s.age - 0.3) / 0.2));
+    for (const e of game.eggs) at(e.x, e.row + 0.5, k, () => ({ snow: drawSnowPile, copy: drawCopyBox, vine: drawVineMonkey }[e.look] || drawEgg)(c, e.t));
+    for (const s of game.slams) at(COLS + 0.3, s.row + 0.5, k, () => drawSlam(c, (COLS + 0.3 - s.to) * 100 * Math.min(1, s.age / 0.12), 1 - Math.max(0, s.age - 0.3) / 0.2, s.look));
     for (const goo of game.globs) {
       const t = goo.age / goo.time, x = goo.fromX + (goo.col + 0.5 - goo.fromX) * t, y = goo.fromY + (goo.row + 0.45 - goo.fromY) * t - Math.sin(t * Math.PI) * 1.6;
-      at(x, y, k, () => goo.look === "snow" ? drawSnowball(c) : drawGoo(c));
+      at(x, y, k, () => ({ snow: drawSnowball, coconut: drawCoconut, fire: drawFireball }[goo.look] || drawGoo)(c));
     }
     for (const b of game.bolts) if (b.star) at(b.x, b.y, k, () => ({ web: drawWebBall, bubble: drawBubble, pixel: drawPixelBolt }[b.look] || drawBossStar)(c, b.age));
     else at(b.x, b.row + 0.45, k, () => {
@@ -514,7 +615,7 @@ function createRenderer(canvas) {
     c.fillStyle = b.colors ? b.colors[hover ? 1 : 0] : b.main ? (hover ? "#ffe27a" : "#ffcf5a") : hover ? "#5b7cc4" : "#3d5c96";
     c.beginPath(); c.roundRect(b.x, y, b.w, b.h, 12); c.fill();
     c.strokeStyle = INK; c.lineWidth = 4; c.stroke();
-    text(b.label, middle, y + b.h / 2 + 1, b.h > 60 ? 54 : 25, b.main ? INK : "#ffffff");
+    text(b.label, middle, y + b.h / 2 + 1 - (b.note && b.h < 90 ? 6 : 0), b.h > 90 ? 54 : b.h > 60 ? 40 : 25, b.main ? INK : "#ffffff");
     if (b.note) text(b.note, middle, y + b.h - 17, 17, "#c22f3d");
   }
 
@@ -530,6 +631,26 @@ function createRenderer(canvas) {
       c.drawImage(canvas, 0, y, canvas.width, h, dx, y, canvas.width, h);
     }
     c.restore();
+  }
+
+  // "YOU WIN!" for 3 seconds, then the credits roll up for 16 seconds. The same credits as Robot Rampage.
+  function drawCredits(t) {
+    c.fillStyle = "#000000"; c.fillRect(0, 0, WIDTH, HEIGHT);
+    if (t < 3) {
+      c.globalAlpha = Math.min(1, t * 3);
+      text("YOU WIN!", WIDTH / 2, HEIGHT / 2, 110, "#ffe27a", "center", 16);
+      c.globalAlpha = 1;
+      return;
+    }
+    const lines = [["CREDITS", 56, "#ffe066", 110]];
+    for (const [role, name] of CREDITS) lines.push([role.toUpperCase(), 18, "rgba(255,255,255,0.7)", 32], [name, 34, "#ffffff", 70]);
+    lines.push(["", 0, "", 50], ["Thanks for playing!", 30, "#8fe3ff", 0]);
+    const tall = lines.reduce((sum, l) => sum + l[3], 0) + 40;
+    let y = HEIGHT + 30 - (t - 3) / 16 * (HEIGHT + tall + 60);
+    for (const [words, size, color, gap] of lines) {
+      if (words) text(words, WIDTH / 2, y, size, color);
+      y += gap;
+    }
   }
 
   function drawPieces(dt) {
@@ -570,7 +691,7 @@ function createRenderer(canvas) {
       drawPieces(dt);
       drawTop(game, ui);
       // The star boss's falling stars, over the top bar, so they can be seen coming.
-      for (const m of game.marks) at(m.col + 0.5, m.row + 0.45 - m.t * 3, CELL / 100, () => { c.scale(1.6, 1.6); ({ icicle: drawIcicle, pixel: drawPixelBlock }[m.look] || drawBossStar)(c, ui.time); });
+      for (const m of game.marks) at(m.col + 0.5, m.row + 0.45 - m.t * 3, CELL / 100, () => { c.scale(1.6, 1.6); ({ icicle: drawIcicle, pixel: drawPixelBlock, rock: drawRock }[m.look] || drawBossStar)(c, ui.time); });
       drawDrops(game, ui);
       drawHammerInHand(ui);
 
@@ -586,6 +707,7 @@ function createRenderer(canvas) {
         text(ui.bannerText, WIDTH / 2, 410, 76, "#ffe27a", "center", 14);
         c.globalAlpha = 1;
       }
+      if (ui.credits >= 0) drawCredits(ui.credits);
       if (ui.overlay) {
         c.fillStyle = "rgba(9,14,30,0.8)"; c.fillRect(0, 0, WIDTH, HEIGHT);
         const o = ui.overlay;

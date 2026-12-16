@@ -87,44 +87,68 @@ const SPIDER_BOSS = {
   robotEvery: 9, angryRobotEvery: 6                  // a spider from the tunnels
 };
 
-// The bosses of the last 3 arenas. Each moves between rows, robots keep coming while it fights,
-// and it takes turns with 4 attacks, never the same one twice in a row.
+// The attacks the bosses of the newer arenas can have. Each one does one of these things,
+// and looks its own way:
+//   lob    flies in an arc and splashes a shooter and the ones next to it
+//   rain   falls from the sky on a few shooters, with glowing marks first
+//   eggs   new robots appear next to the boss after a moment
+//   stun   after a warning, shooters in the boss's rows can't shoot for a while
+//   ring   after a warning, hits every shooter close to the boss (look: its color)
+//   slam   after a row flashes red, hits every shooter in that row
+//   bubble traps one shooter;  lag  a few shooters anywhere freeze up;  beam  a row of pixels at one shooter
+const ATTACKS = {
+  snowball: { does: "lob", look: "snow" },      icicles: { does: "rain", look: "icicle" },
+  snowmen: { does: "eggs", look: "snow" },      freeze: { does: "stun", look: "ice" },
+  slam: { does: "slam", look: "tentacle" },     ink: { does: "stun", look: "ink" },
+  bubble: { does: "bubble" },                   whirlpool: { does: "ring", look: "#5fe0d0" },
+  pixels: { does: "rain", look: "pixel" },      lag: { does: "lag" },
+  copy: { does: "eggs", look: "copy" },         beam: { does: "beam" },
+  coconut: { does: "lob", look: "coconut" },    vine: { does: "slam", look: "vine" },
+  pound: { does: "ring", look: "#c9a26b" },     monkeys: { does: "eggs", look: "vine" },
+  fireball: { does: "lob", look: "fire" },      breath: { does: "slam", look: "fire" },
+  meteors: { does: "rain", look: "rock" },      eruption: { does: "ring", look: "#ff7a2e" }
+};
+
+// The bosses of the newer arenas. Each moves between rows, robots keep coming while it fights,
+// and it takes turns with its attacks, never the same one twice in a row.
+const MONSTER = {
+  armor: 0, angryAt: 0.5, warning: 10, moveSpeed: 1, moveEvery: 5,
+  shootEvery: 4.5, angryShootEvery: 3.2,             // seconds between attacks
+  lobDamage: 45, lobTime: 1.1,
+  rainCount: 3, rainDamage: 60,
+  eggs: 2, hatchAfter: 3,
+  stunFor: 3, angryStunFor: 4,
+  blastReach: 3, blastDamage: 50,
+  slamDamage: 70, slamTo: 2,                         // the slam reaches to column 2
+  bubbleFor: 4, angryBubbleFor: 5, bubbleSpeed: 3.5,
+  lagCount: 3,
+  beamCount: 6, beamDamage: 18, beamSpeed: 5,
+  robotEvery: 9, angryRobotEvery: 6                  // a robot from the right side
+};
 
 // Frostbite: a giant robot yeti.
-const YETI_BOSS = {
-  kind: "yeti", health: 3500, armor: 0, angryAt: 0.5,
-  warning: 10, moveSpeed: 1, moveEvery: 5,
-  shootEvery: 4.5, angryShootEvery: 3.2,             // seconds between attacks
-  attacks: ["snowball", "freeze", "icicles", "snowmen"],
-  lobDamage: 45, lobTime: 1.1,                       // a snowball that splashes a shooter and the ones next to it
-  stunFor: 3, angryStunFor: 4, stunLook: "ice",      // icy breath: shooters in its rows are frozen
-  rainCount: 3, rainDamage: 60, rainLook: "icicle",  // icicles fall on 3 shooters
-  eggs: 2, hatchAfter: 3, eggLook: "snow",           // it builds 2 snowbots
-  robotEvery: 9, angryRobotEvery: 6
-};
+const YETI_BOSS = { ...MONSTER, kind: "yeti", health: 3500, attacks: ["snowball", "freeze", "icicles", "snowmen"] };
 
 // Abyss: a robot kraken.
-const KRAKEN_BOSS = {
-  kind: "kraken", health: 3700, armor: 0, angryAt: 0.5,
-  warning: 10, moveSpeed: 1, moveEvery: 5,
-  shootEvery: 4.5, angryShootEvery: 3.2,
-  attacks: ["slam", "ink", "bubble", "whirlpool"],
-  slamDamage: 70, slamTo: 2,                         // a tentacle slams down a row, to column 2
-  stunFor: 3, angryStunFor: 4, stunLook: "ink",      // ink: shooters in its rows can't see to shoot
-  bubbleFor: 4, angryBubbleFor: 5, bubbleSpeed: 3.5, // a bubble traps one shooter
-  blastReach: 3, blastDamage: 50,                    // a whirlpool: hits every shooter this close
-  robotEvery: 9, angryRobotEvery: 6
-};
+const KRAKEN_BOSS = { ...MONSTER, kind: "kraken", health: 3700, attacks: ["slam", "ink", "bubble", "whirlpool"] };
 
 // Gl1TcH: a broken giant computer screen. It doesn't move between rows: it jumps.
 const GLITCH_BOSS = {
-  kind: "glitch", health: 4000, armor: 0, angryAt: 0.5, teleport: true,
-  warning: 10, moveSpeed: 1, moveEvery: 4,
-  shootEvery: 4.5, angryShootEvery: 3.2,
+  ...MONSTER, kind: "glitch", health: 4000, teleport: true, moveEvery: 4,
   attacks: ["pixels", "lag", "copy", "beam"],
-  rainCount: 4, rainDamage: 50, rainLook: "pixel",   // pixel blocks fall on 4 shooters
-  lagCount: 3, stunFor: 3, angryStunFor: 4,          // LAG: 3 shooters anywhere freeze up
-  eggs: 2, hatchAfter: 2, eggLook: "copy",           // copy-paste: copies robots that are on the platform
-  beamCount: 6, beamDamage: 18, beamSpeed: 5,        // a row of pixels at one shooter
-  robotEvery: 9, angryRobotEvery: 6
+  rainCount: 4, rainDamage: 50, hatchAfter: 2
+};
+
+// Jungle: a giant robot gorilla.
+const GORILLA_BOSS = { ...MONSTER, kind: "gorilla", health: 3800, attacks: ["coconut", "vine", "pound", "monkeys"] };
+
+// Volcano: a robot dragon.
+const DRAGON_BOSS = { ...MONSTER, kind: "dragon", health: 4000, attacks: ["fireball", "breath", "meteors", "eruption"] };
+
+// FINAL BOSS: the Robot King. It has an attack from every arena, and robots from every arena fight for it.
+const KING_BOSS = {
+  ...MONSTER, kind: "king", health: 5000,
+  attacks: ["snowball", "icicles", "slam", "bubble", "lag", "copy", "fireball", "pound"],
+  shootEvery: 4, angryShootEvery: 3, hatchAfter: 2.5,
+  robotEvery: 8, angryRobotEvery: 5.5
 };

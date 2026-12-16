@@ -842,13 +842,245 @@ function drawLag(c, time) {
   c.fillStyle = "#39ff6a"; c.font = "bold 18px monospace"; c.textAlign = "center"; c.textBaseline = "middle";
   c.fillText("LAG", 0, -2);
 }
-// The kraken's tentacle, lying along a row: from (0, 0) to the left, `long` wide.
-function drawTentacle(c, long, fade) {
+// ---- The robots of Jungle and Volcano ----
+
+// A robot monkey: long arms, big ears and a curly tail.
+function drawMonkeyRobot(c, kind, r) {
+  const step = r.punching ? 0 : Math.sin(r.walk * 5), punch = punchOf(r), tough = kind === "tough", armored = armoredNow(r);
+  const metal = tough ? "#6b5a3a" : "#a8754a", dark = tough ? "#4a3e28" : "#7a5233", face = "#f0d2a8";
+  shadow(c, 32);
+  c.save();
+  c.translate(0, -Math.abs(step) * 3);
+  if (r.push > 0) c.rotate(Math.min(0.22, r.push));
+  c.beginPath(); c.moveTo(16, 12); c.quadraticCurveTo(48, 12, 42, -18); c.quadraticCurveTo(38, -36, 26, -30);   // tail
+  c.strokeStyle = INK; c.lineWidth = 9; c.lineCap = "round"; c.stroke();
+  c.strokeStyle = dark; c.lineWidth = 4.5; c.stroke();
+  box(c, dark, 2 + step * 6, 14, 12, 26, 5);              // legs
+  box(c, dark, -14 - step * 6, 14, 12, 26, 5);
+  box(c, INK, -18 - step * 6, 35, 18, 7, 3, 0);
+  box(c, INK, -2 + step * 6, 35, 18, 7, 3, 0);
+  box(c, dark, 8, -20, 14, 42, 6);                        // back arm
+  ball(c, metal, 0, 0, 22, 24);                           // body
+  ball(c, face, -5, 4, 13, 15, 0);
+  for (const x of [-26, 16]) { ball(c, metal, x, -44, 10, 10); ball(c, face, x, -44, 5, 5, 0); }    // ears
+  ball(c, metal, -5, -40, 21, 20);                        // head
+  ball(c, face, -11, -35, 14, 12, 3);
+  ball(c, "#ff4040", -17 + Math.sin(r.walk * 2) * 2, -42, 3.5, 3.5, 0);
+  ball(c, "#ff4040", -6 + Math.sin(r.walk * 2) * 2, -42, 3.5, 3.5, 0);
+  stroke(c, INK, 3, [[-19, -29], [-6, -29]]);
+  if (armored) {                                          // a jungle-green helmet and chest plate
+    shape(c, "#5a6b3a", () => { c.ellipse(-5, -46, 24, 18, 0, Math.PI, 0); c.closePath(); });
+    box(c, "#5a6b3a", -20, -12, 36, 28, 6);
+    for (const [x, y] of [[-15, -7], [11, -7], [-15, 11], [11, 11]]) ball(c, "#8e9b6a", x, y, 2.5, 2.5, 0);
+  } else stroke(c, INK, 3, [[-2, -60], [2, -70]]);
+  const ax = -18 - punch * 24;                            // the long front arm, which punches
+  box(c, metal, ax, -14, 28 + punch * 16, 11, 5);
+  ball(c, dark, ax - 2, -9, 9, 9);
+  c.restore();
+  if (r.slow > 0) iceOver(c, 34, -62);
+}
+
+// A lava robot: made of dark rock with glowing cracks and a flame on its head.
+function drawLavaRobot(c, kind, r) {
+  const step = r.punching ? 0 : Math.sin(r.walk * 5), punch = punchOf(r), tough = kind === "tough", armored = armoredNow(r);
+  const rock = tough ? "#2e2438" : "#3d302c", dark = tough ? "#1e1628" : "#2a201e", glow = "#ff7a2e";
+  const flame = Math.sin(r.walk * 9 + r.x * 3) * 4;
+  shadow(c, 34);
+  c.save();
+  c.translate(0, -Math.abs(step) * 2);
+  if (r.push > 0) c.rotate(Math.min(0.22, r.push));
+  poly(c, "#ff9d3b", [[-14, -60], [-6, -84 + flame], [0, -66], [8, -88 - flame], [14, -60]], 3);    // flame on its head
+  poly(c, "#ffe27a", [[-6, -60], [2, -74 + flame], [8, -60]], 0);
+  box(c, dark, 4 + step * 7, 14, 14, 27, 3);              // legs
+  box(c, dark, -18 - step * 7, 14, 14, 27, 3);
+  box(c, dark, 8, -22, 32, 14, 5);                        // back arm
+  poly(c, rock, [[-26, -20], [-10, -26], [12, -24], [26, -16], [24, 16], [6, 20], [-22, 18]]);       // body
+  poly(c, rock, [[-24, -56], [-4, -64], [18, -58], [20, -30], [-2, -26], [-24, -32]]);               // head
+  stroke(c, glow, 3, [[-16, -12], [-4, -2], [-10, 10]]);  // glowing cracks
+  stroke(c, glow, 3, [[10, -18], [6, 4], [16, 12]]);
+  stroke(c, glow, 2.5, [[6, -60], [10, -44]]);
+  box(c, "#ffe27a", -20, -48, 16, 7, 3, 2);               // glowing eye slit
+  if (armored) {                                          // shiny obsidian plates
+    poly(c, "#1a1424", [[-30, -18], [-6, -26], [24, -18], [28, 12], [-26, 14]]);
+    stroke(c, "rgba(190,150,255,0.6)", 3, [[-20, -12], [-4, -16]]);
+    poly(c, "#1a1424", [[-28, -50], [-4, -68], [22, -52], [20, -40], [-26, -40]]);
+  }
+  const ax = -28 - punch * 24;                            // front arm, which punches
+  box(c, rock, ax, -14, 38 + punch * 16, 12, 5);
+  ball(c, glow, ax - 2, -8, 10, 10);
+  c.restore();
+  if (r.slow > 0) iceOver(c, 36, -62);
+}
+
+// ---- The bosses of Jungle, Volcano and FINAL BOSS ----
+
+// A giant robot gorilla with huge arms. It pounds its chest before its shock wave.
+function drawGorillaBoss(c, b) {
+  const a = b.attack, getting = a ? 1 - a.t / a.ready : 0, charge = b.shootTimer < 0.6 ? 1 - Math.max(0, b.shootTimer) / 0.6 : 0;
+  const fur = b.angry ? "#5a2a2a" : "#3d3a40", metal = "#8e9bb0", eye = "#ff4040";
+  const pound = a && a.kind === "pound" ? getting : 0, step = Math.sin(b.walk * 6) * 4;
+  for (const [x, s] of [[-36, step], [16, -step]]) box(c, fur, x, 50 + s * 0.3, 30, 52, 10);     // legs
+  box(c, fur, 56, -40, 38, 120, 18);                      // back arm, down to the floor
+  ball(c, metal, 75, 86, 22, 16);
+  ball(c, fur, 0, 4, 78, 70);                             // body
+  box(c, metal, -46, -26, 84, 70, 20);                    // chest plate
+  for (const [x, y] of [[-36, -16], [28, -16], [-36, 34], [28, 34]]) ball(c, "#5d6c8c", x, y, 3.5, 3.5, 0);
+  ball(c, fur, -10, -74, 44, 38);                         // head
+  box(c, metal, -44, -86, 60, 40, 14);                    // face plate
+  stroke(c, INK, 10, [[-46, -88], [14, -88]]);            // big brow
+  for (const x of [-30, -4]) {
+    if (charge) { c.globalAlpha = charge * 0.5; ball(c, eye, x, -74, 14, 12, 0); c.globalAlpha = 1; }
+    ball(c, eye, x, -74, 6, 6, 0);
+  }
+  box(c, "#241325", -34, -60, 36, 9, 3, 3);
+  // Front arm: up for a coconut throw, both arms up to pound.
+  const lift = Math.max(pound, b.last === "coconut" && b.sinceShot < 0.5 ? 1 - b.sinceShot / 0.5 : 0);
+  c.save(); c.translate(-74, -36); c.rotate(lift * 2.4);
+  box(c, fur, -19, -10, 38, 118, 18);
+  ball(c, metal, 0, 110, 22, 16);
+  if (lift > 0.6 && !pound) drawCoconut(c, 0, 130);
+  c.restore();
+}
+
+// A robot dragon: a long neck, horns, wings, and fire in its mouth.
+function drawDragonBoss(c, b) {
+  const a = b.attack, getting = a ? 1 - a.t / a.ready : 0, charge = b.shootTimer < 0.6 ? 1 - Math.max(0, b.shootTimer) / 0.6 : 0;
+  const scale = b.angry ? "#8a1f2a" : "#c43a2e", belly = "#e8b06a", dark = b.angry ? "#5a1018" : "#8a2a20";
+  const flap = Math.sin(b.age * 4) * 0.25, open = a && a.kind === "breath" ? getting : charge * 0.4;
+  for (const side of [1, -1]) {                           // wings
+    c.save(); c.translate(30, -30); c.rotate(side * 0.2 + flap * side);
+    poly(c, dark, [[0, 0], [70 * side, -80], [90 * side, -10], [60 * side, 0], [40 * side, 30]]);
+    stroke(c, INK, 4, [[0, 0], [70 * side, -80]]);
+    c.restore();
+  }
+  c.beginPath(); c.moveTo(60, 50); c.quadraticCurveTo(120, 70, 100, 110);          // tail
+  c.strokeStyle = INK; c.lineWidth = 22; c.lineCap = "round"; c.stroke();
+  c.strokeStyle = scale; c.lineWidth = 14; c.stroke();
+  for (const x of [-20, 30]) box(c, dark, x, 50, 26, 48, 8);                        // legs
+  ball(c, scale, 20, 20, 64, 54);                         // body
+  ball(c, belly, 0, 36, 34, 32, 0);
+  for (let i = 0; i < 4; i++) stroke(c, "#c48a4a", 3, [[-26, 18 + i * 12], [26, 18 + i * 12]]);
+  c.beginPath(); c.moveTo(0, -10); c.quadraticCurveTo(-30, -50, -50, -70);        // neck
+  c.strokeStyle = INK; c.lineWidth = 36; c.stroke();
+  c.strokeStyle = scale; c.lineWidth = 28; c.stroke();
+  c.save(); c.translate(-56, -76);                        // head, facing left, with a pointed snout
+  poly(c, "#f4f0e0", [[8, -18], [44, -46], [24, -12]], 3);                         // horns
+  poly(c, "#f4f0e0", [[16, -10], [50, -28], [28, -4]], 3);
+  c.save(); c.translate(18, 6); c.rotate(-open * 0.55);   // lower jaw, which opens
+  if (open > 0.1) poly(c, "#3a0a0a", [[0, -4], [-62, -6], [-58, 8], [0, 8]], 0);
+  poly(c, dark, [[2, -2], [-58, -2], [-62, 4], [-34, 12], [2, 10]]);
+  for (let i = 0; i < 3; i++) poly(c, "#ffffff", [[-50 + i * 12, -1], [-46 + i * 12, -9], [-42 + i * 12, -1]], 1.5);
+  c.restore();
+  if (open > 0.2) {                                       // fire inside its open mouth
+    c.globalAlpha = open; ball(c, "#ffb03b", -40, 6, 16 * open, 9 * open, 0); ball(c, "#fff0b0", -36, 6, 7 * open, 4 * open, 0); c.globalAlpha = 1;
+  }
+  poly(c, scale, [[26, -20], [4, -26], [-20, -18], [-48, -8], [-54, 2], [-20, 4], [26, 10]]);   // upper head and snout
+  for (let i = 0; i < 4; i++) poly(c, "#ffffff", [[-46 + i * 11, 2], [-42 + i * 11, 10], [-38 + i * 11, 2]], 1.5);
+  ball(c, INK, -44, -6, 3, 2, 0);                         // nostril
+  stroke(c, dark, 3, [[-30, -16], [-6, -22]]);
+  poly(c, charge ? "#fff3a0" : "#ffe27a", [[-4, -16], [14, -18], [10, -8], [-2, -10]], 2.5);    // a narrow, mean eye
+  stroke(c, INK, 3, [[5, -17], [4, -9]]);
+  stroke(c, INK, 5, [[-8, -22], [18, -22]]);              // heavy brow
+  c.restore();
+  if (a && a.kind === "eruption") {                       // glows hot before its eruption
+    c.globalAlpha = getting * 0.5; ball(c, "#ff7a2e", 20, 20, 70 + getting * 10, 60 + getting * 10, 0); c.globalAlpha = 1;
+  }
+}
+
+// The Robot King: a dark, evil robot king with horns, a spiked crown, glowing red eyes and a jagged grin.
+function drawKingBoss(c, b) {
+  const a = b.attack, getting = a ? 1 - a.t / a.ready : 0, charge = b.shootTimer < 0.6 ? 1 - Math.max(0, b.shootTimer) / 0.6 : 0;
+  const metal = b.angry ? "#3a1a2a" : "#2c2c3a", dark = b.angry ? "#1e0c16" : "#1a1a24", red = b.angry ? "#ff2020" : "#ff3b3b";
+  const pulse = 0.5 + 0.5 * Math.sin(b.age * 4), step = Math.sin(b.walk * 6) * 4;
+  const aura = c.createRadialGradient(0, -30, 30, 0, -30, 175);          // a dark red glow around it
+  aura.addColorStop(0, `rgba(170,0,30,${0.35 + charge * 0.3})`); aura.addColorStop(1, "rgba(60,0,20,0)");
+  c.fillStyle = aura; c.fillRect(-175, -205, 350, 350);
+  poly(c, b.angry ? "#3a0008" : "#5a0a14", [[-64, -60], [68, -60], [96, 96], [78, 84], [66, 106], [48, 88], [30, 108], [12, 90], [-8, 108], [-26, 90], [-44, 106], [-60, 88], [-74, 100]]);   // torn cape
+  for (const [x, s] of [[-40, step], [12, -step]]) {      // legs, with spiked knees
+    box(c, dark, x, 50 + s * 0.3, 30, 46, 6);
+    poly(c, "#4a4a58", [[x + 6, 62 + s * 0.3], [x + 15, 46 + s * 0.3], [x + 24, 62 + s * 0.3]], 3);
+    box(c, INK, x - 4, 90 + s * 0.3, 38, 12, 4, 0);
+  }
+  box(c, metal, 58, -40, 28, 80, 12);                     // back arm
+  for (const side of [-1, 1]) poly(c, "#4a4a58", [[side * 50, -54], [side * 96, -88], [side * 66, -38]]);    // shoulder spikes
+  box(c, metal, -62, -54, 124, 108, 18);                  // body
+  for (const y of [-38, -24]) stroke(c, dark, 4, [[-48, y], [-26, y]]);
+  for (const y of [-38, -24]) stroke(c, dark, 4, [[26, y], [48, y]]);
+  box(c, "#6a0c18", -62, 30, 124, 14, 4, 3);              // belt
+  ball(c, "#120008", 0, -6, 24, 24, 4);                   // the glowing core
+  c.globalAlpha = 0.4; ball(c, red, 0, -6, 30 + pulse * 8, 30 + pulse * 8, 0); c.globalAlpha = 1;
+  ball(c, red, 0, -6, 11 + pulse * 4 + charge * 4, 11 + pulse * 4 + charge * 4, 0);
+  for (const side of [-1, 1]) poly(c, "#4a4a58", [[side * 36, -112], [side * 72, -166], [side * 24, -120]]);   // horns
+  box(c, metal, -46, -120, 92, 66, 14);                   // head
+  poly(c, "#b8901f", [[-36, -118], [-36, -140], [-26, -128], [-18, -158], [-8, -130], [0, -166], [8, -130], [18, -158], [26, -128], [36, -140], [36, -118]]);   // spiked crown
+  for (const [x, y] of [[-18, -128], [0, -134], [18, -128]]) ball(c, "#c8102e", x, y, 4.5, 4.5, 2);
+  box(c, "#0c0a10", -38, -108, 76, 30, 8, 3);             // dark face
+  c.globalAlpha = 0.5 + charge * 0.5;
+  for (const side of [-1, 1]) ball(c, red, side * 18, -94, 18, 10, 0);
+  c.globalAlpha = 1;
+  for (const side of [-1, 1]) poly(c, red, [[side * 32, -102], [side * 6, -94], [side * 10, -86], [side * 30, -92]], 0);   // slanted evil eyes
+  box(c, "#0c0a10", -30, -74, 60, 16, 4, 3);              // jagged grin, glowing red inside
+  c.globalAlpha = 0.6; box(c, red, -24, -70, 48, 8, 3, 0); c.globalAlpha = 1;
+  for (let i = 0; i < 6; i++) {
+    poly(c, "#e8e4dc", [[-26 + i * 9, -74], [-22 + i * 9, -66], [-18 + i * 9, -74]], 0);
+    poly(c, "#e8e4dc", [[-22 + i * 9, -58], [-18 + i * 9, -65], [-14 + i * 9, -58]], 0);
+  }
+  // Front arm with a spiked scepter, raised before a warned attack.
+  c.save(); c.translate(-74, -34); c.rotate(getting * 1.4);
+  box(c, metal, -14, -8, 28, 76, 12);
+  stroke(c, INK, 9, [[0, 70], [0, -40]]);
+  stroke(c, "#6a6a78", 5, [[0, 70], [0, -40]]);
+  for (let i = 0; i < 4; i++) { const t = i * Math.PI / 2 + b.age; poly(c, "#4a4a58", [[Math.cos(t) * 8, -46 + Math.sin(t) * 8], [Math.cos(t) * 22, -46 + Math.sin(t) * 22], [Math.cos(t + 0.5) * 8, -46 + Math.sin(t + 0.5) * 8]], 2); }
+  ball(c, "#120008", 0, -46, 12, 12, 3);
+  ball(c, red, 0, -46, 7 + pulse * 2, 7 + pulse * 2, 0);
+  ball(c, dark, 0, 68, 14, 14);
+  c.restore();
+}
+
+// ---- Their attacks ----
+
+function drawCoconut(c, x = 0, y = 0) {
+  ball(c, "#7a4a2a", x, y, 15, 14, 4);
+  for (const [dx, dy] of [[-4, -5], [4, -5], [0, 2]]) ball(c, "#3a2414", x + dx, y + dy, 2.5, 2.5, 0);
+}
+function drawFireball(c) {
+  poly(c, "#ff7a2e", [[-6, -14], [30, -4], [34, 6], [-6, 14]], 0);
+  ball(c, "#ff9d3b", 0, 0, 15, 14, 4);
+  ball(c, "#fff0b0", -3, -2, 7, 6, 0);
+}
+function drawRock(c, age) {
+  poly(c, "rgba(255,140,60,0.6)", [[-12, -10], [0, -46], [12, -10]], 0);
+  c.rotate(age * 3);
+  poly(c, "#4a3a34", [[-14, -6], [-6, -15], [10, -12], [15, 2], [6, 14], [-10, 12]]);
+  stroke(c, "#ff7a2e", 3, [[-6, -4], [4, 6]]);
+}
+// A monkey sliding down a vine: it lands when t reaches 0.
+function drawVineMonkey(c, t) {
+  const y = -t / 3 * 140;
+  stroke(c, INK, 7, [[0, -260], [0, y + 10]]);
+  stroke(c, "#3f8a3a", 4, [[0, -260], [0, y + 10]]);
+  c.save(); c.translate(0, y + 30); c.scale(0.6, 0.6);
+  ball(c, "#a8754a", 0, 0, 24, 22);
+  ball(c, "#f0d2a8", -6, 4, 13, 10, 0);
+  ball(c, "#ff4040", -10, -4, 3.5, 3.5, 0);
+  c.restore();
+}
+// Something long slamming along a row: from (0, 0) to the left, `long` wide.
+function drawSlam(c, long, fade, look) {
   const pts = [];
   for (let k = 0; k <= 12; k++) pts.push([-long * k / 12, Math.sin(k * 1.3) * 10 * (k / 12)]);
-  c.globalAlpha = fade;
-  stroke(c, INK, 34, pts);
-  stroke(c, "#8a4fc4", 24, pts);
-  for (let k = 1; k < 12; k += 2) ball(c, "#f0c8e8", pts[k][0], pts[k][1] + 6, 5, 4, 0);
+  c.globalAlpha = Math.max(0, fade);
+  if (look === "fire") {
+    stroke(c, "rgba(255,90,40,0.7)", 64, pts);
+    stroke(c, "#ff9d3b", 40, pts);
+    stroke(c, "#fff0b0", 16, pts);
+  } else {
+    const [skin, spots] = look === "vine" ? ["#3f8a3a", "#8ad88a"] : ["#8a4fc4", "#f0c8e8"];
+    stroke(c, INK, 34, pts);
+    stroke(c, skin, 24, pts);
+    for (let k = 1; k < 12; k += 2) look === "vine"
+      ? poly(c, spots, [[pts[k][0], pts[k][1] - 8], [pts[k][0] - 12, pts[k][1] - 22], [pts[k][0] + 6, pts[k][1] - 18]], 2)
+      : ball(c, spots, pts[k][0], pts[k][1] + 6, 5, 4, 0);
+  }
   c.globalAlpha = 1;
 }
