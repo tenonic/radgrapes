@@ -522,7 +522,7 @@ function createRenderer(canvas) {
       }
       for (const r of game.robots) if (r.row === row) {
         const high = r.fall ? (r.fall / ROBOT_FALL) ** 0.6 * 0.75 : 0;      // still dropping out of the boss
-        at(r.x, row + 0.53 - high, k * 0.95, () => { flash(r.hurt); (ROBOT_ART[r.look || game.arena.look] || drawRobot)(c, r.kind, r); });
+        at(r.x, row + 0.53 - high, k * 0.95, () => { flash(r.hurt); (ROBOT_ART[r.look || game.arena.look] || drawRobot)(c, r.kind, r); c.filter = "none"; if (r.stuck > 0) { c.scale(0.8, 0.8); drawWebbed(c); } });
       }
     }
 
@@ -576,7 +576,22 @@ function createRenderer(canvas) {
       c.globalAlpha = 1;
     });
     // Shots: crackling balls of electricity.
+    for (const z of game.zaps) {                      // glitch zaps: a jagged neon line that fades
+      const [x1, y] = toScreen(z.from, z.row + 0.4), [x2] = toScreen(z.to, z.row + 0.4);
+      c.globalAlpha = 1 - z.age / 0.3;
+      const zig = [...Array(9)].map((_, i) => [x1 + (x2 - x1) * i / 8, y + (i % 2 ? -8 : 8) * (i && i < 8 ? 1 : 0)]);
+      stroke(c, "#ff2bd6", 8, zig.map(([x, y]) => [x - 3, y]));
+      stroke(c, "#39ff6a", 5, zig);
+      c.globalAlpha = 1;
+    }
+    for (const lob of game.lobs) {                    // coconuts flying in an arc
+      const t = lob.age / lob.time, toX = lob.target.x ?? lob.fromX, x = lob.fromX + (toX - lob.fromX) * t;
+      at(x, lob.row + 0.4 - Math.sin(t * Math.PI) * 1.3, k, () => { c.rotate(t * 8); drawCoconut(c); });
+    }
     for (const s of game.shots) {
+      const special = { web: () => { c.scale(0.7, 0.7); drawWebBall(c, s.age); }, snow: () => { c.scale(1.2, 1.2); drawSnowball(c); }, bubble: () => drawBubble(c, s.age),
+        royal: () => { ball(c, "#ffcf3f", 0, 0, 9, 9, 3); ball(c, "#ffffff", -2, -2, 3, 3, 0); } }[s.kind];
+      if (special) { at(s.x, s.row + 0.43, k, special); continue; }
       if (s.kind === "rocket") { at(s.x, s.row + 0.28 + Math.min(0.2, s.age * 0.5), k, () => drawRocket(c, true)); continue; }
       if (s.kind === "freezer") {
         at(s.x, s.row + 0.43, k, () => { c.rotate(s.age * 7); box(c, "#bfeaff", -10, -10, 20, 20, 4, 3); box(c, "#ffffff", -6, -6, 7, 7, 2, 0); });
@@ -613,6 +628,18 @@ function createRenderer(canvas) {
     const { row, col } = ui.swing || ui.cell;
     const turn = ui.swing ? 0.5 - 1.6 * Math.min(1, (0.25 - ui.swing.left) / 0.1) : 0.5;
     at(col + 0.75, row + 0.45, CELL / 100, () => { c.translate(0, 30); c.rotate(turn); c.translate(0, -30); drawHammer(c); });
+  }
+
+  // A shooter on the team screen: picked ones are lit up and show their number.
+  function drawTeamCard(b, chosen, hover) {
+    const def = SHOOTERS[b.card], n = chosen.indexOf(b.card);
+    c.fillStyle = n >= 0 ? "#3d5c96" : "#1d2945";
+    c.beginPath(); c.roundRect(b.x, b.y, b.w, b.h, 10); c.fill();
+    c.strokeStyle = n >= 0 ? "#ffe27a" : hover ? "#7f9ad0" : "#3a4d7c"; c.lineWidth = n >= 0 ? 4 : 2; c.stroke();
+    c.save(); c.globalAlpha = n >= 0 ? 1 : 0.55; c.translate(b.x + b.w / 2 - 3, b.y + 46); c.scale(0.66, 0.66); drawShooter(c, b.card, IDLE); c.restore();
+    text(def.name, b.x + 7, b.y + b.h - 13, 13, "#ffffff", "left");
+    text(String(def.cost), b.x + b.w - 6, b.y + b.h - 13, 16, "#ffd95c", "right");
+    if (n >= 0) text(String(n + 1), b.x + 13, b.y + 14, 15, "#ffe27a");
   }
 
   function drawButton(b, hover) {
@@ -730,7 +757,8 @@ function createRenderer(canvas) {
           c.strokeStyle = o.wrong > 0 ? "#ff6b5e" : "#ffcf5a"; c.lineWidth = 4; c.stroke();
           text(o.code + (ui.time % 1 < 0.5 ? "_" : " "), x, 343, 46, "#ffffff");
         }
-        for (const b of o.buttons) if (!b.secret) drawButton(b, b === ui.hoverButton);
+        for (const b of o.buttons) if (b.card) drawTeamCard(b, o.chosen, b === ui.hoverButton);
+        else if (!b.secret) drawButton(b, b === ui.hoverButton);
       }
     }
   };

@@ -28,6 +28,7 @@ let game = null;
 let musicWasOn = false;
 let practice = false;    // straight to the boss, without the rest of the level
 let bestWave = 0;        // the best endless run (not saved, like the secret code)
+let newPrize = null;     // a shooter just won from a boss, to show on the win screen
 let endDelay = 0;        // a short wait before the win or lose screen
 
 // What happens on screen when something happens in the game.
@@ -68,7 +69,14 @@ function onEvent(name, data) {
     showBanner("IT'S ANGRY!", 1.6);
   }
   if (name === "bossFlash") ui.whiteout = 0.3;
-  if (name === "bossDying") music.stop();
+  if (name === "bossDying") {
+    music.stop();
+    const prize = BOSS_PRIZES[data.def.kind];      // beating a boss gives its shooter
+    if (prize && own(prize)) {
+      newPrize = prize;
+      if (game.endless) setTimeout(() => showBanner("NEW SHOOTER: " + SHOOTERS[prize].name.toUpperCase() + "!", 3), 1500);
+    }
+  }
   if (name === "wave" && data % ENDLESS.bossEvery) showBanner("WAVE " + data, 2);
   if (name === "bossGone" && game.endless) music.play(SONG);
   if (name === "bossGone" && data.def.kind !== "dragon") {      // the dragon doesn't fall apart: it's knocked out
@@ -90,9 +98,12 @@ function showBanner(message, seconds) {
 }
 
 // Plays this level again, or starts a new endless run.
-const restart = () => game.endless ? startEndless() : startLevel(levelIndex, practice);
+const restart = () => startLevel(levelIndex, practice, game.endless, false);
 
-function startLevel(index, bossOnly = false, endless = false) {
+function startLevel(index, bossOnly = false, endless = false, pickTeam = true) {
+  // With more shooters than fit at the top, the player picks a team first.
+  if (pickTeam && OWNED.length > TEAM_SIZE) return showTeam(() => startLevel(index, bossOnly, endless, false));
+  newPrize = null;
   levelIndex = index;
   practice = bossOnly;
   game = createGame(index, onEvent, endless ? { endless, bosses: ARENAS.filter((a) => !a.locked || unlocked) } : {});
@@ -131,11 +142,11 @@ function showMenu() {
   endDelay = 0;
   showOverlay({
     title: "RAD ROBOTICS", titleY: 90, castY: 208,
-    buttons: column(310, ["PLAY", showLevels], ["ENDLESS", startEndless], ["BOSS FIGHT", showBosses],
-      ["SECRET CODE", showCode], ["HOW TO PLAY", showHelp], [soundLabel(), switchSound])
+    buttons: column(280, ["PLAY", showLevels], ["ENDLESS", startEndless], ["BOSS FIGHT", showBosses],
+      ["SECRET CODE", showCode], ["HOW TO PLAY", showHelp], ["CREDITS", () => rollCredits(true)], [soundLabel(), switchSound])
   });
   // The invisible button: the upper left corner, also outside the picture when the window has another shape.
-  if (!SHOOTER_ORDER.includes("minigun")) ui.overlay.buttons.push({ secret: true, label: "", action: unlockMinigun, x: -5000, y: -5000, w: 5110, h: 5110 });
+  if (!OWNED.includes("minigun")) ui.overlay.buttons.push({ secret: true, label: "", action: unlockMinigun, x: -5000, y: -5000, w: 5110, h: 5110 });
 }
 const soundLabel = () => muted ? "SOUND: OFF" : "SOUND: ON";
 function switchSound() {
@@ -212,7 +223,7 @@ function tryCode() {
   });
 }
 function unlockMinigun() {
-  SHOOTER_ORDER.push("minigun");       // not saved either
+  own("minigun");                      // not saved either
   playSound("unlock");
   showOverlay({
     title: "SECRET FOUND!", color: "#ffcf5a", titleY: 120, show: "minigun", showY: 275,
@@ -223,8 +234,42 @@ function unlockMinigun() {
 function unlockSupernova() {
   if (unlocked) return;
   unlocked = true;
-  SHOOTER_ORDER.push("nova");
+  own("nova");
 }
+
+// What each prize shooter does, for the win screen.
+const PRIZE_HELP = {
+  web: "Its web sticks a robot in place for a moment.",
+  snow: "Its big snowball freezes every robot in its row.",
+  bubble: "Its bubble floats a robot 2 squares back.",
+  glitch: "It zaps a robot 3 squares back. Strong against bosses.",
+  catapult: "It throws coconuts over everything. Big damage.",
+  flame: "It burns every robot close in front of it.",
+  royal: "It fires in its own row and the rows next to it."
+};
+
+// Pick which shooters go on the cards at the top (up to TEAM_SIZE), then go.
+function showTeam(go) {
+  const chosen = SHOOTER_ORDER.slice(0, TEAM_SIZE), size = 104, gap = 10, perRow = Math.min(OWNED.length, 9);
+  const left = WIDTH / 2 - (perRow * (size + gap) - gap) / 2;
+  const cards = OWNED.map((kind, i) => ({ card: kind, label: "", x: left + i % perRow * (size + gap), y: 150 + Math.floor(i / perRow) * (size + 22), w: size, h: size + 12,
+    action() {
+      const n = chosen.indexOf(kind);
+      if (n >= 0) chosen.splice(n, 1);
+      else if (chosen.length < TEAM_SIZE) chosen.push(kind);
+      else playSound("no");
+      ui.overlay.lines = teamLines(chosen);
+    } }));
+  showOverlay({
+    title: "PICK YOUR TEAM", titleY: 75, chosen, linesY: 480, lines: teamLines(chosen),
+    buttons: [{ ...column(540, ["GO!", () => {
+      if (!chosen.length) return playSound("no");
+      SHOOTER_ORDER.splice(0, SHOOTER_ORDER.length, ...chosen);
+      go();
+    }])[0] }, { ...column(602, ["BACK", showMenu])[0], main: false, back: true }, ...cards]
+  });
+}
+const teamLines = (chosen) => [`${chosen.length} / ${TEAM_SIZE} picked`, "Click shooters to add them to your team or take them out."];
 
 function showHelp() {
   showOverlay({
@@ -243,15 +288,20 @@ function showHelp() {
 
 // After the Robot King is beaten in a normal game (not from Boss Fight): "YOU WIN!", then the credits roll.
 const CREDITS_TIME = 3 + 16;
-function rollCredits() {
+// From the main menu, they start right away (without "YOU WIN!") and go back to the menu after.
+let creditsFromMenu = false;
+function rollCredits(fromMenu = false) {
+  creditsFromMenu = fromMenu;
   screen = "credits";
-  ui.credits = 0;
+  ui.overlay = null;
+  ui.credits = fromMenu ? 3 : 0;
   music.play(SONG);
 }
 function endCredits() {
   ui.credits = -1;
   music.stop();
-  showEndScreen(true);
+  if (creditsFromMenu) showMenu();
+  else showEndScreen(true);
 }
 
 function showEndScreen(creditsDone = false) {
@@ -270,7 +320,10 @@ function showEndScreen(creditsDone = false) {
     showOverlay({ title: "A " + game.arena.enemy + " GOT IN!", color: "#ff7b6b", buttons: column(370, ["TRY AGAIN", again], menu) });
   } else if (BOSS_LEVELS.includes(levelIndex)) {
     screen = "finished";
-    showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 150, castY: 300, linesY: 420, lines: [levelIndex < ARENA_SIZE ? "You beat the boss!" : arenaOf(levelIndex) === ARENAS.at(-1) ? "You beat the Robot King, and the whole game!" : "You beat the " + arenaName(arenaOf(levelIndex)) + " arena!"], buttons: column(480, menu, ["PLAY AGAIN", again]) });
+    const line = levelIndex < ARENA_SIZE ? "You beat the boss!" : arenaOf(levelIndex) === ARENAS.at(-1) ? "You beat the Robot King, and the whole game!" : "You beat the " + arenaName(arenaOf(levelIndex)) + " arena!";
+    if (newPrize) showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 110, show: newPrize, showY: 265, linesY: 395,
+      lines: [line, "New shooter: " + SHOOTERS[newPrize].name + ", for " + SHOOTERS[newPrize].cost + " energy", PRIZE_HELP[newPrize]], buttons: column(530, menu, ["PLAY AGAIN", again]) });
+    else showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 150, castY: 300, linesY: 420, lines: [line], buttons: column(480, menu, ["PLAY AGAIN", again]) });
   } else {
     screen = "won";
     showOverlay({ title: levelName(levelIndex) + " CLEAR!", color: "#7ee081", buttons: column(370, ["NEXT LEVEL", () => startLevel(levelIndex + 1)], menu) });

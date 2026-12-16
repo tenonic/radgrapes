@@ -60,6 +60,8 @@ Instructions for the game, recorded in the order they were given.
   - (Claude's choices, like in Robot Rampage: "YOU WIN!" shows for 3 seconds, then the credits roll up over 16 seconds with the main song and end with "Thanks for playing!". Then the win screen shows. A click or Esc skips the credits. Beating the Robot King from Boss Fight doesn't show them.)
 - Add an Endless mode (Claude's idea, which the user picked).
 - When the Lava Dragon is beaten, it falls down onto the ground, dizzy, with its tail pointing straight up.
+- Add new shooters that the player wins by beating bosses (Claude's idea, which the user picked).
+- Add a "Credits" button to the main menu that rolls the credits. (Claude's choice: they still also roll after the Robot King. From the menu they start right away, without "YOU WIN!", and go back to the menu at the end, or on a click or Esc.)
 
 ## Tech and running
 
@@ -107,5 +109,14 @@ Instructions for the game, recorded in the order they were given.
   - The level picker shows the arenas in three columns, and Boss Fight shows the bosses in two columns.
 - Endless mode (choices by Claude, which the user can change): "Endless" in the main menu. Waves of robots keep coming until one gets in. Robots come from every arena, mixed. The first wave comes after 20 seconds, then a new wave every 16 seconds or so (sooner when every robot is beaten). Each wave has more robots, tough ones from wave 3 on, and the robots get 10% more health every wave. Every 5th wave is a boss, one arena's boss after another (Supernova's only after the code). After each boss, the place changes to that boss's arena. Once every boss has come, they come back with more health. The screen shows the wave and how many robots were beaten. "GAME OVER" shows how many waves the player lasted and their best. The best isn't saved when the game is closed, like the secret code.
 - The beaten Lava Dragon tips forward and falls flat on its belly. It has X eyes, its tongue out, dizzy stars around its head, and its tail pointing straight up. Then it fades away instead of blowing up.
+- Shooters won from bosses (choices by Claude, which the user can change). Beating a boss anywhere (a level, Boss Fight or Endless) gives its shooter, shown on the win screen (or as a banner in Endless). Like the secret code, they're gone when the game is closed.
+  - Giant Spider: Web (125). Every 3 seconds, a web ball sticks a robot in place for 2.5 seconds.
+  - Ice Yeti: Snow (225). Every 5 seconds, a big snowball freezes every robot in its row.
+  - Robo Kraken: Bubble (200). Every 4 seconds, a bubble floats a robot 2 squares back.
+  - The Gl1TcH: Glitch (250). Every 6 seconds, it zaps a robot 3 squares back. Bosses can't be moved, so they take big damage instead.
+  - Mecha Gorilla: Catapult (225). Every 3 seconds, it throws a coconut over everything for 3 times the basic damage.
+  - Lava Dragon: Flame (300). It keeps burning every robot within 2.5 squares in front of it.
+  - Robot King: Royal (500). It fires in its own row and the rows above and below.
+  - Only 11 shooters fit at the top. When the player owns more, a "PICK YOUR TEAM" screen comes before each level (but not for Try Again or Start Over). It remembers the last team.
 - Boss music: "Full Power", an original song, 190 BPM. It plays higher and with faster drums when the boss is angry.
 - Music (`src/music.js`): "Bolts and Bounces", an original song. D minor, 168 BPM, fast, bouncy and goofy: oom-pah tuba, marimba, a toy-like lead, robot bleeps and slide whistles. It starts again with each level, waits while paused, stops on a win or loss, and gets extra drums during the big wave. M turns music and sounds off.

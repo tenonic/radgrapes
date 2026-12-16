@@ -29,11 +29,30 @@ const SHOOTERS = {
   // Unlocked with the secret code. It charges up first, then explodes when a robot touches it.
   nova:   { name: "Nova",   cost: 25,  health: 300, every: 5, damage: 200, blast: 1.2 },
   // Unlocked with the invisible button in the main menu. The player can aim it by hand.
-  minigun: { name: "Minigun", cost: 350, health: 400, every: 1.5, aimedEvery: 0.5, damage: SHOT_DAMAGE * 2 }
+  minigun: { name: "Minigun", cost: 350, health: 400, every: 1.5, aimedEvery: 0.5, damage: SHOT_DAMAGE * 2 },
+  // Won by beating the bosses, one each (see BOSS_PRIZES).
+  web:      { name: "Web",      cost: 125, health: 300, every: 3,   damage: 10, stickFor: 2.5 },   // the robot it hits is stuck: can't walk or punch
+  snow:     { name: "Snow",     cost: 225, health: 300, every: 5,   damage: 20, slowFor: 5, wholeRow: true },   // freezes every robot in its row
+  bubble:   { name: "Bubble",   cost: 200, health: 300, every: 4,   damage: 20, pushBack: 2 },     // floats the robot 2 squares back
+  glitch:   { name: "Glitch",   cost: 250, health: 300, every: 6,   damage: 60, zapBack: 3 },      // zaps the robot 3 squares back (full damage only on bosses)
+  catapult: { name: "Catapult", cost: 225, health: 300, every: 3,   damage: 60, lobTime: 0.8 },    // lobs a coconut over everything
+  flame:    { name: "Flame",    cost: 300, health: 350, every: 0.3, damage: 8, reach: 2.5 },      // burns every robot close in front of it
+  royal:    { name: "Royal",    cost: 500, health: 600, every: 1.5, damage: SHOT_DAMAGE * 2 }      // fires in its row and the rows next to it
 };
+// Which shooter each boss gives when it's beaten. Not saved: they're gone when the game is closed.
+const BOSS_PRIZES = { spider: "web", yeti: "snow", kraken: "bubble", glitch: "glitch", gorilla: "catapult", dragon: "flame", king: "royal" };
+const TEAM_SIZE = 11;             // how many shooters fit at the top. With more, the player picks a team.
 const KNOCKBACK_SPEED = 2.5;      // how fast a punched robot slides backward
 const SLOWED = 0.5;               // a frozen robot walks and punches at half speed
-const SHOOTER_ORDER = ["lid", "shield", "basic", "boxer", "freezer", "double", "rocket", "laser", "big"];     // "nova" and "minigun" are added when they're unlocked
+const SHOOTER_ORDER = ["lid", "shield", "basic", "boxer", "freezer", "double", "rocket", "laser", "big"];     // the team: the cards at the top
+const OWNED = [...SHOOTER_ORDER];      // every shooter the player has; "nova", "minigun" and the prizes are added when won
+// Gives the player a new shooter. It goes straight into the team if there's room.
+function own(kind) {
+  if (OWNED.includes(kind)) return false;
+  OWNED.push(kind);
+  if (SHOOTER_ORDER.length < TEAM_SIZE) SHOOTER_ORDER.push(kind);
+  return true;
+}
 const BULLET_SPEED = 9;
 
 // The robots.

@@ -272,6 +272,105 @@ SHOOTER_ART.minigun = (c, s) => {
   c.restore();
 };
 
+// ---- The shooters won from bosses ----
+
+// Web: a little robot spider with 4 eyes and a web nozzle.
+SHOOTER_ART.web = (c, s) => {
+  stand(c, "#5a3a7a");
+  for (const [x, a] of [[-24, -0.5], [-14, -0.2], [10, 0.2], [20, 0.5]]) stroke(c, INK, 4, [[x, -4], [x + Math.sin(a) * 20, 8], [x + Math.sin(a) * 26, 26]]);
+  c.save(); c.translate(-recoil(s), 0);
+  box(c, "#d8d0e8", 20, -14, 22, 14, 6);                  // web nozzle
+  ball(c, "#ffffff", 44, -7, 5, 5, 2.5);
+  c.restore();
+  ball(c, "#8a64b4", -2, -12, 28, 24);
+  for (const [x, y, r] of [[2, -18, 4.5], [14, -18, 4.5], [5, -8, 3], [15, -8, 3]]) { ball(c, "#ff4040", x, y, r, r, 2); }
+  stroke(c, "rgba(240,240,255,0.7)", 2, [[-26, -32], [-12, -24], [-20, -10]]);
+};
+
+// Snow: a fluffy snowball robot with a wide snow cannon and a bobble hat.
+SHOOTER_ART.snow = (c, s) => {
+  stand(c, "#4a8ac0");
+  c.save(); c.translate(-recoil(s) * 1.5, 0);
+  box(c, "#dfefff", 10, -24, 40, 30, 10);                 // the snow cannon
+  ball(c, "#ffffff", 50, -9, 9, 13, 3);
+  c.restore();
+  ball(c, "#f4f8ff", -6, -8, 30, 28);
+  eyes(c, -14, -10);
+  shape(c, "#3d6fd1", () => { c.ellipse(-6, -30, 24, 14, 0, Math.PI, 0); c.closePath(); });   // bobble hat
+  ball(c, "#ffffff", -6, -48, 7, 7, 3);
+  box(c, "#3d6fd1", -32, 8, 50, 9, 4);
+};
+
+// Bubble: a sea-blue robot with a bubble ring, and little bubbles floating up.
+SHOOTER_ART.bubble = (c, s) => {
+  stand(c, "#1f8a8a");
+  const puff = s.action < 0.3 ? 1 - s.action / 0.3 : 0;
+  stroke(c, INK, 4, [[18, 0], [34, -8]]);
+  shape(c, "rgba(0,0,0,0)", () => c.ellipse(42, -12, 10, 13, 0, 0, 7), 4);     // the bubble ring
+  ball(c, "#5fd0e0", -4, -10, 30, 28);
+  eyes(c, -12, -13);
+  ball(c, "#1f8a8a", 12, 0, 5, 4, 3);                     // a round, blowing mouth
+  for (const [x, y, r] of [[-18, -46, 5], [-4, -54, 4], [8, -44, 3]]) ball(c, "rgba(190,240,255,0.5)", x, y - (s.age * 10) % 8, r, r, 2);
+  if (puff) ball(c, "rgba(190,240,255,0.5)", 52 + puff * 6, -12, 9 * puff, 9 * puff, 2);
+};
+
+// Glitch: a little computer screen with a pixel face. It flickers now and then.
+SHOOTER_ART.glitch = (c, s) => {
+  stand(c, "#2a2f45");
+  const split = (s.age * 3) % 5 < 0.15 || s.action < 0.15;
+  if (split) { box(c, "rgba(255,43,214,0.5)", -36, -46, 60, 50, 8, 0); box(c, "rgba(43,232,255,0.5)", -24, -46, 60, 50, 8, 0); }
+  box(c, "#3a3f5c", -30, -46, 60, 50, 8);
+  box(c, "#06180c", -24, -40, 48, 38, 5, 3);
+  c.fillStyle = "#39ff6a";
+  for (const x of [-14, 6]) c.fillRect(x, -32, 9, 9);
+  for (let i = 0; i < 4; i++) c.fillRect(-14 + i * 7, -16 + (i % 2) * 4, 6, 4);
+  stroke(c, INK, 3, [[18, -46], [26, -58]]);
+  ball(c, "#39ff6a", 26, -60, 4, 4, 2.5);
+  box(c, "#39455f", 30, -26, 14, 12, 3);                  // zapper
+};
+
+// Catapult: a wooden robot with a catapult arm on its back. The arm swings when it throws.
+SHOOTER_ART.catapult = (c, s) => {
+  stand(c, "#7a5233");
+  const swing = s.action < 0.3 ? Math.sin(s.action / 0.3 * Math.PI) : 0, loaded = !s.kind || s.action > 0.8;
+  ball(c, "#c98b4e", -4, -8, 30, 27);
+  for (const y of [-20, -4]) stroke(c, "#8a5a30", 3, [[-30, y], [22, y]]);     // wooden planks
+  eyes(c, -2, -12);
+  c.save(); c.translate(-20, -24); c.rotate(-0.9 + swing * 1.6);       // the arm
+  box(c, "#8a5a30", -5, -46, 10, 48, 4);
+  if (loaded) drawCoconut(c, 0, -50);
+  c.restore();
+};
+
+// Flame: a red robot with a nozzle. While it burns, flames shoot out in front of it.
+SHOOTER_ART.flame = (c, s) => {
+  if (s.kind && s.action < 0.35) {                        // the flames, out to its reach
+    const long = SHOOTERS.flame.reach * 100 + 30, wob = Math.sin(s.age * 40) * 6;
+    poly(c, "rgba(255,90,40,0.75)", [[40, -10], [long, -34 + wob], [long + 20, -4], [long, 26 - wob], [40, 2]], 0);
+    poly(c, "rgba(255,200,80,0.85)", [[40, -7], [long * 0.75, -18 - wob], [long * 0.8, -4], [long * 0.75, 12 + wob], [40, -1]], 0);
+  }
+  stand(c, "#a8302a");
+  box(c, "#5d6c8c", 14, -12, 28, 14, 4);                  // nozzle
+  box(c, "#39455f", 38, -15, 8, 20, 3);
+  ball(c, "#ff7a2e", -4, -10, 30, 28);
+  eyes(c, -10, -13);
+  stroke(c, INK, 4, [[-20, -28], [-6, -22]]);             // fierce eyebrows
+  stroke(c, INK, 4, [[16, -28], [2, -22]]);
+  poly(c, "#ffcf3f", [[-14, -36], [-8, -54], [-2, -38], [4, -56], [10, -36]], 3);   // flame hair
+};
+
+// Royal: a small purple robot with a crown and three cannons, one for each row it covers.
+SHOOTER_ART.royal = (c, s) => {
+  stand(c, "#b8901f");
+  c.save(); c.translate(-recoil(s), 0);
+  for (const a of [-0.45, 0, 0.45]) { c.save(); c.translate(10, -10); c.rotate(a); box(c, "#5d6c8c", 0, -6, 38, 12, 4); box(c, "#ffcf3f", 32, -8, 8, 16, 3, 3); c.restore(); }
+  c.restore();
+  ball(c, "#7a4ab4", -6, -10, 28, 27);
+  eyes(c, -14, -12);
+  poly(c, "#ffcf3f", [[-24, -32], [-24, -50], [-15, -40], [-6, -54], [3, -40], [12, -50], [12, -32]]);
+  ball(c, "#e5484d", -6, -38, 3.5, 3.5, 0);
+};
+
 function drawRocket(c, flying) {
   if (flying) {
     const f = 14 + Math.random() * 12;
