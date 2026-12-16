@@ -86,3 +86,45 @@ const SPIDER_BOSS = {
   gooDamage: 40, gooTime: 1,                         // a goo blob that splashes a shooter and the ones next to it
   robotEvery: 9, angryRobotEvery: 6                  // a spider from the tunnels
 };
+
+// The bosses of the last 3 arenas. Each moves between rows, robots keep coming while it fights,
+// and it takes turns with 4 attacks, never the same one twice in a row.
+
+// Frostbite: a giant robot yeti.
+const YETI_BOSS = {
+  kind: "yeti", health: 3500, armor: 0, angryAt: 0.5,
+  warning: 10, moveSpeed: 1, moveEvery: 5,
+  shootEvery: 4.5, angryShootEvery: 3.2,             // seconds between attacks
+  attacks: ["snowball", "freeze", "icicles", "snowmen"],
+  lobDamage: 45, lobTime: 1.1,                       // a snowball that splashes a shooter and the ones next to it
+  stunFor: 3, angryStunFor: 4, stunLook: "ice",      // icy breath: shooters in its rows are frozen
+  rainCount: 3, rainDamage: 60, rainLook: "icicle",  // icicles fall on 3 shooters
+  eggs: 2, hatchAfter: 3, eggLook: "snow",           // it builds 2 snowbots
+  robotEvery: 9, angryRobotEvery: 6
+};
+
+// Abyss: a robot kraken.
+const KRAKEN_BOSS = {
+  kind: "kraken", health: 3700, armor: 0, angryAt: 0.5,
+  warning: 10, moveSpeed: 1, moveEvery: 5,
+  shootEvery: 4.5, angryShootEvery: 3.2,
+  attacks: ["slam", "ink", "bubble", "whirlpool"],
+  slamDamage: 70, slamTo: 2,                         // a tentacle slams down a row, to column 2
+  stunFor: 3, angryStunFor: 4, stunLook: "ink",      // ink: shooters in its rows can't see to shoot
+  bubbleFor: 4, angryBubbleFor: 5, bubbleSpeed: 3.5, // a bubble traps one shooter
+  blastReach: 3, blastDamage: 50,                    // a whirlpool: hits every shooter this close
+  robotEvery: 9, angryRobotEvery: 6
+};
+
+// Gl1TcH: a broken giant computer screen. It doesn't move between rows: it jumps.
+const GLITCH_BOSS = {
+  kind: "glitch", health: 4000, armor: 0, angryAt: 0.5, teleport: true,
+  warning: 10, moveSpeed: 1, moveEvery: 4,
+  shootEvery: 4.5, angryShootEvery: 3.2,
+  attacks: ["pixels", "lag", "copy", "beam"],
+  rainCount: 4, rainDamage: 50, rainLook: "pixel",   // pixel blocks fall on 4 shooters
+  lagCount: 3, stunFor: 3, angryStunFor: 4,          // LAG: 3 shooters anywhere freeze up
+  eggs: 2, hatchAfter: 2, eggLook: "copy",           // copy-paste: copies robots that are on the platform
+  beamCount: 6, beamDamage: 18, beamSpeed: 5,        // a row of pixels at one shooter
+  robotEvery: 9, angryRobotEvery: 6
+};

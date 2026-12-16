@@ -26,6 +26,7 @@ function createGame(levelIndex, emit = () => {}) {
     globs: [],                 // its goo blobs, flying
     marks: [],                 // where the star boss's falling stars will land
     rings: [],                 // the star boss's blast
+    slams: [],                 // the kraken's tentacle hitting a row
     bolts: [],                 // the boss's laser shots
     boss: null,
     bossIn: BOSS_LEVELS.includes(levelIndex) ? BOSS.warning : 0,     // seconds until the boss flies in
@@ -246,7 +247,6 @@ function createGame(levelIndex, emit = () => {}) {
     s.hurt = Math.max(0, s.hurt - dt);
     if (s.stun > 0) {                   // blinded by the star boss's flash
       s.stun -= dt;
-      if (s.stun <= 0) s.webbed = false;
       return;
     }
 
@@ -340,6 +340,12 @@ function createGame(levelIndex, emit = () => {}) {
     }
   }
 
+  // A shooter that can't shoot for a while. look: how it shows (web, ice, ink, bubble, lag or dizzy).
+  function stun(s, seconds, look) {
+    s.stun = seconds;
+    s.stunLook = look;
+  }
+
   function hurtShooter(s, damage) {
     s.health -= damage;
     s.hurt = 0.15;
@@ -380,6 +386,7 @@ function createGame(levelIndex, emit = () => {}) {
 
     if (def.kind === "star") return updateStarBoss(b, def, dt);
     if (def.kind === "spider") return updateSpiderBoss(b, def, dt);
+    if (def.kind !== "factory") return updateMonsterBoss(b, def, dt);
 
     if (b.phase === "move") {
       const step = def.moveSpeed * dt, d = b.lane - b.y;
@@ -527,7 +534,7 @@ function createGame(levelIndex, emit = () => {}) {
     const pick = () => g.shooters[Math.floor(Math.random() * g.shooters.length)], m = g.bossCenter();
     if (kind === "web") {
       const s = pick(), dx = middle(s) - m.x, dy = s.row + 0.45 - m.y, long = Math.hypot(dx, dy);
-      g.bolts.push({ star: true, web: b.angry ? def.angryWebFor : def.webFor, target: s, x: m.x - 0.6, y: m.y + 0.1, vx: dx / long * def.webSpeed, vy: dy / long * def.webSpeed, age: 0 });
+      g.bolts.push({ star: true, stun: b.angry ? def.angryWebFor : def.webFor, look: "web", target: s, x: m.x - 0.6, y: m.y + 0.1, vx: dx / long * def.webSpeed, vy: dy / long * def.webSpeed, age: 0 });
       emit("bossWeb", b);
     } else if (kind === "eggs") {
       for (let i = 0; i < def.eggs; i++) {
@@ -544,11 +551,113 @@ function createGame(levelIndex, emit = () => {}) {
     }
   }
 
+  // The bosses of Frostbite, Abyss and Gl1TcH. They move between rows (the Gl1TcH jumps instead),
+  // robots keep coming, and they take turns with their 4 attacks.
+  function updateMonsterBoss(b, def, dt) {
+    if ((b.robotTimer -= dt) <= 0) {
+      b.robotTimer = b.angry ? def.angryRobotEvery : def.robotEvery;
+      b.robots++;
+      addRobot(b.angry && b.robots % 2 ? "tough" : "basic", Math.floor(Math.random() * ROWS), COLS + 0.8, { fromBoss: true });
+    }
+    b.blink = Math.max(0, b.blink - dt);
+    if (b.attack) {                                 // getting ready, then it hits
+      if ((b.attack.t -= dt) > 0) return;
+      monsterAttack(b, def, b.attack);
+      b.attack = null;
+      return;
+    }
+    if (def.teleport && b.y !== b.lane) {
+      b.y = b.lane;
+      b.blink = 0.4;
+      emit("bossTeleport", b);
+    }
+    const step = def.moveSpeed * dt, d = b.lane - b.y;
+    b.y = Math.abs(d) <= step ? b.lane : b.y + Math.sign(d) * step;
+    b.walk += dt * (b.y === b.lane ? 0.3 : 1);
+    if (b.y === b.lane && b.phase !== "hover") {
+      b.phase = "hover";
+      b.timer = def.moveEvery;
+    }
+    if (b.phase === "hover" && (b.timer -= dt) <= 0) {
+      b.phase = "move";
+      const others = [1, 2, 3].filter((lane) => lane !== b.lane);
+      b.lane = others[Math.floor(Math.random() * others.length)];
+    }
+
+    // A row of pixels at one shooter, one after another.
+    const m = g.bossCenter();
+    if (b.volley.length) {
+      if ((b.volleyTimer -= dt) <= 0) {
+        b.volleyTimer = 0.12;
+        const s = b.volley.shift(), dx = middle(s) - m.x, dy = s.row + 0.45 - m.y, long = Math.hypot(dx, dy);
+        g.bolts.push({ star: true, look: "pixel", damage: def.beamDamage, target: s, x: m.x - 0.5, y: m.y, vx: dx / long * def.beamSpeed, vy: dy / long * def.beamSpeed, age: 0 });
+        b.sinceShot = 0;
+        emit("bossPixel", b);
+      }
+      return;
+    }
+
+    if ((b.shootTimer -= dt) > 0) return;
+    if (!g.shooters.length || b.phase !== "hover") { b.shootTimer = 0; return; }
+    b.shootTimer = b.angry ? def.angryShootEvery : def.shootEvery;
+    b.sinceShot = 0;
+    const choices = def.attacks.filter((k) => k !== b.last);
+    const kind = b.last = choices[Math.floor(Math.random() * choices.length)];
+    const pick = () => g.shooters[Math.floor(Math.random() * g.shooters.length)];
+    const some = (n) => [...g.shooters].sort(() => Math.random() - 0.5).slice(0, n);
+    if (kind === "snowball") {                      // flies in an arc and splashes
+      const s = pick();
+      g.globs.push({ row: s.row, col: s.col, fromX: m.x - 0.5, fromY: m.y - 0.3, age: 0, time: def.lobTime, damage: def.lobDamage, look: "snow" });
+      emit("bossSnowball", b);
+    } else if (kind === "icicles" || kind === "pixels") {     // things fall from the sky, with glowing marks first
+      for (const s of some(def.rainCount)) g.marks.push({ row: s.row, col: s.col, t: 1.3, damage: def.rainDamage, look: def.rainLook });
+      emit("bossRain", b);
+    } else if (kind === "snowmen" || kind === "copy") {       // new robots appear after a moment
+      const copies = g.robots.filter((r) => onPlatform(r)).map((r) => r.kind);
+      for (let i = 0; i < def.eggs; i++) {
+        const robot = kind === "copy" && copies.length ? copies[Math.floor(Math.random() * copies.length)] : b.angry && i ? "tough" : "basic";
+        g.eggs.push({ row: b.lane - i, x: b.x - 0.3 - i * 0.4, t: def.hatchAfter, kind: robot, look: def.eggLook });
+      }
+      emit(kind === "copy" ? "bossCopy" : "bossSnowmen", b);
+    } else if (kind === "bubble") {                 // traps one shooter
+      const s = pick(), x = m.x - 0.6, y = m.y + 0.2, dx = middle(s) - x, dy = s.row + 0.45 - y, long = Math.hypot(dx, dy);
+      g.bolts.push({ star: true, stun: b.angry ? def.angryBubbleFor : def.bubbleFor, look: "bubble", target: s, x, y, vx: dx / long * def.bubbleSpeed, vy: dy / long * def.bubbleSpeed, age: 0 });
+      emit("bossBubble", b);
+    } else if (kind === "lag") {                    // shooters anywhere freeze up
+      for (const s of some(def.lagCount)) stun(s, b.angry ? def.angryStunFor : def.stunFor, "lag");
+      emit("bossLag", b);
+    } else if (kind === "beam") {
+      b.volley = Array(def.beamCount).fill(pick());
+      b.volleyTimer = 0;
+    } else {
+      // These warn first, and the boss stays still while it gets ready. The slam picks a row with shooters.
+      const busy = [...new Set(g.shooters.map((s) => s.row))];
+      b.attack = { kind, t: 1.1, ready: 1.1, stage: "warn", row: busy[Math.floor(Math.random() * busy.length)] };
+      emit("bossCharge", b);
+    }
+  }
+
+  function monsterAttack(b, def, a) {
+    const m = g.bossCenter();
+    if (a.kind === "freeze" || a.kind === "ink") {  // shooters in its rows can't shoot for a while
+      for (const s of g.shooters) if (bossCovers(s.row)) stun(s, b.angry ? def.angryStunFor : def.stunFor, def.stunLook);
+      emit(a.kind === "ink" ? "bossInk" : "bossFreeze", b);
+    } else if (a.kind === "whirlpool") {            // hits every shooter close by
+      g.rings.push({ x: m.x, y: m.y, size: def.blastReach, age: 0, color: "#5fe0d0" });
+      for (const s of g.shooters) if (Math.hypot(middle(s) - m.x, s.row + 0.5 - m.y) < def.blastReach) hurtShooter(s, def.blastDamage);
+      emit("bossWhirl", b);
+    } else if (a.kind === "slam") {                 // a tentacle slams down a whole row
+      g.slams.push({ row: a.row, age: 0 });
+      for (const s of g.shooters) if (s.row === a.row && s.col >= def.slamTo) hurtShooter(s, def.slamDamage);
+      emit("bossSlam", b);
+    }
+  }
+
   function starAttack(b, def, dt) {
     const a = b.attack, from = () => g.bossCenter();
     if (a.stage === "warn" && (a.t -= dt) > 0) return;
     if (a.kind === "flash") {                 // shooters in its rows can't shoot for a while
-      for (const s of g.shooters) if (bossCovers(s.row)) s.stun = b.angry ? def.angryStunFor : def.stunFor;
+      for (const s of g.shooters) if (bossCovers(s.row)) stun(s, b.angry ? def.angryStunFor : def.stunFor, "dizzy");
       emit("bossFlash", b);
     } else if (a.kind === "blast") {          // a ring that hits every shooter close by
       const m = from();
@@ -582,11 +691,10 @@ function createGame(levelIndex, emit = () => {}) {
         bolt.y += bolt.vy * dt;
         const s = bolt.target;
         if (s.health > 0 && Math.hypot(bolt.x - middle(s), bolt.y - (s.row + 0.45)) < 0.3) {
-          if (bolt.web) {                 // stuck in a web: can't shoot for a while
-            s.stun = bolt.web;
-            s.webbed = true;
-            emit("webbed", s);
-          } else hurtShooter(s, STAR_BOSS.starDamage);
+          if (bolt.stun) {                // stuck in a web or a bubble: can't shoot for a while
+            stun(s, bolt.stun, bolt.look);
+            emit(bolt.look === "web" ? "webbed" : "trapped", s);
+          } else hurtShooter(s, bolt.damage || STAR_BOSS.starDamage);
           bolt.done = true;
         }
         if (bolt.y < -0.5 || bolt.y > ROWS + 0.5) bolt.done = true;
@@ -661,7 +769,7 @@ function createGame(levelIndex, emit = () => {}) {
     for (const m of g.marks) {
       if ((m.t -= dt) > 0) continue;
       const s = g.shooterAt(m.row, m.col);
-      if (s) hurtShooter(s, STAR_BOSS.rainDamage);
+      if (s) hurtShooter(s, m.damage || STAR_BOSS.rainDamage);
       g.blasts.push({ x: m.col + 0.5, row: m.row, size: 0.5, age: 0 });
       emit("starLand", m);
     }
@@ -675,13 +783,15 @@ function createGame(levelIndex, emit = () => {}) {
     for (const goo of g.globs) {
       if ((goo.age += dt) < goo.time) continue;
       for (const s of g.shooters) {
-        if (Math.abs(s.row - goo.row) + Math.abs(s.col - goo.col) <= 1) hurtShooter(s, SPIDER_BOSS.gooDamage);
+        if (Math.abs(s.row - goo.row) + Math.abs(s.col - goo.col) <= 1) hurtShooter(s, goo.damage || SPIDER_BOSS.gooDamage);
       }
       emit("gooSplat", goo);
     }
     g.globs = g.globs.filter((goo) => goo.age < goo.time);
     for (const r of g.rings) r.age += dt;
     g.rings = g.rings.filter((r) => r.age < 0.45);
+    for (const s of g.slams) s.age += dt;
+    g.slams = g.slams.filter((s) => s.age < 0.5);
     g.shooters = g.shooters.filter((s) => s.health > 0);
     if (g.aiming && !g.shooters.includes(g.aiming)) g.aiming = null;
 
@@ -690,10 +800,10 @@ function createGame(levelIndex, emit = () => {}) {
       if (!g.bossWarned) { g.bossWarned = true; emit("bossWarning"); }
       g.bossIn -= dt;
       if (g.bossIn <= 0) {
-        const def = { workshop: BOSS, space: STAR_BOSS, lair: SPIDER_BOSS }[arenaOf(levelIndex).look];
+        const def = arenaOf(levelIndex).boss;
         g.boss = {
           def, health: def.health, x: COLS + 3, y: 2, lane: 2, phase: "move", timer: 0, shootTimer: 2, sinceShot: 9,
-          open: 0, load: [], angry: false, walk: 0, volley: [], volleyTimer: 0, dodgeTimer: 0, robotTimer: 4, robots: 0, dying: 0, popTimer: 0, hurt: 0, age: 0
+          open: 0, load: [], angry: false, walk: 0, volley: [], volleyTimer: 0, dodgeTimer: 0, robotTimer: 4, robots: 0, blink: 0, dying: 0, popTimer: 0, hurt: 0, age: 0
         };
         emit("bossArrives", g.boss);
       }

@@ -15,6 +15,7 @@ const ui = {
   flying: [],            // collected energy on its way to the counter
   overlay: null,         // the menu, pause, win and lose screens
   whiteout: 0,           // the screen flashes white for this long
+  inkout: 0,             // the screen goes dark with ink for this long
   hoverButton: null      // the menu button under the mouse
 };
 const SECRET_CODE = "SUPERNOVA";
@@ -31,12 +32,18 @@ let endDelay = 0;        // a short wait before the win or lose screen
 function onEvent(name, data) {
   playSound(name);
   if (name === "fallApart") {
-    const spider = arenaOf(levelIndex).look === "lair";
-    const colors = data.kind === "tough" ? (spider ? ["#3a2347", "#241430", "#9b5cd6"] : ["#8a6f63", "#5e4a42", "#d9534f"]) : ["#93a0ab", "#626e7a", spider ? "#ff4040" : "#d9534f"];
+    const look = arenaOf(levelIndex).look, tough = data.kind === "tough";
+    const colors = {
+      lair: tough ? ["#3a2347", "#241430", "#9b5cd6"] : ["#93a0ab", "#626e7a", "#ff4040"],
+      ice: tough ? ["#d6e6f5", "#3d6fd1", "#93a0ab"] : ["#f4f8ff", "#e0474c", "#93a0ab"],
+      sea: tough ? ["#3b5a8a", "#263c5e", "#c9b48a"] : ["#e2734f", "#a94b33", "#ffe27a"],
+      glitch: tough ? ["#4b2f66", "#39ff6a", "#ff2bd6"] : ["#2f3550", "#39ff6a", "#ff2bd6"]
+    }[look] || (tough ? ["#8a6f63", "#5e4a42", "#d9534f"] : ["#93a0ab", "#626e7a", "#d9534f"]);
     renderer.scatter(data.x, data.row, colors, 11, 26);
   }
   if (name === "hatch") renderer.scatter(data.x, data.row, ["#e8e0f0", "#b49cc8"], 7, 14);
-  if (name === "gooSplat") renderer.scatter(data.col + 0.5, data.row, ["#7ee04a", "#c8ff9a"], 10, 12);
+  if (name === "gooSplat") renderer.scatter(data.col + 0.5, data.row, data.look === "snow" ? ["#f4f8ff", "#c8dcf0"] : ["#7ee04a", "#c8ff9a"], 10, 12);
+  if (name === "bossInk") ui.inkout = 0.7;
   if (name === "armorOff") renderer.scatter(data.x, data.row, ["#c3ccd9", "#e0b83c"], 6, 30);
   if (name === "hit") renderer.scatter(data.x - 0.15, data.row, ["#fff3b0", "#8ff3ff"], 2, 6);
   if (name === "shooterBroken") renderer.scatter(data.col + 0.5, data.row, ["#5d6c8c", "#39455f", "#8ff3ff"], 9, 20);
@@ -59,7 +66,9 @@ function onEvent(name, data) {
   if (name === "bossFlash") ui.whiteout = 0.3;
   if (name === "bossDying") music.stop();
   if (name === "bossGone") {
-    const colors = { star: ["#ffcf3f", "#fff09a", "#ff7a3d", "#1b1430", "#ff5fa8"], spider: ["#93a0ab", "#626e7a", "#ff4040", "#c3ccd9", "#39455f"] }[data.def.kind] || ["#a8434c", "#6b2531", "#e8b92f", "#39455f", "#ffd23f"];
+    const colors = { star: ["#ffcf3f", "#fff09a", "#ff7a3d", "#1b1430", "#ff5fa8"], spider: ["#93a0ab", "#626e7a", "#ff4040", "#c3ccd9", "#39455f"],
+      yeti: ["#f4f8ff", "#c8d6e8", "#5d6c8c", "#a8e0ff", "#5fd0ff"], kraken: ["#8a4fc4", "#5a2f8a", "#5d6c8c", "#f0c8e8", "#e8f6ff"],
+      glitch: ["#3a3f5c", "#39ff6a", "#ff2bd6", "#2be8ff", "#06180c"] }[data.def.kind] || ["#a8434c", "#6b2531", "#e8b92f", "#39455f", "#ffd23f"];
     for (const x of [0, 0.7, 1.4]) renderer.scatter(data.x + x, data.y - 0.6, colors, 16, 40);
   }
   if (name === "won" || name === "lost") {
@@ -122,33 +131,33 @@ function switchSound() {
   if (button) button.label = soundLabel();
 }
 
-// The levels, one row for each arena. Supernova only shows up after the secret code.
+// The levels: 5 buttons for each arena, in two columns. Supernova only shows up after the secret code.
 function showLevels() {
-  const left = WIDTH / 2 - (ARENA_SIZE * 140 - 20) / 2;
   const arenas = ARENAS.map((arena, a) => ({ arena, a })).filter(({ arena }) => !arena.locked || unlocked);
-  const rowY = arenas.length > 2 ? [150, 320, 490] : [180, 365], buttons = [], labels = [];
+  const size = 92, gap = 12, wide = ARENA_SIZE * (size + gap) - gap, buttons = [], labels = [];
   arenas.forEach(({ arena, a }, n) => {
-    if (a) labels.push({ text: arena.name, y: rowY[n] - 22 });
+    const left = (n % 2 ? WIDTH * 0.75 : WIDTH * 0.25) - wide / 2, y = 165 + Math.floor(n / 2) * 160;
+    labels.push({ text: arena.name === "LEVEL" ? "MAIN" : arena.name, x: left + wide / 2, y: y - 22 });
     for (let k = 0; k < ARENA_SIZE; k++) {
-      const i = a * ARENA_SIZE + k;
+      const i = firstLevel(a) + k;
       buttons.push({ label: String(k + 1), note: BOSS_LEVELS.includes(i) ? "BOSS" : "", action: () => startLevel(i),
-        x: left + k * 140, y: rowY[n], w: 120, h: 120, main: true, space: arena.look === "space", spider: arena.look === "lair" });
+        x: left + k * (size + gap), y, w: size, h: size, main: true, colors: arena.colors });
     }
   });
   showOverlay({
-    title: "PICK A LEVEL", titleY: arenas.length > 2 ? 85 : 110, labels,
-    buttons: [...buttons, { ...column(rowY.at(-1) + 140, ["BACK", showMenu])[0], main: false, back: true }]
+    title: "PICK A LEVEL", titleY: 72, labels,
+    buttons: [...buttons, { ...column(650, ["BACK", showMenu])[0], main: false, back: true }]
   });
 }
 
 // Straight to a boss. The Supernova boss can be picked once the code is unlocked.
 function showBosses() {
-  const bosses = [["ROBOT FACTORY", BOSS_LEVEL], ...(unlocked ? [["SUPERNOVA STAR", NOVA_LEVEL + ARENA_SIZE - 1, "space"]] : []), ["GIANT SPIDER", SPIDER_LEVEL + ARENA_SIZE - 1, "spider"]];
+  const bosses = ARENAS.map((arena, a) => ({ arena, a })).filter(({ arena }) => !arena.locked || unlocked);
   showOverlay({
-    title: "PICK A BOSS", titleY: 170,
+    title: "PICK A BOSS", titleY: 90,
     buttons: [
-      ...bosses.map(([label, level, look], n) => ({ ...column(270 + n * 62, [label, () => startLevel(level, true)])[0], main: true, space: look === "space", spider: look === "spider" })),
-      { ...column(290 + bosses.length * 62, ["BACK", showMenu])[0], main: false, back: true }
+      ...bosses.map(({ arena, a }, n) => ({ ...column(170 + n * 62, [arena.bossName, () => startLevel(bossLevel(a), true)])[0], main: true, colors: arena.colors })),
+      { ...column(190 + bosses.length * 62, ["BACK", showMenu])[0], main: false, back: true }
     ]
   });
 }
@@ -225,12 +234,15 @@ function showEndScreen() {
     showOverlay({ title: "A " + arenaOf(levelIndex).enemy + " GOT IN!", color: "#ff7b6b", buttons: column(370, ["TRY AGAIN", again], menu) });
   } else if (BOSS_LEVELS.includes(levelIndex)) {
     screen = "finished";
-    showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 150, castY: 300, linesY: 420, lines: [levelIndex < ARENA_SIZE ? "You beat the boss!" : "You beat the " + arenaOf(levelIndex).name[0] + arenaOf(levelIndex).name.slice(1).toLowerCase() + " arena!"], buttons: column(480, menu, ["PLAY AGAIN", again]) });
+    showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 150, castY: 300, linesY: 420, lines: [levelIndex < ARENA_SIZE ? "You beat the boss!" : "You beat the " + arenaName(arenaOf(levelIndex)) + " arena!"], buttons: column(480, menu, ["PLAY AGAIN", again]) });
   } else {
     screen = "won";
     showOverlay({ title: levelName(levelIndex) + " CLEAR!", color: "#7ee081", buttons: column(370, ["NEXT LEVEL", () => startLevel(levelIndex + 1)], menu) });
   }
 }
+
+// "VIOLENCE" becomes "Violence". Gl1TcH keeps its own way of writing.
+const arenaName = (arena) => arena.name === arena.name.toUpperCase() ? arena.name[0] + arena.name.slice(1).toLowerCase() : arena.name;
 
 function setPaused(on) {
   if (on && screen === "playing") {
@@ -361,6 +373,7 @@ function frame(now) {
     game.update(dt);
     ui.poor = Math.max(0, ui.poor - dt);
     ui.whiteout = Math.max(0, ui.whiteout - dt);
+    ui.inkout = Math.max(0, ui.inkout - dt);
     ui.banner = Math.max(0, ui.banner - dt);
     for (const f of ui.flying) f.t += dt;
     ui.flying = ui.flying.filter((f) => f.t < 0.4);

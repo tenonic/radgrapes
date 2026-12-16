@@ -291,12 +291,13 @@ const IDLE = { action: 9, timer: 9, age: 0, reachTo: 0 };
 
 // ---- Robots ----
 
-function drawRobot(c, kind, r) {
+//   paint: other colors, for the Gl1TcH arena: { metal, dark, eye, glove, armor }
+function drawRobot(c, kind, r, paint = {}) {
   const step = r.punching ? 0 : Math.sin(r.walk * 5);
   const punch = r.punching ? Math.max(0, 1 - r.punchTimer / 0.25) + Math.max(0, 1 - (r.def.punchEvery - r.punchTimer) / 0.2) : 0;
   const armored = r.def.armor && r.health > r.def.health - r.def.armor;
-  const metal = kind === "tough" ? "#8a6f63" : "#93a0ab";
-  const dark = kind === "tough" ? "#5e4a42" : "#626e7a";
+  const metal = paint.metal || (kind === "tough" ? "#8a6f63" : "#93a0ab");
+  const dark = paint.dark || (kind === "tough" ? "#5e4a42" : "#626e7a");
 
   shadow(c, 34);
   c.save();
@@ -314,21 +315,21 @@ function drawRobot(c, kind, r) {
   box(c, dark, -6, -30, 14, 9, 2);                        // neck
   box(c, metal, -24, -58, 44, 30, 7);                     // head
   box(c, "#2b1620", -27, -50, 32, 12, 4, 3);              // visor
-  ball(c, "#ff4040", -16 + Math.sin(r.walk * 2) * 3, -44, 4.5, 4.5, 0);
+  ball(c, paint.eye || "#ff4040", -16 + Math.sin(r.walk * 2) * 3, -44, 4.5, 4.5, 0);
   for (let i = 0; i < 4; i++) c.fillRect(-18 + i * 7, -35, 4, 3);
   stroke(c, INK, 3, [[10, -58], [14, -70]]);
-  ball(c, "#ff4040", 14, -72, 4, 4, 3);
+  ball(c, paint.eye || "#ff4040", 14, -72, 4, 4, 3);
 
   if (armored) {                                          // riveted plates and a helmet
-    box(c, "#c3ccd9", -31, -20, 58, 35, 5);
+    box(c, paint.armor || "#c3ccd9", -31, -20, 58, 35, 5);
     for (const [x, y] of [[-25, -14], [21, -14], [-25, 9], [21, 9]]) ball(c, "#6b778c", x, y, 2.6, 2.6, 0);
     stroke(c, "#8e9bb0", 4, [[-18, -8], [14, 5]]);
-    shape(c, "#c3ccd9", () => { c.moveTo(-31, -50); c.quadraticCurveTo(-28, -71, -2, -71); c.quadraticCurveTo(24, -71, 26, -50); c.closePath(); });
+    shape(c, paint.armor || "#c3ccd9", () => { c.moveTo(-31, -50); c.quadraticCurveTo(-28, -71, -2, -71); c.quadraticCurveTo(24, -71, 26, -50); c.closePath(); });
     box(c, "#e0b83c", -8, -77, 12, 22, 3, 3);
   }
   const ax = -28 - punch * 24;                            // front arm, which punches
   box(c, metal, ax, -14, 38 + punch * 16, 12, 5);
-  box(c, "#d9534f", ax - 10, -18, 18, 20, 6);
+  box(c, paint.glove || "#d9534f", ax - 10, -18, 18, 20, 6);
   c.restore();
   if (r.slow > 0) {                                       // frozen: ice around its feet, frost on its body
     shape(c, "rgba(190,236,255,0.85)", () => {
@@ -544,4 +545,310 @@ function drawBoss(c, b) {
     const a = b.age * 3 + i * Math.PI / 4;
     stroke(c, INK, 3, [[60 - Math.cos(a) * 9, -14 - Math.sin(a) * 9], [60 + Math.cos(a) * 9, -14 + Math.sin(a) * 9]]);
   }
+}
+
+// ---- The robots of Frostbite, Abyss and Gl1TcH ----
+
+const punchOf = (r) => r.punching ? Math.max(0, 1 - r.punchTimer / 0.25) + Math.max(0, 1 - (r.def.punchEvery - r.punchTimer) / 0.2) : 0;
+const armoredNow = (r) => r.def.armor && r.health > r.def.health - r.def.armor;
+function poly(c, fill, points, line = 4) {
+  shape(c, fill, () => { points.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); }, line);
+}
+// Frozen by a freezer shot: ice around its feet, frost over it.
+function iceOver(c, w, top) {
+  poly(c, "rgba(190,236,255,0.85)", [[-w, 43], [-w + 5, 24], [-22, 31], [-12, 16], [0, 28], [12, 18], [22, 30], [w - 5, 22], [w, 43]], 3);
+  c.fillStyle = "rgba(120,210,255,0.35)";
+  c.beginPath(); c.roundRect(-w + 6, top, w * 2 - 12, 20 - top, 10); c.fill();
+}
+
+// A snowbot: a robot snowman on treads, with a bucket helmet and a carrot nose.
+function drawSnowRobot(c, kind, r) {
+  const bob = r.punching ? 0 : Math.sin(r.walk * 5), punch = punchOf(r), tough = kind === "tough", armored = armoredNow(r);
+  const snow = tough ? "#d6e6f5" : "#f4f8ff", scarf = tough ? "#3d6fd1" : "#e0474c";
+  shadow(c, 34);
+  c.save();
+  c.translate(0, -Math.abs(bob) * 2);
+  if (r.push > 0) c.rotate(Math.min(0.22, r.push));
+  box(c, "#39455f", -28, 28, 56, 14, 7);                  // treads
+  for (let i = 0; i < 4; i++) ball(c, "#8e9bb0", -19 + i * 13, 35, 3.5, 3.5, 0);
+  stroke(c, INK, 8, [[8, -6], [32, -24]]);                // back arm: a metal stick
+  stroke(c, "#93a0ab", 4, [[8, -6], [32, -24]]);
+  ball(c, snow, 0, 8, 30, 24);                            // the big snowball
+  for (const y of [0, 14]) ball(c, "#39455f", -9, y, 3.2, 3.2, 0);
+  ball(c, snow, -2, -34, 21, 19);                         // the head
+  box(c, scarf, -21, -19, 40, 9, 4, 3);                   // scarf
+  box(c, scarf, 6, -15, 9, 20, 3, 3);
+  box(c, "#2b1620", -24, -44, 24, 10, 4, 3);              // visor
+  ball(c, "#ff4040", -15 + Math.sin(r.walk * 2) * 3, -39, 3.5, 3.5, 0);
+  poly(c, "#ff9d3b", [[-18, -31], [-37, -28], [-18, -24]], 3);
+  if (armored) {                                          // ice armor and an ice crown
+    poly(c, "rgba(160,220,255,0.92)", [[-34, 10], [-30, -10], [-14, -14], [0, -8], [16, -14], [32, -6], [34, 16], [24, 30], [-26, 30]]);
+    stroke(c, "rgba(255,255,255,0.8)", 3, [[-22, -2], [-10, 12]]);
+    stroke(c, "rgba(255,255,255,0.8)", 3, [[10, -2], [20, 10]]);
+    for (const x of [-16, -3, 10]) poly(c, "#a8e0ff", [[x - 7, -50], [x, -74], [x + 7, -50]], 3);
+  } else {
+    box(c, "#5d6c8c", -18, -68, 30, 18, 3);               // bucket helmet
+    box(c, "#39455f", -24, -54, 42, 7, 3);
+  }
+  const ax = -24 - punch * 24;                            // front arm, which punches
+  stroke(c, INK, 8, [[-4, -6], [ax, -6]]);
+  stroke(c, "#93a0ab", 4, [[-4, -6], [ax, -6]]);
+  ball(c, scarf, ax - 3, -6, 9, 9, 3);
+  c.restore();
+  if (r.slow > 0) iceOver(c, 36, -60);
+}
+
+// A robot crab: walks sideways on 6 legs and pinches with its big claw.
+function drawCrabRobot(c, kind, r) {
+  const walk = r.punching ? 0 : r.walk * 9, punch = punchOf(r), tough = kind === "tough", armored = armoredNow(r);
+  const shell = tough ? "#3b5a8a" : "#e2734f", shade = tough ? "#263c5e" : "#a94b33";
+  shadow(c, 42);
+  c.save();
+  if (r.push > 0) c.rotate(Math.min(0.22, r.push));
+  const leg = (x, side, phase) => {
+    const lift = Math.max(0, Math.sin(walk + phase)) * 7, knee = [x + side * 16, -2 - lift], foot = [x + side * 22, 40 - lift];
+    stroke(c, INK, 7, [[x, 8], knee, foot]);
+    stroke(c, shade, 3.5, [[x, 8], knee, foot]);
+  };
+  [-20, -12, -4].forEach((x, i) => leg(x, -1, i * 2.1));
+  [12, 20, 28].forEach((x, i) => leg(x, 1, i * 2.1 + 1));
+  ball(c, shade, 40, -8, 11, 9);                          // the small back claw
+  for (const [x, top] of [[-10, -40], [8, -42]]) {        // eyes on stalks
+    stroke(c, INK, 6, [[x, -10], [x - 3, top]]);
+    stroke(c, shade, 2.5, [[x, -10], [x - 3, top]]);
+    ball(c, "#ffe27a", x - 3, top - 4, 7, 7, 3);
+    ball(c, INK, x - 6, top - 4, 3, 3, 0);
+  }
+  ball(c, shell, 4, 4, 36, 22);                           // the body
+  box(c, "rgba(255,255,255,0.3)", -16, -10, 30, 5, 3, 0);
+  for (let i = 0; i < 4; i++) c.fillRect(-14 + i * 7, 10, 4, 6);    // its mouth grill
+  if (armored) {                                          // a sandy shell, covered in barnacles
+    shape(c, "#c9b48a", () => { c.ellipse(4, 0, 38, 24, 0, Math.PI, 0); c.closePath(); });
+    for (const [x, y] of [[-18, -8], [-4, -16], [12, -14], [26, -6], [4, -4]]) ball(c, "#efe4c8", x, y, 5, 4, 2.5);
+  }
+  const ax = -30 - punch * 22, open = punch > 0 ? 0.5 : 0.25;        // the big claw opens and snaps
+  stroke(c, INK, 9, [[-22, 4], [ax + 8, -4]]);
+  stroke(c, shade, 5, [[-22, 4], [ax + 8, -4]]);
+  c.save(); c.translate(ax, -4);
+  c.save(); c.rotate(-open); shape(c, shell, () => { c.ellipse(-10, 0, 15, 8, 0, 0, 7); }); c.restore();
+  c.save(); c.rotate(open); shape(c, shell, () => { c.ellipse(-10, 0, 15, 8, 0, 0, 7); }); c.restore();
+  c.restore();
+  c.restore();
+  if (r.slow > 0) iceOver(c, 44, -34);
+}
+
+// A Gl1TcH robot: dark with neon colors. Now and then it splits into color copies of itself.
+const GLITCH_PAINT = {
+  basic: { metal: "#2f3550", dark: "#1c2033", eye: "#39ff6a", glove: "#ff2bd6", armor: "#6a4cff" },
+  tough: { metal: "#4b2f66", dark: "#2c1a40", eye: "#39ff6a", glove: "#ff2bd6", armor: "#6a4cff" }
+};
+function drawGlitchRobot(c, kind, r) {
+  const t = r.walk + r.punchTimer * 3 + r.x * 2, split = Math.sin(t * 7.3) > 0.82, paint = GLITCH_PAINT[kind];
+  if (split) for (const [dx, metal, dark] of [[-8, "#ff2bd6", "#a0168a"], [8, "#2be8ff", "#168aa0"]]) {
+    c.save(); c.globalAlpha = 0.45; c.translate(dx, 0);
+    drawRobot(c, kind, r, { ...paint, metal, dark, armor: metal });
+    c.restore();
+  }
+  drawRobot(c, kind, r, paint);
+  for (let i = 0; i < 4; i++) {                           // loose pixels floating around it
+    c.fillStyle = i % 2 ? "#39ff6a" : "#ff2bd6";
+    c.fillRect(Math.sin(t * 3 + i * 2.1) * 32, -66 + (t * 20 + i * 23) % 90, 6, 6);
+  }
+  if (split) { c.fillStyle = "rgba(57,255,106,0.6)"; c.fillRect(-34, -50 + (t * 50) % 70, 68, 4); }
+}
+
+// ---- The bosses of Frostbite, Abyss and Gl1TcH. (0, 0) is the middle of each. ----
+
+// A giant robot yeti: white fur, a metal face plate, ice horns and glowing eyes.
+function drawYetiBoss(c, b) {
+  const a = b.attack, getting = a ? 1 - a.t / a.ready : 0, charge = b.shootTimer < 0.6 ? 1 - Math.max(0, b.shootTimer) / 0.6 : 0;
+  const fur = b.angry ? "#dcecff" : "#f4f8ff", shade = b.angry ? "#9cc4e8" : "#c8d6e8", eye = b.angry ? "#ff4040" : "#5fd0ff";
+  const step = Math.sin(b.walk * 6) * 5;
+  const furry = (x, y, rx, ry) => {                       // a ball with tufts of fur around it
+    for (let i = 0; i < 14; i++) { const t = i * Math.PI / 7; ball(c, fur, x + Math.cos(t) * rx, y + Math.sin(t) * ry, 13, 13, 4); }
+    ball(c, fur, x, y, rx, ry, 0);
+  };
+  for (const [x, s] of [[-40, step], [24, -step]]) {      // legs and metal boots
+    box(c, shade, x, 52 + s * 0.3, 34, 46, 12);
+    box(c, "#5d6c8c", x - 4, 88 + s * 0.3, 42, 18, 6);
+  }
+  box(c, shade, 64, -34, 32, 88, 16);                     // back arm
+  ball(c, "#5d6c8c", 80, 62, 19);
+  furry(0, 6, 74, 68);                                    // the body
+  box(c, "#8fa3bf", -38, -8, 70, 58, 12);                 // a metal belly plate, with a glowing core
+  ball(c, eye, -3, 21, 12, 12, 3);
+  ball(c, "#ffffff", -6, 18, 4, 4, 0);
+  for (const [x, y] of [[-30, 0], [24, 0], [-30, 42], [24, 42]]) ball(c, "#5d6c8c", x, y, 3.5, 3.5, 0);
+  for (const x of [-44, 22]) poly(c, "#a8e0ff", [[x - 10, -96], [x - 4, -132], [x + 10, -96]]);     // ice horns
+  furry(-6, -72, 48, 36);                                 // the head
+  box(c, "#5d6c8c", -50, -92, 80, 46, 16);                // face plate
+  for (const x of [-32, 2]) {
+    if (charge) { c.globalAlpha = charge * 0.5; ball(c, eye, x, -74, 16, 14, 0); c.globalAlpha = 1; }
+    ball(c, eye, x, -74, 8, 7, 3);
+  }
+  stroke(c, INK, 6, [[-44, -90], [-22, -82]]);            // angry eyebrows
+  stroke(c, INK, 6, [[12, -90], [-10, -82]]);
+  const mouth = a && a.kind === "freeze" ? getting : 0;   // opens its mouth before the icy breath
+  box(c, "#241325", -30, -62 + 0, 40, 8 + mouth * 14, 4, 3);
+  for (let i = 0; i < 4; i++) box(c, "#f4f6fb", -27 + i * 9, -61, 7, 6, 1, 0);
+  if (mouth) { c.globalAlpha = mouth * 0.7; ball(c, "#d8f4ff", -50, -50, 20 * mouth, 14 * mouth, 0); c.globalAlpha = 1; }
+  // Front arm: raised up when it throws a snowball.
+  const lift = b.last === "snowball" && b.sinceShot < 0.5 ? 1 - b.sinceShot / 0.5 : 0;
+  c.save(); c.translate(-82, -24); c.rotate(lift * 2.2);
+  box(c, shade, -16, -10, 32, 86, 16);
+  ball(c, "#5d6c8c", 0, 78, 19);
+  if (lift > 0.6) drawSnowball(c, 0, 96);
+  c.restore();
+}
+
+// A robot kraken: a big metal head with goggle eyes and 6 waving tentacles.
+function drawKrakenBoss(c, b) {
+  const a = b.attack, getting = a ? 1 - a.t / a.ready : 0, charge = b.shootTimer < 0.6 ? 1 - Math.max(0, b.shootTimer) / 0.6 : 0;
+  const skin = b.angry ? "#c4405a" : "#8a4fc4", dark = b.angry ? "#7a2238" : "#5a2f8a";
+  for (let i = 0; i < 6; i++) {                           // the tentacles
+    const x0 = -60 + i * 24, pts = [];
+    const up = a && a.kind === "slam" && i === 0 ? getting : 0;           // lifts one before it slams
+    for (let k = 0; k <= 8; k++) {
+      const t = k / 8, wave = Math.sin(b.age * 2.5 + i * 1.3 + t * 4) * 16 * t;
+      pts.push([x0 + wave - t * 18 - up * t * 70, 20 + t * (96 + (i % 2) * 10) * (1 - up * 1.9)]);
+    }
+    stroke(c, INK, 22, pts);
+    stroke(c, i % 2 ? dark : skin, 14, pts);
+    for (const k of [3, 5, 7]) ball(c, "#f0c8e8", pts[k][0], pts[k][1], 3.5, 3.5, 0);
+  }
+  const puff = a && a.kind === "ink" ? getting * 0.12 : 0;               // puffs up before squirting ink
+  c.save(); c.scale(1 + puff, 1 + puff);
+  ball(c, skin, 0, -34, 84, 74, 5);                       // the head
+  ball(c, "rgba(255,255,255,0.18)", -16, -72, 40, 20, 0);
+  if (b.angry) for (const x of [-40, 0, 40]) poly(c, "#ff8a9a", [[x - 10, -98 + Math.abs(x) * 0.3], [x, -122 + Math.abs(x) * 0.3], [x + 10, -98 + Math.abs(x) * 0.3]], 3);
+  box(c, "#5d6c8c", -86, -4, 172, 22, 10);                // metal band with rivets
+  for (let i = 0; i < 7; i++) ball(c, "#c3ccd9", -70 + i * 23, 7, 3, 3, 0);
+  for (const x of [-38, 14]) {                            // goggle eyes
+    ball(c, "#5d6c8c", x, -44, 25, 25, 4);
+    ball(c, charge ? "#fff3a0" : "#e8f6ff", x, -44, 17, 17, 3);
+    if (charge) { c.globalAlpha = charge * 0.6; ball(c, "#ffe27a", x, -44, 26, 26, 0); c.globalAlpha = 1; }
+    ball(c, INK, x - 5, -44, 7, 8, 0);
+  }
+  stroke(c, INK, 6, [[-58, -76], [-24, -68]]);
+  stroke(c, INK, 6, [[34, -76], [2, -68]]);
+  box(c, dark, -108, -24, 30, 18, 7);                     // its ink tube
+  c.restore();
+}
+
+// The Gl1TcH: a giant broken computer screen with a pixel face. It flickers and tears.
+function drawGlitchBoss(c, b) {
+  const charge = b.shootTimer < 0.6 ? 1 - Math.max(0, b.shootTimer) / 0.6 : 0;
+  const split = b.blink > 0 || Math.sin(b.age * 5.3) > 0.93, green = b.angry ? "#ff3b4d" : "#39ff6a";
+  if (split) {
+    box(c, "rgba(255,43,214,0.55)", -124, -104, 220, 176, 18, 0);
+    box(c, "rgba(43,232,255,0.55)", -96, -96, 220, 176, 18, 0);
+  }
+  stroke(c, INK, 4, [[-24, -98], [-54, -136]]);           // antennas
+  stroke(c, INK, 4, [[24, -98], [46, -138]]);
+  ball(c, green, -54, -138, 6, 6, 3);
+  ball(c, green, 46, -140, 6, 6, 3);
+  box(c, "#39455f", -28, 70, 56, 30, 4);                  // the stand
+  box(c, "#2b3442", -72, 96, 144, 16, 6);
+  box(c, "#3a3f5c", -110, -100, 220, 176, 18, 5);         // the case
+  box(c, b.angry ? "#2a0610" : "#06180c", -94, -86, 188, 138, 12, 4);    // the screen
+  c.fillStyle = green;
+  const px = (x, y, w, h) => c.fillRect(x, y, w, h);
+  for (const x of [-60, 14]) {                            // pixel eyes: squares, or X's when it's angry
+    if (b.angry) for (let i = 0; i < 5; i++) { px(x + i * 8, -66 + i * 8, 8, 8); px(x + 32 - i * 8, -66 + i * 8, 8, 8); }
+    else { px(x, -66, 40, 34); c.fillStyle = "#06180c"; px(x + 6 + Math.sin(b.age) * 4, -56, 14, 14); c.fillStyle = green; }
+  }
+  for (let i = 0; i < 8; i++) px(-62 + i * 16, -14 + (i % 2) * 10, 14, 8);            // zigzag mouth
+  if (charge) {                                           // a loading bar before it attacks
+    c.strokeStyle = green; c.lineWidth = 2; c.strokeRect(-70, 24, 140, 12);
+    px(-68, 26, 136 * charge, 8);
+  }
+  c.fillStyle = "rgba(0,0,0,0.28)";                       // scan lines
+  for (let y = -84; y < 50; y += 6) px(-92, y, 184, 2);
+  for (const x of [60, 80]) ball(c, "#5d6c8c", x, 63, 5, 5, 2);
+  if (split) for (let i = 0; i < 4; i++) {                // torn strips
+    c.globalAlpha = 0.75;
+    c.fillStyle = ["#39ff6a", "#ff2bd6", "#2be8ff", "#ffffff"][i];
+    px(-130 + Math.random() * 50, -100 + Math.random() * 180, 110 + Math.random() * 130, 4 + Math.random() * 8);
+    c.globalAlpha = 1;
+  }
+}
+
+// ---- Their attacks ----
+
+function drawSnowball(c, x = 0, y = 0) {
+  ball(c, "#f4f8ff", x, y, 15, 14, 4);
+  ball(c, "#c8dcf0", x + 4, y + 4, 7, 5, 0);
+}
+function drawIcicle(c) {
+  poly(c, "#bfeaff", [[-11, -26], [11, -26], [0, 24]], 3);
+  stroke(c, "#ffffff", 3, [[-4, -20], [0, 8]]);
+}
+function drawPixelBlock(c, age) {
+  const blink = Math.floor(age * 10) % 2;
+  box(c, blink ? "#39ff6a" : "#ff2bd6", -15, -15, 30, 30, 2, 3);
+  box(c, blink ? "#ff2bd6" : "#2be8ff", -7, -7, 14, 14, 1, 0);
+}
+function drawPixelBolt(c, age) {
+  c.rotate(Math.floor(age * 8) * Math.PI / 4);
+  box(c, Math.floor(age * 12) % 2 ? "#39ff6a" : "#2be8ff", -9, -9, 18, 18, 1, 3);
+}
+function drawBubble(c, age) {
+  const wob = 1 + Math.sin(age * 9) * 0.06;
+  c.scale(wob, 2 - wob);
+  ball(c, "rgba(170,235,255,0.35)", 0, 0, 16, 16, 3);
+  ball(c, "rgba(255,255,255,0.85)", -6, -6, 4, 3, 0);
+}
+// A snowbot being built, or a robot being pasted: they turn into robots when t reaches 0.
+function drawSnowPile(c, t) {
+  const grow = 1 - Math.min(1, t / 3);
+  ball(c, "#f4f8ff", 0, 28, 26, 14 + grow * 8, 4);
+  if (grow > 0.4) ball(c, "#f4f8ff", -2, 2 - grow * 10, 12 + grow * 6, 11 + grow * 6, 4);
+}
+function drawCopyBox(c, t) {
+  c.setLineDash([8, 6]); c.lineDashOffset = -t * 40;
+  c.strokeStyle = "#39ff6a"; c.lineWidth = 4;
+  c.strokeRect(-30, -66, 60, 108);
+  c.setLineDash([]);
+  c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 20);
+  c.fillStyle = "#39ff6a"; c.font = "bold 16px monospace"; c.textAlign = "center"; c.textBaseline = "middle";
+  c.fillText("PASTE", 0, -10);
+  c.globalAlpha = 1;
+}
+
+// Shooters that can't shoot: frozen in ice, covered in ink, in a bubble, or lagging.
+function drawIced(c) {
+  c.fillStyle = "rgba(170,225,255,0.5)";
+  c.beginPath(); c.roundRect(-40, -56, 80, 98, 10); c.fill();
+  c.strokeStyle = "rgba(255,255,255,0.9)"; c.lineWidth = 3; c.stroke();
+  stroke(c, "rgba(255,255,255,0.8)", 4, [[-28, -44], [-14, -30]]);
+}
+function drawInked(c) {
+  for (const [x, y, r] of [[-12, -22, 20], [12, -10, 16], [-4, 6, 13], [20, -30, 9], [-26, 0, 8]]) ball(c, "rgba(30,14,48,0.88)", x, y, r, r * 0.9, 0);
+  for (const x of [-16, 8]) { c.fillStyle = "rgba(30,14,48,0.88)"; c.fillRect(x, 0, 6, 22 + (x & 7)); }
+}
+function drawBubbled(c, time) {
+  const wob = 1 + Math.sin(time * 6) * 0.04;
+  c.scale(wob, 2 - wob);
+  ball(c, "rgba(170,235,255,0.3)", 0, -8, 50, 52, 3);
+  ball(c, "rgba(255,255,255,0.8)", -22, -36, 10, 6, 0);
+}
+function drawLag(c, time) {
+  for (let i = 0; i < 8; i++) {                           // a loading circle above it
+    const a = i * Math.PI / 4;
+    c.globalAlpha = ((i - Math.floor(time * 10)) % 8 + 8) % 8 / 8;
+    ball(c, "#39ff6a", Math.cos(a) * 16, -66 + Math.sin(a) * 16, 4, 4, 0);
+  }
+  c.globalAlpha = 1;
+  c.fillStyle = "#39ff6a"; c.font = "bold 18px monospace"; c.textAlign = "center"; c.textBaseline = "middle";
+  c.fillText("LAG", 0, -2);
+}
+// The kraken's tentacle, lying along a row: from (0, 0) to the left, `long` wide.
+function drawTentacle(c, long, fade) {
+  const pts = [];
+  for (let k = 0; k <= 12; k++) pts.push([-long * k / 12, Math.sin(k * 1.3) * 10 * (k / 12)]);
+  c.globalAlpha = fade;
+  stroke(c, INK, 34, pts);
+  stroke(c, "#8a4fc4", 24, pts);
+  for (let k = 1; k < 12; k += 2) ball(c, "#f0c8e8", pts[k][0], pts[k][1] + 6, 5, 4, 0);
+  c.globalAlpha = 1;
 }

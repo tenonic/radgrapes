@@ -126,6 +126,126 @@ function createRenderer(canvas) {
     b.fillStyle = "#5a3a6e"; b.fillRect(0, 136, WIDTH, 3);
   }
 
+  // The doors on the left (what you protect) and where the robots come from on the right.
+  function sides(b, door, glass, line, hole) {
+    for (let row = 0; row < ROWS; row++) {
+      const y = BOARD_Y + (row + 0.5) * CELL;
+      b.fillStyle = door; b.beginPath(); b.roundRect(46, y - 47, 92, CELL - 26, 8); b.fill();
+      b.fillStyle = glass; b.beginPath(); b.roundRect(54, y - 39, 76, CELL - 42, 5); b.fill();
+      b.fillStyle = line; b.fillRect(90, y - 39, 4, CELL - 42);
+      hole(y, row);
+    }
+  }
+  function squares(b, paint) {
+    for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) {
+      const [x, y] = toScreen(col, row);
+      paint(x, y, (row + col) % 2, row, col);
+    }
+  }
+  function topBar(b, fill, line) {
+    b.fillStyle = fill; b.fillRect(0, 0, WIDTH, 138);
+    b.fillStyle = line; b.fillRect(0, 136, WIDTH, 3);
+  }
+
+  // Frostbite: an ice platform in a snowy night, with igloo doors and ice caves.
+  function drawIce(b) {
+    const sky = b.createLinearGradient(0, 0, 0, HEIGHT);
+    sky.addColorStop(0, "#1b2f5a"); sky.addColorStop(1, "#5a86b8");
+    b.fillStyle = sky; b.fillRect(0, 0, WIDTH, HEIGHT);
+    b.fillStyle = "#dceaf7";                          // snowy hills behind the platform
+    b.beginPath(); b.moveTo(0, 700);
+    for (let x = 0; x <= WIDTH; x += 80) b.lineTo(x, 610 - Math.sin(x / 140) * 40 - (x % 160 ? 0 : 20));
+    b.lineTo(WIDTH, HEIGHT); b.lineTo(0, HEIGHT); b.fill();
+    b.fillStyle = "#9cc0e0";
+    b.beginPath(); b.roundRect(BOARD_X - 10, BOARD_Y - 10, BOARD_W + 20, BOARD_H + 26, 12); b.fill();
+    squares(b, (x, y, light) => {
+      b.fillStyle = light ? "#cfe8fa" : "#b5d8f2";
+      b.beginPath(); b.roundRect(x + 2, y + 2, CELL - 4, CELL - 4, 9); b.fill();
+      b.strokeStyle = "rgba(255,255,255,0.7)"; b.lineWidth = 3;
+      b.beginPath(); b.moveTo(x + 18, y + 22); b.lineTo(x + 40, y + 14); b.stroke();
+      b.strokeStyle = "rgba(120,170,215,0.6)"; b.lineWidth = 2;
+      b.beginPath(); b.moveTo(x + CELL - 30, y + CELL - 16); b.lineTo(x + CELL - 50, y + CELL - 40); b.lineTo(x + CELL - 34, y + CELL - 56); b.stroke();
+    });
+    sides(b, "#e8f2fc", "#7fd4ff", "#4aa8d8", (y, row) => {
+      b.fillStyle = "#e8f2fc"; b.beginPath(); b.ellipse(1212, y + 6, 58, 54, 0, Math.PI, 0); b.lineTo(1270, y + 60); b.lineTo(1154, y + 60); b.fill();
+      b.fillStyle = "#1b2f5a"; b.beginPath(); b.ellipse(1212, y + 14, 38, 40, 0, Math.PI, 0); b.lineTo(1250, y + 54); b.lineTo(1174, y + 54); b.fill();
+      for (const dx of [-30, -12, 8, 26]) { b.fillStyle = "#bfeaff"; b.beginPath(); b.moveTo(1212 + dx - 6, y - 30 + Math.abs(dx) * 0.4); b.lineTo(1212 + dx, y - 6 + (row * 5 + dx) % 9); b.lineTo(1212 + dx + 6, y - 30 + Math.abs(dx) * 0.4); b.fill(); }
+    });
+    b.fillStyle = "#ffffff";                          // snowflakes
+    for (let i = 0; i < 120; i++) { b.globalAlpha = 0.3 + Math.random() * 0.6; b.beginPath(); b.arc(Math.random() * WIDTH, 140 + Math.random() * 580, 1 + Math.random() * 2.5, 0, 7); b.fill(); }
+    b.globalAlpha = 1;
+    topBar(b, "#12203f", "#7fb8e8");
+  }
+
+  // Abyss: deep under the sea, with light coming down, seaweed, bubbles and dark caves.
+  function drawSea(b) {
+    const water = b.createLinearGradient(0, 0, 0, HEIGHT);
+    water.addColorStop(0, "#0f5a7a"); water.addColorStop(1, "#04182e");
+    b.fillStyle = water; b.fillRect(0, 0, WIDTH, HEIGHT);
+    for (let i = 0; i < 6; i++) {                     // light from above
+      b.fillStyle = "rgba(160,230,255,0.07)";
+      b.beginPath(); b.moveTo(80 + i * 230, 138); b.lineTo(160 + i * 230, 138); b.lineTo(30 + i * 230, HEIGHT); b.lineTo(-60 + i * 230, HEIGHT); b.fill();
+    }
+    for (let i = 0; i < 9; i++) {                     // seaweed
+      const x = 20 + i * 150 + (i % 2) * 40;
+      b.strokeStyle = i % 2 ? "#1f7a4a" : "#2a9a5a"; b.lineWidth = 9; b.lineCap = "round";
+      b.beginPath(); b.moveTo(x, HEIGHT); for (let k = 1; k <= 6; k++) b.lineTo(x + Math.sin(k * 1.4 + i) * 12, HEIGHT - k * 18); b.stroke();
+    }
+    b.fillStyle = "#1a2a3a";
+    b.beginPath(); b.roundRect(BOARD_X - 10, BOARD_Y - 10, BOARD_W + 20, BOARD_H + 26, 10); b.fill();
+    squares(b, (x, y, light, row, col) => {
+      b.fillStyle = light ? "#c9b48a" : "#b49e74";    // sandy tiles
+      b.beginPath(); b.roundRect(x + 2, y + 2, CELL - 4, CELL - 4, 8); b.fill();
+      b.fillStyle = "rgba(255,255,255,0.18)";
+      for (let i = 0; i < 3; i++) { b.beginPath(); b.arc(x + 20 + (col * 31 + i * 37) % 80, y + 24 + (row * 19 + i * 29) % 70, 3, 0, 7); b.fill(); }
+      if ((row * 3 + col) % 5 === 0) { b.fillStyle = "#e87a9a"; b.beginPath(); b.arc(x + CELL - 22, y + CELL - 18, 6, 0, 7); b.fill(); }
+    });
+    sides(b, "#2b3a4a", "#ffcf5a", "#e09a35", (y, row) => {
+      b.fillStyle = "#16222e"; b.beginPath(); b.ellipse(1212, y, 56, 58, 0, 0, 7); b.fill();
+      b.fillStyle = "#03080e"; b.beginPath(); b.ellipse(1212, y + 4, 42, 46, 0, 0, 7); b.fill();
+      b.fillStyle = "#ffe27a";
+      for (const dx of [-10, 6]) { b.beginPath(); b.arc(1212 + dx + (row % 2) * 8, y - 4 + row * 3, 3.5, 0, 7); b.fill(); }
+    });
+    b.strokeStyle = "rgba(200,240,255,0.5)"; b.lineWidth = 2;  // bubbles
+    for (let i = 0; i < 40; i++) { b.beginPath(); b.arc(Math.random() * WIDTH, 150 + Math.random() * 560, 2 + Math.random() * 6, 0, 7); b.stroke(); }
+    topBar(b, "#062236", "#2aa8b8");
+  }
+
+  // Gl1TcH: a broken computer world. Neon lines, broken squares and windows full of errors.
+  function drawGlitch(b) {
+    b.fillStyle = "#07070f"; b.fillRect(0, 0, WIDTH, HEIGHT);
+    b.strokeStyle = "rgba(57,255,106,0.12)"; b.lineWidth = 1;
+    for (let x = 0; x < WIDTH; x += 32) { b.beginPath(); b.moveTo(x, 138); b.lineTo(x, HEIGHT); b.stroke(); }
+    for (let y = 138; y < HEIGHT; y += 32) { b.beginPath(); b.moveTo(0, y); b.lineTo(WIDTH, y); b.stroke(); }
+    for (let i = 0; i < 18; i++) {                    // glitch bars
+      b.fillStyle = ["rgba(255,43,214,0.35)", "rgba(43,232,255,0.35)", "rgba(57,255,106,0.3)"][i % 3];
+      b.fillRect(Math.random() * WIDTH, 140 + Math.random() * 580, 40 + Math.random() * 200, 2 + Math.random() * 6);
+    }
+    b.fillStyle = "#000000";
+    b.beginPath(); b.roundRect(BOARD_X - 10, BOARD_Y - 10, BOARD_W + 20, BOARD_H + 26, 4); b.fill();
+    squares(b, (x, y, light, row, col) => {
+      b.fillStyle = light ? "#1a1d33" : "#141628";
+      b.fillRect(x + 2, y + 2, CELL - 4, CELL - 4);
+      b.strokeStyle = light ? "rgba(57,255,106,0.55)" : "rgba(43,232,255,0.45)"; b.lineWidth = 2;
+      b.strokeRect(x + 5, y + 5, CELL - 10, CELL - 10);
+      if ((row * 5 + col * 3) % 7 === 2) for (let i = 0; i < 6; i++) {     // broken squares: loose pixels
+        b.fillStyle = ["#ff2bd6", "#39ff6a", "#2be8ff"][i % 3];
+        b.fillRect(x + 10 + (i * 37 + col * 11) % 90, y + 10 + (i * 23 + row * 17) % 90, 8, 8);
+      }
+    });
+    sides(b, "#1a1d33", "#39ff6a", "#1c8a3e", (y, row) => {
+      b.fillStyle = "#1a1d33"; b.fillRect(1160, y - 52, 104, 104);              // error windows
+      b.fillStyle = "#2b2bd6"; b.fillRect(1166, y - 46, 92, 16);
+      b.fillStyle = "#ffffff"; b.font = "bold 12px monospace"; b.textAlign = "center"; b.textBaseline = "middle";
+      b.fillText("ERROR", 1212, y - 38);
+      for (let i = 0; i < 70; i++) {                  // static
+        b.fillStyle = Math.random() < 0.5 ? "#555a70" : "#c8ccd8";
+        b.fillRect(1166 + Math.random() * 88, y - 26 + Math.random() * 70, 4, 4);
+      }
+    });
+    topBar(b, "#0b0b18", "#39ff6a");
+  }
+
   // Everything that never moves is drawn once and kept.
   function drawBackground() {
     background = document.createElement("canvas");
@@ -135,6 +255,9 @@ function createRenderer(canvas) {
     b.scale(scale, scale);
     if (look === "space") return drawSpace(b);
     if (look === "lair") return drawLair(b);
+    if (look === "ice") return drawIce(b);
+    if (look === "sea") return drawSea(b);
+    if (look === "glitch") return drawGlitch(b);
     b.fillStyle = "#18233d";
     b.fillRect(0, 0, WIDTH, HEIGHT);
     // Circuit lines on the floor around the platform.
@@ -212,7 +335,7 @@ function createRenderer(canvas) {
       const part = game.boss.health / game.boss.def.health;
       text("BOSS", BOARD_X + 34, 698, 24, "#ff7b6b", "center", 6);
       c.fillStyle = INK; c.beginPath(); c.roundRect(BOARD_X + 76, 686, BOARD_W - 80, 24, 8); c.fill();
-      if (part > 0) { c.fillStyle = game.boss.angry ? "#ff4d4d" : ({ star: "#ffcf3f", spider: "#9b5cd6" }[game.boss.def.kind] || "#b07cff"); c.beginPath(); c.roundRect(BOARD_X + 80, 690, (BOARD_W - 88) * part, 16, 5); c.fill(); }
+      if (part > 0) { c.fillStyle = game.boss.angry ? "#ff4d4d" : ({ star: "#ffcf3f", spider: "#9b5cd6", yeti: "#7fd4ff", kraken: "#25b8a8", glitch: "#39e86a" }[game.boss.def.kind] || "#b07cff"); c.beginPath(); c.roundRect(BOARD_X + 80, 690, (BOARD_W - 88) * part, 16, 5); c.fill(); }
     }
 
     text(levelName(game.level), 1200, 38, game.level >= ARENA_SIZE ? 18 : 25, "#ffffff");
@@ -246,13 +369,13 @@ function createRenderer(canvas) {
 
     // The star boss warns before it attacks: a red row before it rams, and glowing spots where stars will fall.
     const attack = game.boss && game.boss.attack;
-    if (attack && attack.kind === "dash" && attack.stage === "warn") {
+    if (attack && (attack.kind === "dash" || attack.kind === "slam") && attack.stage === "warn") {
       const [x, y] = toScreen(0, attack.row);
       c.fillStyle = `rgba(255,60,60,${0.18 + 0.14 * Math.sin(ui.time * 25)})`;
       c.beginPath(); c.roundRect(x + 2, y + 2, BOARD_W - 4, CELL - 4, 8); c.fill();
     }
     for (const m of game.marks) at(m.col + 0.5, m.row + 0.45, k, () => {
-      c.strokeStyle = `rgba(255,215,80,${0.5 + 0.4 * Math.sin(ui.time * 20)})`; c.lineWidth = 5;
+      c.strokeStyle = `rgba(${{ icicle: "150,225,255", pixel: "57,255,106" }[m.look] || "255,215,80"},${0.5 + 0.4 * Math.sin(ui.time * 20)})`; c.lineWidth = 5;
       c.beginPath(); c.arc(0, 0, 44 - m.t * 10, 0, 7); c.stroke();
     });
 
@@ -282,7 +405,7 @@ function createRenderer(canvas) {
           if (s.stun > 0) c.filter = "grayscale(0.8)";
           drawShooter(c, s.kind, s, blocked);
           c.filter = "none";
-          if (s.stun > 0) (s.webbed ? drawWebbed : drawDizzy)(c, ui.time);
+          if (s.stun > 0) ({ web: drawWebbed, ice: drawIced, ink: drawInked, bubble: drawBubbled, lag: drawLag }[s.stunLook] || drawDizzy)(c, ui.time);
         });
         const left = s.health / SHOOTERS[s.kind].health;
         if (left < 1) at(s.col + 0.5, row + 0.93, k, () => {
@@ -292,19 +415,19 @@ function createRenderer(canvas) {
       }
       for (const r of game.robots) if (r.row === row) {
         const high = r.fall ? (r.fall / ROBOT_FALL) ** 0.6 * 0.75 : 0;      // still dropping out of the boss
-        at(r.x, row + 0.53 - high, k * 0.95, () => { flash(r.hurt); (arenaOf(game.level).look === "lair" ? drawSpiderRobot : drawRobot)(c, r.kind, r); });
+        at(r.x, row + 0.53 - high, k * 0.95, () => { flash(r.hurt); ({ lair: drawSpiderRobot, ice: drawSnowRobot, sea: drawCrabRobot, glitch: drawGlitchRobot }[arenaOf(game.level).look] || drawRobot)(c, r.kind, r); });
       }
     }
 
     if (game.boss) {
       const b = game.boss, shake = b.dying ? (Math.random() - 0.5) * 0.1 : 0;
       const m = game.bossCenter(), y = m.y + Math.sin(b.age * 2) * 0.03 + (b.dying ? (2 - b.dying) * 0.15 : 0);
-      at(m.x + shake, y, k, () => { if (b.dying) c.rotate((2 - b.dying) * 0.12); flash(b.hurt); ({ star: drawStarBoss, spider: drawSpiderBoss, factory: drawBoss }[b.def.kind])(c, b); });
+      at(m.x + shake, y, k, () => { if (b.dying) c.rotate((2 - b.dying) * 0.12); flash(b.hurt); ({ star: drawStarBoss, spider: drawSpiderBoss, factory: drawBoss, yeti: drawYetiBoss, kraken: drawKrakenBoss, glitch: drawGlitchBoss }[b.def.kind])(c, b); });
     }
     for (const r of game.rings) at(r.x, r.y, k, () => {
       const t = r.age / 0.45;
       c.globalAlpha = 1 - t;
-      c.strokeStyle = "#ffe27a"; c.lineWidth = 26 * (1 - t) + 4;
+      c.strokeStyle = r.color || "#ffe27a"; c.lineWidth = 26 * (1 - t) + 4;
       c.beginPath(); c.arc(0, 0, r.size * 100 * Math.sqrt(t), 0, 7); c.stroke();
       c.globalAlpha = 1;
     });
@@ -322,12 +445,13 @@ function createRenderer(canvas) {
         for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 2); c.beginPath(); c.moveTo(16, 0); c.lineTo(42, 0); c.stroke(); }
       });
     }
-    for (const e of game.eggs) at(e.x, e.row + 0.5, k, () => drawEgg(c, e.t));
+    for (const e of game.eggs) at(e.x, e.row + 0.5, k, () => ({ snow: drawSnowPile, copy: drawCopyBox }[e.look] || drawEgg)(c, e.t));
+    for (const s of game.slams) at(COLS + 0.3, s.row + 0.5, k, () => drawTentacle(c, (COLS + 0.3 - KRAKEN_BOSS.slamTo) * 100 * Math.min(1, s.age / 0.12), 1 - Math.max(0, s.age - 0.3) / 0.2));
     for (const goo of game.globs) {
       const t = goo.age / goo.time, x = goo.fromX + (goo.col + 0.5 - goo.fromX) * t, y = goo.fromY + (goo.row + 0.45 - goo.fromY) * t - Math.sin(t * Math.PI) * 1.6;
-      at(x, y, k, () => drawGoo(c));
+      at(x, y, k, () => goo.look === "snow" ? drawSnowball(c) : drawGoo(c));
     }
-    for (const b of game.bolts) if (b.star) at(b.x, b.y, k, () => (b.web ? drawWebBall : drawBossStar)(c, b.age));
+    for (const b of game.bolts) if (b.star) at(b.x, b.y, k, () => ({ web: drawWebBall, bubble: drawBubble, pixel: drawPixelBolt }[b.look] || drawBossStar)(c, b.age));
     else at(b.x, b.row + 0.45, k, () => {
       for (const [w, color] of [[18, "rgba(255,60,85,0.35)"], [10, "#ff3d55"], [4, "#ffe3e6"]]) stroke(c, color, w, [[-20, 0], [16, 0]]);
     });
@@ -387,11 +511,25 @@ function createRenderer(canvas) {
   function drawButton(b, hover) {
     const lift = hover ? 3 : 0, middle = b.x + b.w / 2, y = b.y - lift;
     c.fillStyle = INK; c.beginPath(); c.roundRect(b.x - 3, b.y + 2, b.w + 6, b.h + 6, 14); c.fill();     // the edge below
-    c.fillStyle = b.spider ? (hover ? "#b47ff0" : "#9b5cd6") : b.space ? (hover ? "#ff8fc4" : "#ff5fa8") : b.main ? (hover ? "#ffe27a" : "#ffcf5a") : hover ? "#5b7cc4" : "#3d5c96";
+    c.fillStyle = b.colors ? b.colors[hover ? 1 : 0] : b.main ? (hover ? "#ffe27a" : "#ffcf5a") : hover ? "#5b7cc4" : "#3d5c96";
     c.beginPath(); c.roundRect(b.x, y, b.w, b.h, 12); c.fill();
     c.strokeStyle = INK; c.lineWidth = 4; c.stroke();
     text(b.label, middle, y + b.h / 2 + 1, b.h > 60 ? 54 : 25, b.main ? INK : "#ffffff");
     if (b.note) text(b.note, middle, y + b.h - 17, 17, "#c22f3d");
+  }
+
+  // The Gl1TcH arena tears now and then: strips of the screen jump sideways for a moment.
+  let tearFor = 0, nextTear = 3;
+  function tear() {
+    if (tearFor <= 0 && (nextTear -= 1 / 60) > 0) return;
+    if (tearFor <= 0) { tearFor = 0.12; nextTear = 2 + Math.random() * 4; }
+    tearFor -= 1 / 60;
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+    for (let i = 0; i < 3; i++) {
+      const y = Math.random() * canvas.height, h = (6 + Math.random() * 24) * scale, dx = (Math.random() - 0.5) * 50 * scale;
+      c.drawImage(canvas, 0, y, canvas.width, h, dx, y, canvas.width, h);
+    }
+    c.restore();
   }
 
   function drawPieces(dt) {
@@ -432,10 +570,14 @@ function createRenderer(canvas) {
       drawPieces(dt);
       drawTop(game, ui);
       // The star boss's falling stars, over the top bar, so they can be seen coming.
-      for (const m of game.marks) at(m.col + 0.5, m.row + 0.45 - m.t * 3, CELL / 100, () => { c.scale(1.6, 1.6); drawBossStar(c, ui.time); });
+      for (const m of game.marks) at(m.col + 0.5, m.row + 0.45 - m.t * 3, CELL / 100, () => { c.scale(1.6, 1.6); ({ icicle: drawIcicle, pixel: drawPixelBlock }[m.look] || drawBossStar)(c, ui.time); });
       drawDrops(game, ui);
       drawHammerInHand(ui);
 
+      if (look === "glitch" && !ui.overlay) tear();
+      if (ui.inkout > 0) {                           // the kraken's ink
+        c.fillStyle = `rgba(20,8,36,${Math.min(0.75, ui.inkout * 1.5)})`; c.fillRect(0, 0, WIDTH, HEIGHT);
+      }
       if (ui.whiteout > 0) {                         // the star boss's flash
         c.fillStyle = `rgba(255,255,240,${ui.whiteout * 2})`; c.fillRect(0, 0, WIDTH, HEIGHT);
       }
@@ -451,7 +593,7 @@ function createRenderer(canvas) {
         if (o.castY) SHOOTER_ORDER.forEach((kind, i) => {
           c.save(); c.translate(WIDTH / 2 + (i - (SHOOTER_ORDER.length - 1) / 2) * Math.min(125, 1200 / SHOOTER_ORDER.length), o.castY); c.scale(1.1, 1.1); drawShooter(c, kind, IDLE); c.restore();
         });
-        for (const l of o.labels || []) text(l.text, WIDTH / 2, l.y, 26, "#ffffff");
+        for (const l of o.labels || []) text(l.text, l.x || WIDTH / 2, l.y, 26, "#ffffff");
         (o.lines || []).forEach((line, i) => text(line, WIDTH / 2, o.linesY + i * 46, i ? 22 : 30, i ? "#b9c7ea" : "#ffffff"));
         if (o.show) { c.save(); c.translate(WIDTH / 2, o.showY); c.scale(2, 2); drawShooter(c, o.show, { ...IDLE, age: ui.time }); c.restore(); }
         if (o.code !== undefined) {                   // the box where the code is typed

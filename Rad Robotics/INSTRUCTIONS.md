@@ -47,6 +47,7 @@ Instructions for the game, recorded in the order they were given.
 - The Supernova star was too hard. Give it 1.3 times less health.
 - Add another arena called "Violence". Its enemies look like robot spiders, with exactly the same speed and attacks as the regular robots. The armored spider is blackish-purple. Its boss looks like a giant version of the main spider. (The user let Claude choose the boss's attacks.)
 - The Violence arena doesn't need unlocking: it shows up just by pressing Play.
+- Add 3 more arenas. One of them is called "Gl1TcH". (The user let Claude choose the other two and everything else about them.)
 
 ## Tech and running
 
@@ -83,5 +84,10 @@ Instructions for the game, recorded in the order they were given.
   - Stomp: it lifts its front legs, then stomps every shooter within 2.5 squares in its rows.
   - Goo: a blob flies in an arc and splashes a shooter and the ones next to it.
   - Spiders also keep coming out of the tunnels. At half health it gets red spikes and does everything faster.
+- The 3 newest arenas (choices by Claude, which the user can change): Frostbite, Abyss and Gl1TcH, after Violence. Like Violence, they show up just by pressing Play. Each has 5 levels with the same waves as Violence, and its robots have the same speed and attacks as the regular ones; only their look changes. Each boss can also be picked from Boss Fight. Like the giant spider, each boss takes turns with 4 attacks, robots keep coming during the fight, and at half health it gets angry and does everything faster.
+  - Frostbite: an ice platform on a snowy night, with igloo doors and ice caves. The enemies are snowbots (robot snowmen on treads, with bucket helmets and carrot noses); the armored ones wear ice armor. The boss, the Ice Yeti, has: Snowball (it splashes a shooter and the ones next to it), Icy Breath (shooters in its rows are frozen for 3 seconds), Icicles (they fall on 3 shooters) and Snowbots (it builds 2 new ones).
+  - Abyss: deep under the sea, on sandy tiles, with seaweed, bubbles and dark caves. The enemies are robot crabs; the armored ones are blue with a barnacle shell. The boss, the Robo Kraken, has: Tentacle Slam (a row flashes red, then a tentacle hits every shooter in it from column 3 on), Ink (the screen goes dark and shooters in its rows can't shoot for 3 seconds), Bubble (traps one shooter for 4 seconds) and Whirlpool (hits every shooter within 3 squares).
+  - Gl1TcH: a broken computer world with neon lines, broken squares and error windows, and the screen tears now and then. The enemies are dark neon robots that split into color copies. The boss, The Gl1TcH, is a giant broken computer screen with a pixel face. It jumps between rows instead of moving. It has: Pixel Rain (on 4 shooters), LAG (3 shooters anywhere freeze for 3 seconds), Copy-Paste (it copies 2 robots that are on the platform) and Pixel Beam (a row of 6 pixels at one shooter).
+  - The level picker shows the arenas in two columns.
 - Boss music: "Full Power", an original song, 190 BPM. It plays higher and with faster drums when the boss is angry.
 - Music (`src/music.js`): "Bolts and Bounces", an original song. D minor, 168 BPM, fast, bouncy and goofy: oom-pah tuba, marimba, a toy-like lead, robot bleeps and slide whistles. It starts again with each level, waits while paused, stops on a win or loss, and gets extra drums during the big wave. M turns music and sounds off.
