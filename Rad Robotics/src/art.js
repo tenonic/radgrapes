@@ -360,6 +360,24 @@ SHOOTER_ART.flame = (c, s) => {
 };
 
 // Royal: a small purple robot with a crown and three cannons, one for each row it covers.
+// Hopper: a green shooter on a big spring. It squashes down just before it jumps.
+SHOOTER_ART.hopper = (c, s) => {
+  const up = s.hop > 0 ? Math.sin((1 - s.hop / HOP_TIME) * Math.PI) * 55 : 0;     // how high it is
+  const squash = s.hop > 0 && up < 8 ? 0.8 : 1;
+  box(c, "#39455f", -24, 31, 48, 11, 5);                  // the base
+  const top = 18 - up;
+  stroke(c, "#ffcf3f", 5, [[-10, 31], [10, 26], [-10, 21 - up * 0.3], [10, top + 4]].map(([x, y]) => [x, Math.min(y, 31)]));     // the spring
+  c.save(); c.translate(0, -up); c.scale(1, squash);
+  box(c, "#2f9e5a", -14, 8, 28, 16, 5);
+  barrel(c, 16, -6, 36, 16, recoil(s), "#c9ffd9");
+  ball(c, "#4fd07a", -2, -10, 30, 28);
+  eyes(c, -4, -13);
+  c.beginPath(); c.arc(6, -2, 7, 0.2, Math.PI - 0.2); c.strokeStyle = INK; c.lineWidth = 3; c.stroke();
+  for (const x of [-16, 12]) stroke(c, "#6d7fa6", 3, [[x, -36], [x - 2, -46]]);      // two springy antennas
+  for (const x of [-18, 10]) ball(c, "#c9ffd9", x, -48, 4.5, 4.5, 3);
+  c.restore();
+};
+
 SHOOTER_ART.royal = (c, s) => {
   stand(c, "#b8901f");
   c.save(); c.translate(-recoil(s), 0);
@@ -1307,22 +1325,5 @@ function drawRobotExtras(c, r, time) {
   }
   if (r.kind === "jumper") {                              // springs on its feet
     for (const x of [-10, 10]) stroke(c, "#ffcf3f", 3.5, [[x - 6, 42], [x + 6, 45], [x - 6, 48], [x + 6, 51], [x - 6, 54]]);
-  }
-  if (r.kind === "healer") {                              // a green cross floating over its head
-    c.save();
-    c.translate(0, -96 + Math.sin(time * 3) * 4);
-    box(c, "#ffffff", -13, -13, 26, 26, 6, 3);
-    box(c, "#3fcf5c", -4, -10, 8, 20, 1, 0);
-    box(c, "#3fcf5c", -10, -4, 20, 8, 1, 0);
-    c.restore();
-  }
-  if (r.healGlow > 0) {                                   // just got fixed: a green glow and a rising +
-    c.globalAlpha = Math.min(1, r.healGlow / 0.3);
-    c.fillStyle = "rgba(90,255,120,0.25)";
-    c.beginPath(); c.ellipse(0, -10, 46, 58, 0, 0, 7); c.fill();
-    const up = (0.6 - r.healGlow) * 60;
-    box(c, "#5aff78", -4, -86 - up, 8, 22, 2, 2);
-    box(c, "#5aff78", -11, -79 - up, 22, 8, 2, 2);
-    c.globalAlpha = 1;
   }
 }

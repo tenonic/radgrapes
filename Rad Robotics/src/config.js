@@ -37,10 +37,12 @@ const SHOOTERS = {
   glitch:   { name: "Glitch",   cost: 250, health: 300, every: 6,   damage: 60, zapBack: 3 },      // zaps the robot 3 squares back (full damage only on bosses)
   catapult: { name: "Catapult", cost: 225, health: 300, every: 3,   damage: 60, lobTime: 0.8 },    // lobs a coconut over everything
   flame:    { name: "Flame",    cost: 300, health: 350, every: 0.3, damage: 8, reach: 2.5 },      // burns every robot close in front of it
-  royal:    { name: "Royal",    cost: 500, health: 600, every: 1.5, damage: SHOT_DAMAGE * 2 }      // fires in its row and the rows next to it
+  royal:    { name: "Royal",    cost: 500, health: 600, every: 1.5, damage: SHOT_DAMAGE * 2 },     // fires in its row and the rows next to it
+  hopper:   { name: "Hopper",   cost: 250, health: 300, every: 1.5, damage: 30, hops: 2.5 }    // jumps over attacks, then can jump again 2.5 seconds later
 };
+const HOP_TIME = 0.5;             // how long the Hopper is in the air
 // Which shooter each boss gives when it's beaten. Not saved: they're gone when the game is closed.
-const BOSS_PRIZES = { spider: "web", yeti: "snow", kraken: "bubble", glitch: "glitch", gorilla: "catapult", dragon: "flame", king: "royal" };
+const BOSS_PRIZES = { spider: "web", yeti: "snow", kraken: "bubble", glitch: "glitch", gorilla: "catapult", dragon: "flame", king: "royal", mega: "hopper" };
 const TEAM_SIZE = 11;             // how many shooters fit at the top. With more, the player picks a team.
 const KNOCKBACK_SPEED = 2.5;      // how fast a punched robot slides backward
 const SLOWED = 0.5;               // a frozen robot walks and punches at half speed
@@ -64,15 +66,13 @@ const ROBOTS = {
   // The newer robots. They show up bit by bit in the later levels (see SPECIALS).
   zoomer: { base: "basic", size: 0.78, health: 90, armor: 0, speed: 0.38, punchEvery: 1.2, punchDamage: 25 },     // small and fast
   jumper: { base: "basic", health: 160, armor: 0, speed: 0.15, punchEvery: 1.6, punchDamage: 40, jumps: true },     // hops over the first shooter in its way
-  healer: { base: "basic", health: 200, armor: 0, speed: 0.13, punchEvery: 1.6, punchDamage: 30,
-            healEvery: 3, heal: 40, healReach: 1.5 },          // fixes the robots near it (also in the rows next to it)
   bigbot: { base: "tough", size: 1.4, health: 1400, armor: 500, speed: 0.08, punchEvery: 2.4, punchDamage: 160, heavy: true }   // can't be pushed back
 };
 const JUMP_TIME = 0.6;            // seconds a jump takes
 // When the newer robots start to show up (levels counted from 0, so 2 is level 3). From the
 // 3rd wave of a level on, one basic robot of each wave becomes one of them; in the big wave,
 // one tough robot becomes a Big Bot.
-const SPECIALS = { zoomer: 2, jumper: 3, healer: 6, bigbot: 4 };
+const SPECIALS = { zoomer: 2, jumper: 3, bigbot: 4 };
 // The BONUS arena's enemies: red basic shooters with legs, which fire at your shooters in their row.
 const WALKER = { every: 5, damage: 10 };
 
@@ -201,7 +201,7 @@ const MEGA_BOSS = { ...MONSTER, kind: "mega", health: 4200, attacks: ["blaster",
 
 // FINAL BOSS: the Robot King. It has an attack from every arena, and robots from every arena fight for it.
 const KING_BOSS = {
-  ...MONSTER, kind: "king", health: 5000,
+  ...MONSTER, kind: "king", health: 5025,
   attacks: ["snowball", "icicles", "slam", "bubble", "lag", "copy", "fireball", "pound"],
   shootEvery: 4, angryShootEvery: 3, hatchAfter: 2.5,
   robotEvery: 8, angryRobotEvery: 5.5

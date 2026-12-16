@@ -45,7 +45,7 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
   const waves = endless ? [] : LEVELS[levelIndex];
   let lastRow = -1;
   // The newer robots this level has (see SPECIALS).
-  const unlocked = ["zoomer", "jumper", "healer"].filter((k) => levelIndex >= SPECIALS[k]);
+  const unlocked = ["zoomer", "jumper"].filter((k) => levelIndex >= SPECIALS[k]);
   waves.forEach(([at, basics, toughs], w) => {
     const kinds = [...Array(basics).fill("basic"), ...Array(toughs).fill("tough")];
     // From the 3rd wave on, one basic robot becomes a newer one, and in the big wave one tough robot becomes a Big Bot.
@@ -265,6 +265,8 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
     s.action += dt;
     s.age += dt;
     s.hurt = Math.max(0, s.hurt - dt);
+    if (s.hop > 0) s.hop -= dt;
+    if (s.hopRest > 0) s.hopRest -= dt;
     if (s.stun > 0) {                   // blinded by the star boss's flash
       s.stun -= dt;
       return;
@@ -372,13 +374,6 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
       r.punching = false;
       return;
     }
-    if (r.def.healEvery && (r.healTimer -= dt) <= 0) {     // fixes the robots close by
-      r.healTimer = r.def.healEvery;
-      const near = g.robots.filter((o) => o !== r && o.health > 0 && o.health < o.def.health && Math.abs(o.row - r.row) <= 1 && Math.abs(o.x - r.x) <= r.def.healReach);
-      for (const o of near) { o.health = Math.min(o.def.health, o.health + r.def.heal); o.healGlow = 0.6; }
-      if (near.length) { r.healGlow = 0.6; emit("heal", r); }
-    }
-    if (r.healGlow > 0) r.healGlow -= dt;
     if (r.fires && onPlatform(r) && (r.fireTimer -= dt) <= 0) {     // a walker fires at the shooters in its row
       r.fireTimer = WALKER.every;
       if (g.shooters.some((o) => o.row === r.row && o.health > 0 && middle(o) < r.x)) {
@@ -410,20 +405,37 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
     r.punchTimer -= dt;
     if (r.punchTimer <= 0) {
       r.punchTimer = r.def.punchEvery;
-      hurtShooter(s, r.def.punchDamage);
+      hurtShooter(s, r.def.punchDamage, false);       // too close to jump over
     }
   }
 
   // A shooter that can't shoot for a while. look: how it shows (web, ice, ink, bubble, lag or dizzy).
+  // Both say whether it worked: the Hopper can jump over it.
   function stun(s, seconds, look) {
+    if (dodges(s)) return false;
     s.stun = seconds;
     s.stunLook = look;
+    return true;
   }
 
-  function hurtShooter(s, damage) {
+  function hurtShooter(s, damage, canDodge = true) {
+    if (canDodge && dodges(s)) return false;
     s.health -= damage;
     s.hurt = 0.15;
     emit(s.health <= 0 ? "shooterBroken" : "shooterHit", s);
+    return true;
+  }
+
+  // The Hopper jumps over an attack if it's ready to jump (and anything else while it's in the air).
+  function dodges(s) {
+    const hops = SHOOTERS[s.kind].hops;
+    if (!hops) return false;
+    if (s.hop > 0) return true;
+    if (s.hopRest > 0) return false;
+    s.hop = HOP_TIME;
+    s.hopRest = hops;
+    emit("hop", s);
+    return true;
   }
 
   // ---- The boss ----
@@ -437,7 +449,7 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
     const look = g.arena.mixed ? MIXED_LOOKS[Math.floor(Math.random() * MIXED_LOOKS.length)] : undefined;
     if (!g.seen.includes(kind)) { g.seen.push(kind); emit("newKind", kind); }
     g.robots.push({ kind, def, row, x, look, health: def.health, walk: Math.random() * 5, hurt: 0, punching: false, punchTimer: 0, slow: 0, push: 0, stuck: 0, fall: 0,
-      healTimer: def.healEvery || 0, healGlow: 0, fires: !!g.arena.shoots, fireTimer: 1 + Math.random() * WALKER.every, firing: 0, ...more });
+      fires: !!g.arena.shoots, fireTimer: 1 + Math.random() * WALKER.every, firing: 0, ...more });
   }
 
   // It flies in, then repeats: move to other rows, hover, open the hatch and drop robots.
@@ -774,8 +786,7 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
         const s = bolt.target;
         if (s.health > 0 && Math.hypot(bolt.x - middle(s), bolt.y - (s.row + 0.45)) < 0.3) {
           if (bolt.stun) {                // stuck in a web or a bubble: can't shoot for a while
-            stun(s, bolt.stun, bolt.look);
-            emit(bolt.look === "web" ? "webbed" : "trapped", s);
+            if (stun(s, bolt.stun, bolt.look)) emit(bolt.look === "web" ? "webbed" : "trapped", s);
           } else hurtShooter(s, bolt.damage || STAR_BOSS.starDamage);
           bolt.done = true;
         }
@@ -783,10 +794,10 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
         continue;
       }
       bolt.x -= BOSS.boltSpeed * dt;
-      const s = g.shooters.find((o) => o.row === bolt.row && o.health > 0 && Math.abs(bolt.x - middle(o)) < 0.3);
+      const s = g.shooters.find((o) => o.row === bolt.row && o.health > 0 && Math.abs(bolt.x - middle(o)) < 0.3 && !(bolt.over || []).includes(o));
       if (s) {
-        hurtShooter(s, bolt.damage || BOSS.boltDamage);
-        bolt.done = true;
+        if (hurtShooter(s, bolt.damage || BOSS.boltDamage)) bolt.done = true;
+        else (bolt.over ||= []).push(s);             // jumped over: it flies on
       }
     }
     g.bolts = g.bolts.filter((b) => !b.done && b.x > -0.2);
@@ -947,7 +958,7 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
     const n = g.wave - Math.floor(g.wave / ENDLESS.bossEvery);         // how many robot waves there have been
     const toughs = Math.max(0, Math.floor((n - ENDLESS.toughsFrom + 1) * ENDLESS.toughsPerWave)), basics = ENDLESS.basics + Math.floor(n * ENDLESS.basicsPerWave);
     // The newer robots come in too: a third of the basics from wave 3, and 1 in 4 toughs is a Big Bot from wave 8.
-    const unlocked = ["zoomer", "jumper", "healer"].filter((k) => g.wave > SPECIALS[k]);
+    const unlocked = ["zoomer", "jumper"].filter((k) => g.wave > SPECIALS[k]);
     const kinds = [...Array(basics).fill("basic").map((k, i) => unlocked.length && i % 3 === 2 ? unlocked[(i + g.wave) % unlocked.length] : k),
       ...Array(toughs).fill("tough").map((k, i) => g.wave >= 8 && i % 4 === 3 ? "bigbot" : k)].sort(() => Math.random() - 0.5);
     let lastRow = -1;

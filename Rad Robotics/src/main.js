@@ -30,7 +30,7 @@ let practice = false;    // straight to the boss, without the rest of the level
 let bestWave = 0;        // the best endless run (not saved, like the secret code)
 let newPrize = null;     // a shooter just won from a boss, to show on the win screen
 let endDelay = 0;        // a short wait before the win or lose screen
-const ROBOT_NAMES = { zoomer: "ZOOMER", jumper: "JUMPER", healer: "HEALER", bigbot: "BIG BOT" };
+const ROBOT_NAMES = { zoomer: "ZOOMER", jumper: "JUMPER", bigbot: "BIG BOT" };
 const seenKinds = new Set();   // the newer robots already shown with a banner (not saved)
 
 // What happens on screen when something happens in the game.
@@ -253,7 +253,8 @@ const PRIZE_HELP = {
   glitch: "It zaps a robot 3 squares back. Strong against bosses.",
   catapult: "It throws coconuts over everything. Big damage.",
   flame: "It burns every robot close in front of it.",
-  royal: "It fires in its own row and the rows next to it."
+  royal: "It fires in its own row and the rows next to it.",
+  hopper: "It jumps over attacks, then can jump again soon."
 };
 
 // Pick which shooters go on the cards at the top (up to TEAM_SIZE), then go.
