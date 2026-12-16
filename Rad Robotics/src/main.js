@@ -27,13 +27,14 @@ let levelIndex = 0;
 let game = null;
 let musicWasOn = false;
 let practice = false;    // straight to the boss, without the rest of the level
+let bestWave = 0;        // the best endless run (not saved, like the secret code)
 let endDelay = 0;        // a short wait before the win or lose screen
 
 // What happens on screen when something happens in the game.
 function onEvent(name, data) {
   playSound(name);
   if (name === "fallApart") {
-    const look = data.look || arenaOf(levelIndex).look, tough = data.kind === "tough";
+    const look = data.look || game.arena.look, tough = data.kind === "tough";
     const colors = {
       lair: tough ? ["#3a2347", "#241430", "#9b5cd6"] : ["#93a0ab", "#626e7a", "#ff4040"],
       ice: tough ? ["#d6e6f5", "#3d6fd1", "#93a0ab"] : ["#f4f8ff", "#e0474c", "#93a0ab"],
@@ -68,7 +69,9 @@ function onEvent(name, data) {
   }
   if (name === "bossFlash") ui.whiteout = 0.3;
   if (name === "bossDying") music.stop();
-  if (name === "bossGone") {
+  if (name === "wave" && data % ENDLESS.bossEvery) showBanner("WAVE " + data, 2);
+  if (name === "bossGone" && game.endless) music.play(SONG);
+  if (name === "bossGone" && data.def.kind !== "dragon") {      // the dragon doesn't fall apart: it's knocked out
     const colors = { star: ["#ffcf3f", "#fff09a", "#ff7a3d", "#1b1430", "#ff5fa8"], spider: ["#93a0ab", "#626e7a", "#ff4040", "#c3ccd9", "#39455f"],
       yeti: ["#f4f8ff", "#c8d6e8", "#5d6c8c", "#a8e0ff", "#5fd0ff"], kraken: ["#8a4fc4", "#5a2f8a", "#5d6c8c", "#f0c8e8", "#e8f6ff"],
       glitch: ["#3a3f5c", "#39ff6a", "#ff2bd6", "#2be8ff", "#06180c"], gorilla: ["#3d3a40", "#8e9bb0", "#5d6c8c", "#ff4040", "#241325"],
@@ -86,10 +89,13 @@ function showBanner(message, seconds) {
   ui.banner = seconds;
 }
 
-function startLevel(index, bossOnly = false) {
+// Plays this level again, or starts a new endless run.
+const restart = () => game.endless ? startEndless() : startLevel(levelIndex, practice);
+
+function startLevel(index, bossOnly = false, endless = false) {
   levelIndex = index;
   practice = bossOnly;
-  game = createGame(index, onEvent);
+  game = createGame(index, onEvent, endless ? { endless, bosses: ARENAS.filter((a) => !a.locked || unlocked) } : {});
   if (practice) game.skipToBoss();
   renderer.clearPieces();
   ui.selected = null;
@@ -98,8 +104,11 @@ function startLevel(index, bossOnly = false) {
   ui.overlay = null;
   endDelay = 0;
   screen = "playing";
-  showBanner(levelName(index), 2);
+  showBanner(endless ? "ENDLESS" : levelName(index), 2);
   music.play(SONG);
+}
+function startEndless() {
+  startLevel(0, false, true);
 }
 
 // ---- Menu screens ----
@@ -122,7 +131,7 @@ function showMenu() {
   endDelay = 0;
   showOverlay({
     title: "RAD ROBOTICS", titleY: 90, castY: 208,
-    buttons: column(320, ["PLAY", showLevels], ["BOSS FIGHT", showBosses],
+    buttons: column(310, ["PLAY", showLevels], ["ENDLESS", startEndless], ["BOSS FIGHT", showBosses],
       ["SECRET CODE", showCode], ["HOW TO PLAY", showHelp], [soundLabel(), switchSound])
   });
   // The invisible button: the upper left corner, also outside the picture when the window has another shape.
@@ -247,11 +256,18 @@ function endCredits() {
 
 function showEndScreen(creditsDone = false) {
   ui.selected = null;
-  const again = () => startLevel(levelIndex, practice), menu = ["MAIN MENU", showMenu];
+  const again = restart, menu = ["MAIN MENU", showMenu];
   if (game.state === "won" && levelIndex === bossLevel(ARENAS.length - 1) && !practice && !creditsDone) return rollCredits();
-  if (game.state === "lost") {
+  if (game.state === "lost" && game.endless) {
     screen = "lost";
-    showOverlay({ title: "A " + arenaOf(levelIndex).enemy + " GOT IN!", color: "#ff7b6b", buttons: column(370, ["TRY AGAIN", again], menu) });
+    const lasted = Math.max(0, game.wave - 1), record = lasted > bestWave;
+    bestWave = Math.max(bestWave, lasted);
+    showOverlay({ title: "GAME OVER", color: "#ff7b6b", titleY: 200, linesY: 310,
+      lines: [`You lasted ${lasted} ${lasted === 1 ? "wave" : "waves"}!`, record && lasted ? "That's your best!" : `Your best: ${bestWave} waves`],
+      buttons: column(420, ["TRY AGAIN", again], menu) });
+  } else if (game.state === "lost") {
+    screen = "lost";
+    showOverlay({ title: "A " + game.arena.enemy + " GOT IN!", color: "#ff7b6b", buttons: column(370, ["TRY AGAIN", again], menu) });
   } else if (BOSS_LEVELS.includes(levelIndex)) {
     screen = "finished";
     showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 150, castY: 300, linesY: 420, lines: [levelIndex < ARENA_SIZE ? "You beat the boss!" : arenaOf(levelIndex) === ARENAS.at(-1) ? "You beat the Robot King, and the whole game!" : "You beat the " + arenaName(arenaOf(levelIndex)) + " arena!"], buttons: column(480, menu, ["PLAY AGAIN", again]) });
@@ -270,7 +286,7 @@ function setPaused(on) {
     game.firing = game.clicked = false;
     musicWasOn = !!music.timer;        // it's silent during the boss warning
     music.stop();
-    showOverlay({ title: "PAUSED", buttons: column(370, ["KEEP PLAYING", () => setPaused(false)], ["START OVER", () => startLevel(levelIndex, practice)], [soundLabel(), switchSound], ["MAIN MENU", showMenu]) });
+    showOverlay({ title: "PAUSED", buttons: column(370, ["KEEP PLAYING", () => setPaused(false)], ["START OVER", restart], [soundLabel(), switchSound], ["MAIN MENU", showMenu]) });
   } else if (!on && screen === "paused") {
     screen = "playing";
     ui.overlay = null;

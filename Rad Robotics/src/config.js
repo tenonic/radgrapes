@@ -87,6 +87,22 @@ const SPIDER_BOSS = {
   robotEvery: 9, angryRobotEvery: 6                  // a spider from the tunnels
 };
 
+// Endless mode. Times in seconds.
+const ENDLESS = {
+  firstWave: 20,                 // time to get ready before the first wave
+  waveEvery: 16,                 // seconds between waves (plus the time the wave takes to come out)
+  breather: 8,                   // when every robot is beaten, the next wave comes this soon
+  gap: 1.5,                      // seconds between the robots of one wave
+  basics: 1, basicsPerWave: 0.7, // basic robots: 1, plus 0.7 more each wave
+  toughsFrom: 3, toughsPerWave: 0.4,     // tough robots: from wave 3 on, 0.4 more each wave
+  bossEvery: 5,                  // every 5th wave is a boss
+  bossWarning: 8, afterBoss: 6,
+  bossWait: 25,                  // the boss waits for the robots to be beaten, but not longer than this
+  healthGrow: 0.1,               // robots get 10% more health each wave
+  bossGrow: 0.5                  // after all the bosses, they come back with 50% more health each time
+};
+const DRAGON_FALL = 3.5;         // how long the beaten lava dragon lies on the ground
+
 // The attacks the bosses of the newer arenas can have. Each one does one of these things,
 // and looks its own way:
 //   lob    flies in an arc and splashes a shooter and the ones next to it

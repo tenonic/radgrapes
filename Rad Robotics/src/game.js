@@ -7,9 +7,13 @@
 const BOSS_X = COLS - 0.25;       // where the front of the boss hovers
 const ROBOT_FALL = 0.4;           // seconds a robot takes to drop out of the boss
 
-function createGame(levelIndex, emit = () => {}) {
+// Endless mode: createGame(0, emit, { endless: true, bosses: [...] }). The bosses come in that order.
+function createGame(levelIndex, emit = () => {}, options = {}) {
+  const endless = !!options.endless;
   const g = {
     level: levelIndex,
+    arena: endless ? { ...ENDLESS_ARENA } : arenaOf(levelIndex),     // its look changes in endless mode
+    endless, wave: 0,          // endless mode: the wave it's on
     state: "playing",          // "playing", "won" or "lost"
     time: 0,
     energy: START_ENERGY,
@@ -29,13 +33,13 @@ function createGame(levelIndex, emit = () => {}) {
     slams: [],                 // the kraken's tentacle hitting a row
     bolts: [],                 // the boss's laser shots
     boss: null,
-    bossIn: BOSS_LEVELS.includes(levelIndex) ? BOSS.warning : 0,     // seconds until the boss flies in
+    bossIn: !endless && BOSS_LEVELS.includes(levelIndex) ? BOSS.warning : 0,     // seconds until the boss flies in
     bossWarned: false
   };
   let skyTimer = SKY_ENERGY_EVERY;
 
   // Work out when and where every robot of the level arrives.
-  const waves = LEVELS[levelIndex];
+  const waves = endless ? [] : LEVELS[levelIndex];
   let lastRow = -1;
   waves.forEach(([at, basics, toughs], w) => {
     const kinds = [...Array(basics).fill("basic"), ...Array(toughs).fill("tough")];
@@ -132,7 +136,7 @@ function createGame(levelIndex, emit = () => {}) {
     if (b.health > 0) return;
     b.health = 0;
     b.attack = null;
-    b.dying = 2;                      // it blows up for 2 seconds, and its robots fall apart with it
+    b.dying = b.def.kind === "dragon" ? DRAGON_FALL : 2;     // it blows up for 2 seconds (the dragon falls over instead), and its robots fall apart with it
     g.bolts = [];
     g.marks = [];
     g.eggs = [];
@@ -355,8 +359,12 @@ function createGame(levelIndex, emit = () => {}) {
   // ---- The boss ----
 
   function addRobot(kind, row, x, more) {
-    const def = ROBOTS[kind];
-    const look = arenaOf(levelIndex).look === "final" ? MIXED_LOOKS[Math.floor(Math.random() * MIXED_LOOKS.length)] : undefined;
+    let def = ROBOTS[kind];
+    if (endless && g.wave > 1) {                  // in endless mode, robots get tougher every wave
+      const more = 1 + ENDLESS.healthGrow * (g.wave - 1);
+      def = { ...def, health: def.health * more, armor: def.armor * more };
+    }
+    const look = g.arena.mixed ? MIXED_LOOKS[Math.floor(Math.random() * MIXED_LOOKS.length)] : undefined;
     g.robots.push({ kind, def, row, x, look, health: def.health, walk: Math.random() * 5, hurt: 0, punching: false, punchTimer: 0, slow: 0, push: 0, fall: 0, ...more });
   }
 
@@ -369,7 +377,7 @@ function createGame(levelIndex, emit = () => {}) {
     if (b.dying) {
       b.dying -= dt;
       b.popTimer -= dt;
-      if (b.popTimer <= 0 && b.dying > 0.4) {
+      if (b.popTimer <= 0 && b.dying > 0.4 && def.kind !== "dragon") {
         b.popTimer = 0.22;
         g.blasts.push({ x: b.x + Math.random() * 1.3, row: b.y - 1 + Math.random(), age: 0 });
         emit("explode", b);
@@ -796,23 +804,76 @@ function createGame(levelIndex, emit = () => {}) {
     g.shooters = g.shooters.filter((s) => s.health > 0);
     if (g.aiming && !g.shooters.includes(g.aiming)) g.aiming = null;
 
-    if (g.state !== "playing" || g.spawns.length || g.robots.length || g.boss) return;
+    if (g.state !== "playing") return;
+    if (endless) return updateEndless(dt);
+    if (g.spawns.length || g.robots.length || g.boss) return;
     if (g.bossIn > 0) {
       if (!g.bossWarned) { g.bossWarned = true; emit("bossWarning"); }
       g.bossIn -= dt;
       if (g.bossIn <= 0) {
-        const def = arenaOf(levelIndex).boss;
-        g.boss = {
-          def, health: def.health, x: COLS + 3, y: 2, lane: 2, phase: "move", timer: 0, shootTimer: 2, sinceShot: 9,
-          open: 0, load: [], angry: false, walk: 0, volley: [], volleyTimer: 0, dodgeTimer: 0, robotTimer: 4, robots: 0, blink: 0, dying: 0, popTimer: 0, hurt: 0, age: 0
-        };
-        emit("bossArrives", g.boss);
+        bringBoss(g.arena.boss);
       }
     } else {
       g.state = "won";
       emit("won");
     }
   };
+
+  function bringBoss(def) {
+        g.boss = {
+          def, health: def.health, x: COLS + 3, y: 2, lane: 2, phase: "move", timer: 0, shootTimer: 2, sinceShot: 9,
+          open: 0, load: [], angry: false, walk: 0, volley: [], volleyTimer: 0, dodgeTimer: 0, robotTimer: 4, robots: 0, blink: 0, dying: 0, popTimer: 0, hurt: 0, age: 0
+        };
+        emit("bossArrives", g.boss);
+  }
+
+  // Endless mode: waves keep coming and get bigger. Every 5th wave is a boss instead, from the
+  // next arena, and after each boss the place changes to that arena's look.
+  let waveTimer = ENDLESS.firstWave, bossNumber = 0, bossOn = false;
+  function updateEndless(dt) {
+    if (g.boss) return;
+    if (bossOn) {                                 // the boss is beaten
+      bossOn = false;
+      g.arena = { ...g.arena, look: g.bossLook };
+      waveTimer = ENDLESS.afterBoss;
+    }
+    if (g.bossIn > 0) {
+      // The warning, then the boss comes when the robots are beaten (or after a while anyway).
+      g.bossWait -= dt;
+      if ((g.bossIn -= dt) > 0 || (g.robots.length && g.bossWait > 0)) { g.bossIn = Math.max(g.bossIn, 0.01); return; }
+      g.bossIn = 0;
+      const arena = options.bosses[bossNumber % options.bosses.length], round = Math.floor(bossNumber / options.bosses.length);
+      bossNumber++;
+      bossOn = true;
+      g.bossLook = arena.look;
+      // Each time all the bosses have come, they come back stronger.
+      bringBoss({ ...arena.boss, health: Math.round(arena.boss.health * (1 + ENDLESS.bossGrow * round)) });
+      return;
+    }
+    const clear = !g.spawns.length && !g.robots.length;
+    if (clear && g.wave > 0) waveTimer = Math.min(waveTimer, ENDLESS.breather);      // no robots left: the next wave comes soon
+    if ((waveTimer -= dt) > 0) return;
+    g.wave++;
+    emit("wave", g.wave);
+    if (g.wave % ENDLESS.bossEvery === 0) {
+      g.bossIn = ENDLESS.bossWarning;
+      g.bossWait = ENDLESS.bossWait;
+      emit("bossWarning");
+      return;
+    }
+    const n = g.wave - Math.floor(g.wave / ENDLESS.bossEvery);         // how many robot waves there have been
+    const toughs = Math.max(0, Math.floor((n - ENDLESS.toughsFrom + 1) * ENDLESS.toughsPerWave)), basics = ENDLESS.basics + Math.floor(n * ENDLESS.basicsPerWave);
+    const kinds = [...Array(basics).fill("basic"), ...Array(toughs).fill("tough")].sort(() => Math.random() - 0.5);
+    let lastRow = -1;
+    kinds.forEach((kind, i) => {
+      let row;
+      do row = Math.floor(Math.random() * ROWS); while (row === lastRow);
+      lastRow = row;
+      g.spawns.push({ at: g.time + i * ENDLESS.gap, kind, row });
+    });
+    g.totalRobots += kinds.length;
+    waveTimer = ENDLESS.waveEvery + kinds.length * ENDLESS.gap;
+  }
 
   return g;
 }

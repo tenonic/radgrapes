@@ -943,7 +943,51 @@ function drawGorillaBoss(c, b) {
 }
 
 // A robot dragon: a long neck, horns, wings, and fire in its mouth.
+// When it's beaten, it tips forward and falls flat on the ground, dizzy, with its tail straight up.
 function drawDragonBoss(c, b) {
+  if (!b.dying) return drawDragonStanding(c, b);
+  const t = DRAGON_FALL - b.dying;
+  c.globalAlpha = Math.min(1, b.dying / 0.5);             // fades away at the end
+  if (t < 0.45) {                                         // tipping over, around its feet
+    c.save(); c.translate(0, 98); c.rotate(-((t / 0.45) ** 2) * 1.2); c.translate(0, -98);
+    drawDragonStanding(c, b);
+    c.restore();
+  } else {
+    const bounce = Math.max(0, Math.sin((t - 0.45) * 12)) * 14 * Math.max(0, 1 - (t - 0.45) * 2.5);
+    c.save(); c.translate(-45, -bounce);                  // a bit to the left, so all of it shows
+    drawDragonKnockedOut(c, b, t);
+    c.restore();
+  }
+  c.globalAlpha = 1;
+}
+function drawDragonKnockedOut(c, b, t) {
+  const scale = "#8a1f2a", dark = "#5a1018";
+  c.beginPath(); c.moveTo(56, 70); c.lineTo(60, -100);    // the tail, pointing straight up
+  c.strokeStyle = INK; c.lineWidth = 22; c.lineCap = "round"; c.stroke();
+  c.strokeStyle = scale; c.lineWidth = 14; c.stroke();
+  poly(c, dark, [[60, -132], [44, -104], [76, -104]]);
+  poly(c, dark, [[20, 56], [104, 40], [96, 84]]);         // wings, flopped down
+  poly(c, dark, [[0, 58], [-44, 44], [-30, 86]]);
+  for (const [x, y] of [[-14, 84], [44, 86]]) box(c, dark, x, y, 34, 16, 6);     // legs sticking out
+  ball(c, scale, 20, 66, 70, 32);                         // body, flat on the ground
+  ball(c, "#e8b06a", 4, 80, 34, 14, 0);
+  c.beginPath(); c.moveTo(-36, 72); c.quadraticCurveTo(-70, 86, -96, 84);           // neck, lying down
+  c.strokeStyle = INK; c.lineWidth = 34; c.stroke();
+  c.strokeStyle = scale; c.lineWidth = 26; c.stroke();
+  c.save(); c.translate(-120, 82);                        // head on the ground, knocked out
+  poly(c, "#f4f0e0", [[16, -14], [44, -34], [26, -6]], 3);
+  poly(c, scale, [[30, -16], [6, -22], [-20, -14], [-46, -4], [-50, 6], [-20, 12], [30, 14]]);
+  ball(c, "#ff8aa8", -40, 16, 9, 6, 3);                   // tongue hanging out
+  for (let i = 0; i < 3; i++) poly(c, "#ffffff", [[-44 + i * 11, 6], [-40 + i * 11, 13], [-36 + i * 11, 6]], 1.5);
+  stroke(c, INK, 4, [[-2, -14], [10, -4]]);               // X eyes
+  stroke(c, INK, 4, [[10, -14], [-2, -4]]);
+  c.restore();
+  for (let i = 0; i < 3; i++) {                           // dizzy stars around its head
+    const a = t * 5 + i * 2.1;
+    c.save(); c.translate(-112 + Math.cos(a) * 34, 40 + Math.sin(a) * 9); c.scale(0.65, 0.65); drawBossStar(c, t); c.restore();
+  }
+}
+function drawDragonStanding(c, b) {
   const a = b.attack, getting = a ? 1 - a.t / a.ready : 0, charge = b.shootTimer < 0.6 ? 1 - Math.max(0, b.shootTimer) / 0.6 : 0;
   const scale = b.angry ? "#8a1f2a" : "#c43a2e", belly = "#e8b06a", dark = b.angry ? "#5a1018" : "#8a2a20";
   const flap = Math.sin(b.age * 4) * 0.25, open = a && a.kind === "breath" ? getting : charge * 0.4;

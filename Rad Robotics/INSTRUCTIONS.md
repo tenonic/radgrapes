@@ -58,6 +58,8 @@ Instructions for the game, recorded in the order they were given.
   - Music: Claude
   - Level design: Claude
   - (Claude's choices, like in Robot Rampage: "YOU WIN!" shows for 3 seconds, then the credits roll up over 16 seconds with the main song and end with "Thanks for playing!". Then the win screen shows. A click or Esc skips the credits. Beating the Robot King from Boss Fight doesn't show them.)
+- Add an Endless mode (Claude's idea, which the user picked).
+- When the Lava Dragon is beaten, it falls down onto the ground, dizzy, with its tail pointing straight up.
 
 ## Tech and running
 
@@ -103,5 +105,7 @@ Instructions for the game, recorded in the order they were given.
   - Volcano: dark rock with glowing cracks, lava rivers and a volcano. The enemies are lava robots; the armored ones have shiny obsidian plates. The boss, the Lava Dragon (a pointed snout with sharp teeth, and a jaw that opens with fire inside), has: Fireball (splashes), Fire Breath (a whole row, like the vine), Meteors (they fall on 3 shooters) and Eruption (hits every shooter within 3 squares).
   - FINAL BOSS: the Robot King's throne room, with banners and portals in every arena's color. Its robots come from every arena, mixed. The boss, the Robot King, is dark and evil-looking: horns, a spiked crown, glowing red eyes, a jagged grin, a torn cape and a spiked scepter. It has more health than any other boss (5000), attacks a bit more often, and has 8 attacks, one from each of the other new bosses: Snowball, Icicles, Tentacle Slam, Bubble, LAG, Copy-Paste, Fireball and Chest Pound. Beating it says "You beat the Robot King, and the whole game!"
   - The level picker shows the arenas in three columns, and Boss Fight shows the bosses in two columns.
+- Endless mode (choices by Claude, which the user can change): "Endless" in the main menu. Waves of robots keep coming until one gets in. Robots come from every arena, mixed. The first wave comes after 20 seconds, then a new wave every 16 seconds or so (sooner when every robot is beaten). Each wave has more robots, tough ones from wave 3 on, and the robots get 10% more health every wave. Every 5th wave is a boss, one arena's boss after another (Supernova's only after the code). After each boss, the place changes to that boss's arena. Once every boss has come, they come back with more health. The screen shows the wave and how many robots were beaten. "GAME OVER" shows how many waves the player lasted and their best. The best isn't saved when the game is closed, like the secret code.
+- The beaten Lava Dragon tips forward and falls flat on its belly. It has X eyes, its tongue out, dizzy stars around its head, and its tail pointing straight up. Then it fades away instead of blowing up.
 - Boss music: "Full Power", an original song, 190 BPM. It plays higher and with faster drums when the boss is angry.
 - Music (`src/music.js`): "Bolts and Bounces", an original song. D minor, 168 BPM, fast, bouncy and goofy: oom-pah tuba, marimba, a toy-like lead, robot bleeps and slide whistles. It starts again with each level, waits while paused, stops on a win or loss, and gets extra drums during the big wave. M turns music and sounds off.

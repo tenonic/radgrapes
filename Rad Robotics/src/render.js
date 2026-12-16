@@ -439,6 +439,12 @@ function createRenderer(canvas) {
       if (part > 0) { c.fillStyle = game.boss.angry ? "#ff4d4d" : ({ star: "#ffcf3f", spider: "#9b5cd6", yeti: "#7fd4ff", kraken: "#25b8a8", glitch: "#39e86a", gorilla: "#5cb85c", dragon: "#ff7a2e", king: "#e8b92f" }[game.boss.def.kind] || "#b07cff"); c.beginPath(); c.roundRect(BOARD_X + 80, 690, (BOARD_W - 88) * part, 16, 5); c.fill(); }
     }
 
+    if (game.endless) {
+      text("ENDLESS", 1200, 38, 22, "#ffffff");
+      text("WAVE " + Math.max(1, game.wave), 1200, 72, 26, "#ffe27a");
+      text(`${game.beaten} robots beaten`, 1200, 104, 15, "#b9c7ea");
+      return;
+    }
     text(levelName(game.level), 1200, 38, game.level >= ARENA_SIZE ? 18 : 25, "#ffffff");
     const done = game.beaten / game.totalRobots;
     c.fillStyle = "#26355a"; c.beginPath(); c.roundRect(1134, 62, 132, 16, 8); c.fill();
@@ -516,14 +522,14 @@ function createRenderer(canvas) {
       }
       for (const r of game.robots) if (r.row === row) {
         const high = r.fall ? (r.fall / ROBOT_FALL) ** 0.6 * 0.75 : 0;      // still dropping out of the boss
-        at(r.x, row + 0.53 - high, k * 0.95, () => { flash(r.hurt); (ROBOT_ART[r.look || arenaOf(game.level).look] || drawRobot)(c, r.kind, r); });
+        at(r.x, row + 0.53 - high, k * 0.95, () => { flash(r.hurt); (ROBOT_ART[r.look || game.arena.look] || drawRobot)(c, r.kind, r); });
       }
     }
 
     if (game.boss) {
-      const b = game.boss, shake = b.dying ? (Math.random() - 0.5) * 0.1 : 0;
-      const m = game.bossCenter(), y = m.y + Math.sin(b.age * 2) * 0.03 + (b.dying ? (2 - b.dying) * 0.15 : 0);
-      at(m.x + shake, y, k, () => { if (b.dying) c.rotate((2 - b.dying) * 0.12); flash(b.hurt); ({ star: drawStarBoss, spider: drawSpiderBoss, factory: drawBoss, yeti: drawYetiBoss, kraken: drawKrakenBoss, glitch: drawGlitchBoss, gorilla: drawGorillaBoss, dragon: drawDragonBoss, king: drawKingBoss }[b.def.kind])(c, b); });
+      const b = game.boss, blowsUp = b.dying && b.def.kind !== "dragon", shake = blowsUp ? (Math.random() - 0.5) * 0.1 : 0;   // the dragon falls over instead
+      const m = game.bossCenter(), y = m.y + (b.dying ? 0 : Math.sin(b.age * 2) * 0.03) + (blowsUp ? (2 - b.dying) * 0.15 : 0);
+      at(m.x + shake, y, k, () => { if (blowsUp) c.rotate((2 - b.dying) * 0.12); flash(b.hurt); ({ star: drawStarBoss, spider: drawSpiderBoss, factory: drawBoss, yeti: drawYetiBoss, kraken: drawKrakenBoss, glitch: drawGlitchBoss, gorilla: drawGorillaBoss, dragon: drawDragonBoss, king: drawKingBoss }[b.def.kind])(c, b); });
     }
     for (const r of game.rings) at(r.x, r.y, k, () => {
       const t = r.age / 0.45;
@@ -682,7 +688,7 @@ function createRenderer(canvas) {
     clearPieces() { pieces.length = 0; },
 
     draw(game, ui, dt) {
-      if (look !== arenaOf(game.level).look) { look = arenaOf(game.level).look; background = null; }
+      if (look !== game.arena.look) { look = game.arena.look; background = null; }
       if (!background) drawBackground();
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.drawImage(background, 0, 0);
