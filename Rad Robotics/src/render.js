@@ -462,6 +462,21 @@ function createRenderer(canvas) {
     background.height = canvas.height;
     const b = background.getContext("2d");
     b.scale(scale, scale);
+    paintBackground(b);
+    // Depth: each square of the platform looks raised (lit on top, shaded underneath), and the
+    // corners of the screen are a bit darker.
+    squares(b, (x, y) => {
+      const g = b.createLinearGradient(x, y, x, y + CELL);
+      g.addColorStop(0, "rgba(255,255,255,0.13)"); g.addColorStop(0.5, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(0,0,0,0.2)");
+      b.fillStyle = g; b.beginPath(); b.roundRect(x + 2, y + 2, CELL - 4, CELL - 4, 7); b.fill();
+      b.strokeStyle = "rgba(255,255,255,0.12)"; b.lineWidth = 2;
+      b.beginPath(); b.moveTo(x + 8, y + 4); b.lineTo(x + CELL - 8, y + 4); b.stroke();
+    });
+    const dark = b.createRadialGradient(WIDTH / 2, HEIGHT * 0.55, HEIGHT * 0.45, WIDTH / 2, HEIGHT * 0.55, WIDTH * 0.75);
+    dark.addColorStop(0, "rgba(0,0,0,0)"); dark.addColorStop(1, "rgba(0,0,0,0.45)");
+    b.fillStyle = dark; b.fillRect(0, 0, WIDTH, HEIGHT);
+  }
+  function paintBackground(b) {
     if (look === "space") return drawSpace(b);
     if (look === "lair") return drawLair(b);
     if (look === "ice") return drawIce(b);

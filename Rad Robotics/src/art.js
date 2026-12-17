@@ -3,15 +3,39 @@
 
 const INK = "#131a2b";      // the dark outline around everything
 
-function shape(c, fill, path, line = 4) {
+// Fills a shape and outlines it. With `bounds` ({ x, y, w, h, round }), it's also shaded, so it looks
+// solid: lighter on top, darker underneath, and round things get a shiny spot. Small, see-through
+// and outline-free details (shines, eyes, stripes) aren't shaded.
+function shape(c, fill, path, line = 4, bounds) {
   c.beginPath();
   path();
   c.fillStyle = fill;
   c.fill();
+  if (bounds && line && bounds.w * bounds.h > 70 && typeof fill === "string" && !fill.startsWith("rgba")) shade(c, bounds);
   if (line) { c.strokeStyle = INK; c.lineWidth = line; c.lineJoin = "round"; c.stroke(); }
 }
-const box = (c, fill, x, y, w, h, r = 4, line = 4) => shape(c, fill, () => c.roundRect(x, y, w, h, r), line);
-const ball = (c, fill, x, y, rx, ry = rx, line = 4) => shape(c, fill, () => c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2), line);
+function shade(c, { x, y, w, h, round }) {
+  c.save();
+  c.clip();
+  const light = c.createLinearGradient(x, y, x + w * 0.25, y + h);
+  light.addColorStop(0, "rgba(255,255,255,0.3)");
+  light.addColorStop(0.45, "rgba(255,255,255,0)");
+  light.addColorStop(0.7, "rgba(0,0,0,0)");
+  light.addColorStop(1, "rgba(0,0,0,0.32)");
+  c.fillStyle = light;
+  c.fillRect(x, y, w, h);
+  if (round) {                                            // a soft shiny spot, up and to the left
+    const sx = x + w * 0.33, sy = y + h * 0.28, r = Math.min(w, h) * 0.32;
+    const shine = c.createRadialGradient(sx, sy, 0, sx, sy, r);
+    shine.addColorStop(0, "rgba(255,255,255,0.45)");
+    shine.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = shine;
+    c.fillRect(sx - r, sy - r, r * 2, r * 2);
+  }
+  c.restore();
+}
+const box = (c, fill, x, y, w, h, r = 4, line = 4) => shape(c, fill, () => c.roundRect(x, y, w, h, r), line, { x, y, w, h, round: r * 2.5 >= Math.min(w, h) });
+const ball = (c, fill, x, y, rx, ry = rx, line = 4) => shape(c, fill, () => c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2), line, { x: x - rx, y: y - ry, w: rx * 2, h: ry * 2, round: true });
 
 function stroke(c, color, width, points) {
   c.beginPath();
@@ -20,11 +44,18 @@ function stroke(c, color, width, points) {
   c.stroke();
 }
 
+// A soft shadow on the ground under a character.
 function shadow(c, width) {
-  c.fillStyle = "rgba(5,10,25,0.35)";
-  c.beginPath();
-  c.ellipse(0, 41, width, 8, 0, 0, Math.PI * 2);
-  c.fill();
+  c.save();
+  c.translate(0, 41);
+  c.scale(1, 8 / width);
+  const soft = c.createRadialGradient(0, 0, 0, 0, 0, width * 1.15);
+  soft.addColorStop(0, "rgba(5,10,25,0.5)");
+  soft.addColorStop(0.6, "rgba(5,10,25,0.3)");
+  soft.addColorStop(1, "rgba(5,10,25,0)");
+  c.fillStyle = soft;
+  c.beginPath(); c.arc(0, 0, width * 1.15, 0, Math.PI * 2); c.fill();
+  c.restore();
 }
 
 // A lightning bolt, the sign for energy.
@@ -698,7 +729,9 @@ function drawBoss(c, b) {
 const punchOf = (r) => r.punching ? Math.max(0, 1 - r.punchTimer / 0.25) + Math.max(0, 1 - (r.def.punchEvery - r.punchTimer) / 0.2) : 0;
 const armoredNow = (r) => r.def.armor && r.health > r.def.health - r.def.armor;
 function poly(c, fill, points, line = 4) {
-  shape(c, fill, () => { points.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); }, line);
+  const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]), x = Math.min(...xs), y = Math.min(...ys);
+  shape(c, fill, () => { points.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); }, line,
+    { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y });
 }
 // Frozen by a freezer shot: ice around its feet, frost over it.
 function iceOver(c, w, top) {

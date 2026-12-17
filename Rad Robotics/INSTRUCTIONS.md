@@ -165,5 +165,6 @@ Instructions for the game, recorded in the order they were given.
   - After beating a boss, the win screen has a NEXT ARENA button that goes straight to the next arena.
   - Boss Fight only has bosses already beaten in the campaign (the others show "???"). Endless opens after beating the first boss, and only has bosses already beaten. The daily challenge only uses arenas that are open.
   - Saved in the browser now too: the campaign, shooters won from bosses (and the minigun), the team and the best Endless wave. The secret code is still not saved. RESET resets all of it.
+- Make the game look more realistic with shading on everything: keep the cartoon shapes, but give every shape light on top, a darker underside and a shine on round parts; soft shadows under characters; floor squares that look raised; slightly darker screen corners.
 - Boss music: "Full Power", an original song, 190 BPM. It plays higher and with faster drums when the boss is angry.
 - Music (`src/music.js`): "Bolts and Bounces", an original song. D minor, 168 BPM, fast, bouncy and goofy: oom-pah tuba, marimba, a toy-like lead, robot bleeps and slide whistles. It starts again with each level, waits while paused, stops on a win or loss, and gets extra drums during the big wave. M turns music and sounds off.
