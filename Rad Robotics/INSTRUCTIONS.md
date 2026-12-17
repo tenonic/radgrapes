@@ -159,5 +159,11 @@ Instructions for the game, recorded in the order they were given.
 - A red RESET button under the main menu buttons resets everything: stars, achievements, the Robot Book, the daily challenge, shooters won from bosses (and the minigun), the secret code, the team and the best Endless wave. It asks "RESET EVERYTHING?" first, with "NO, KEEP IT" and "YES, RESET".
 - Secret hints on the boss win screens, in gold: beating the level 1 boss (Main, level 5) says "CODE: SUPERNOVA", and beating the Jungle boss says "TOP LEFT" (where the hidden button for the minigun is). They show in Boss Fight too.
 - The knocked-out Lava Dragon keeps its wings: they lie spread open over its back (before, the body hid them).
+- A campaign, so the game takes a few hours to beat (choices by Claude, which the user can change):
+  - Levels open one by one. At first only Main 1 is open; the others show a padlock. Beating a level opens the next one, and beating an arena's boss opens the next arena (in the level picker's order, ending with FINAL BOSS).
+  - Supernova is a side arena: its levels open one by one after the secret code.
+  - After beating a boss, the win screen has a NEXT ARENA button that goes straight to the next arena.
+  - Boss Fight only has bosses already beaten in the campaign (the others show "???"). Endless opens after beating the first boss, and only has bosses already beaten. The daily challenge only uses arenas that are open.
+  - Saved in the browser now too: the campaign, shooters won from bosses (and the minigun), the team and the best Endless wave. The secret code is still not saved. RESET resets all of it.
 - Boss music: "Full Power", an original song, 190 BPM. It plays higher and with faster drums when the boss is angry.
 - Music (`src/music.js`): "Bolts and Bounces", an original song. D minor, 168 BPM, fast, bouncy and goofy: oom-pah tuba, marimba, a toy-like lead, robot bleeps and slide whistles. It starts again with each level, waits while paused, stops on a win or loss, and gets extra drums during the big wave. M turns music and sounds off.

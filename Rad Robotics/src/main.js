@@ -27,19 +27,50 @@ let levelIndex = 0;
 let game = null;
 let musicWasOn = false;
 let practice = false;    // straight to the boss, without the rest of the level
-let bestWave = 0;        // the best endless run (not saved, like the secret code)
+let bestWave = 0;        // the best endless run (saved)
 let newPrize = null;     // a shooter just won from a boss, to show on the win screen
 let endDelay = 0;        // a short wait before the win or lose screen
-// ---- Saved in the browser: stars, achievements, the Robot Book and the daily challenge ----
-// (Shooters won from bosses and the secret code are still not saved.)
+// ---- Saved in the browser: the campaign (stars on beaten levels), shooters won, the team, the best
+// Endless wave, achievements, the Robot Book and the daily challenge. (The secret code is not saved.)
 const SAVE_KEY = "radRobotics";
 const saved = (() => {
-  const empty = { stars: {}, badges: [], met: [], daily: "" };
+  const empty = { stars: {}, badges: [], met: [], daily: "", owned: [], team: [], bestWave: 0 };
   try { return { ...empty, ...JSON.parse(localStorage.getItem(SAVE_KEY) || "{}") }; } catch (e) { return empty; }
 })();
 function save() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(saved)); } catch (e) { /* the browser won't save: play on anyway */ }
 }
+// Shooters won and the team are saved, but not the Nova (it comes with the secret code, which isn't saved).
+function saveShooters() {
+  if (daily) return;                       // the daily challenge's team is only for today's level
+  saved.owned = OWNED.filter((k) => k !== "nova");
+  saved.team = SHOOTER_ORDER.filter((k) => k !== "nova");
+  save();
+}
+// Back from last time.
+for (const k of saved.owned) if (SHOOTERS[k] && !OWNED.includes(k)) OWNED.push(k);
+if (saved.team.length) SHOOTER_ORDER.splice(0, SHOOTER_ORDER.length, ...saved.team.filter((k) => OWNED.includes(k)));
+bestWave = saved.bestWave || 0;
+
+// ---- The campaign: levels open one by one ----
+// A level is open when the one before it in its arena is beaten. An arena's first level opens when
+// the boss of the arena before it is beaten. Supernova is a side arena: it opens with the secret code.
+const beaten = (i) => !!saved.stars[i];
+const campaignArenas = () => ARENAS.map((a, i) => i).filter((i) => !ARENAS[i].locked);
+function levelOpen(i) {
+  const a = Math.floor(i / ARENA_SIZE), k = i % ARENA_SIZE;
+  if (ARENAS[a].locked && !unlocked) return false;
+  if (k > 0) return beaten(i - 1);
+  if (ARENAS[a].locked) return true;
+  const list = campaignArenas(), n = list.indexOf(a);
+  return n === 0 || beaten(bossLevel(list[n - 1]));
+}
+// The arena after this one, if it's open.
+function nextArena(a) {
+  const list = campaignArenas(), next = ARENAS[a].locked ? list[1] : list[list.indexOf(a) + 1];
+  return next !== undefined && levelOpen(firstLevel(next)) ? next : -1;
+}
+const bossBeaten = (a) => beaten(bossLevel(a));
 // A new achievement: a gold box slides down at the top.
 function award(id) {
   if (saved.badges.includes(id)) return;
@@ -145,6 +176,7 @@ function onEvent(name, data) {
     const prize = BOSS_PRIZES[data.def.kind];      // beating a boss gives its shooter
     if (prize && own(prize)) {
       newPrize = prize;
+      saveShooters();
       award("prize");
       if (game.endless) setTimeout(() => showBanner("NEW SHOOTER: " + SHOOTERS[prize].name.toUpperCase() + "!", 3), 1500);
     }
@@ -181,7 +213,7 @@ function startLevel(index, bossOnly = false, endless = false, pickTeam = true) {
   newPrize = null;
   levelIndex = index;
   practice = bossOnly;
-  game = createGame(index, onEvent, endless ? { endless, bosses: ARENAS.filter((a) => !a.locked || unlocked) } : { rules: daily && daily.rule });
+  game = createGame(index, onEvent, endless ? { endless, bosses: ARENAS.filter((a, i) => bossBeaten(i)) } : { rules: daily && daily.rule });
   if (practice) game.skipToBoss();
   renderer.clearPieces();
   ui.selected = null;
@@ -193,8 +225,15 @@ function startLevel(index, bossOnly = false, endless = false, pickTeam = true) {
   showBanner(endless ? "ENDLESS" : daily ? daily.rule.name : levelName(index), 2);
   music.play(SONG);
 }
+// Endless opens when the first boss is beaten, and only bosses already beaten come in it.
 function startEndless() {
+  if (!bossBeaten(0)) return showLocked("ENDLESS", "Beat the " + ARENAS[0].bossName + " (Main 5) to open Endless.");
   startLevel(0, false, true);
+}
+function showLocked(what, why) {
+  playSound("no");
+  showOverlay({ title: what + " IS LOCKED", color: "#ff7b6b", titleY: 220, linesY: 330, lines: [why], buttons: column(420, ["OK", showMenu]) });
+  ui.overlay.buttons[0].back = true;
 }
 
 // ---- Menu screens ----
@@ -244,8 +283,9 @@ function showLevels() {
     labels.push({ text: arena.name === "LEVEL" ? "MAIN" : arena.name, x: left + wide / 2, y: y - 20 });
     for (let k = 0; k < ARENA_SIZE; k++) {
       const i = firstLevel(a) + k;
-      buttons.push({ label: String(k + 1), note: BOSS_LEVELS.includes(i) ? "BOSS" : "", stars: saved.stars[i] || 0, action: () => startLevel(i),
-        x: left + k * (size + gap), y, w: size, h: size, main: true, colors: arena.colors });
+      const open = levelOpen(i);
+      buttons.push({ label: String(k + 1), note: BOSS_LEVELS.includes(i) ? "BOSS" : "", stars: saved.stars[i] || 0, locked: !open, action: open ? () => startLevel(i) : () => playSound("no"),
+        x: left + k * (size + gap), y, w: size, h: size, main: true, colors: open ? arena.colors : ["#39415a", "#39415a"] });
     }
   });
   showOverlay({
@@ -261,8 +301,9 @@ function showBosses() {
   showOverlay({
     title: "PICK A BOSS", titleY: 90,
     buttons: [
-      ...bosses.map(({ arena, a }, n) => ({ ...column(180 + n % half * 66, [arena.bossName, () => startLevel(bossLevel(a), true)])[0],
-        x: WIDTH / 2 + (n < half ? -330 : 30), main: true, colors: arena.colors })),
+      // Only bosses already beaten in the campaign can be picked.
+      ...bosses.map(({ arena, a }, n) => ({ ...column(180 + n % half * 66, [bossBeaten(a) ? arena.bossName : "???", bossBeaten(a) ? () => startLevel(bossLevel(a), true) : () => playSound("no")])[0],
+        x: WIDTH / 2 + (n < half ? -330 : 30), main: true, locked: !bossBeaten(a), colors: bossBeaten(a) ? arena.colors : ["#39415a", "#39415a"] })),
       { ...column(200 + half * 66, ["BACK", showMenu])[0], main: false, back: true }
     ]
   });
@@ -303,7 +344,8 @@ function tryCode() {
   });
 }
 function unlockMinigun() {
-  own("minigun");                      // not saved either
+  own("minigun");
+  saveShooters();
   playSound("unlock");
   showOverlay({
     title: "SECRET FOUND!", color: "#ffcf5a", titleY: 120, show: "minigun", showY: 275,
@@ -348,6 +390,7 @@ function showTeam(go) {
     buttons: [{ ...column(540, ["GO!", () => {
       if (!chosen.length) return playSound("no");
       SHOOTER_ORDER.splice(0, SHOOTER_ORDER.length, ...chosen);
+      saveShooters();
       go();
     }])[0] }, { ...column(602, ["BACK", showMenu])[0], main: false, back: true }, ...cards]
   });
@@ -401,6 +444,8 @@ function showEndScreen(creditsDone = false) {
     screen = "lost";
     const lasted = Math.max(0, game.wave - 1), record = lasted > bestWave;
     bestWave = Math.max(bestWave, lasted);
+    saved.bestWave = bestWave;
+    save();
     showOverlay({ title: "GAME OVER", color: "#ff7b6b", titleY: 200, linesY: 310,
       lines: [`You lasted ${lasted} ${lasted === 1 ? "wave" : "waves"}!`, record && lasted ? "That's your best!" : `Your best: ${bestWave} waves`],
       buttons: column(420, ["TRY AGAIN", again], menu) });
@@ -412,9 +457,12 @@ function showEndScreen(creditsDone = false) {
     const line = levelIndex < ARENA_SIZE ? "You beat the boss!" : arenaOf(levelIndex).boss === KING_BOSS ? "You beat the Robot King, and the whole game!" : "You beat the " + arenaName(arenaOf(levelIndex)) + " arena!";
     // Secret hints: the Main boss gives the secret code, and the Jungle boss tells where the hidden button is.
     const hint = levelIndex === bossLevel(0) ? "CODE: SUPERNOVA" : arenaOf(levelIndex).look === "jungle" ? "TOP LEFT" : "", more = hint ? 40 : 0;
+    // In the campaign, the next arena is open now: go straight to it (instead of playing the boss again).
+    const next = practice ? -1 : nextArena(ARENAS.indexOf(arenaOf(levelIndex)));
+    const after = next >= 0 ? [["NEXT ARENA", () => startLevel(firstLevel(next))], menu] : [menu, ["PLAY AGAIN", again]];
     if (newPrize) showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 110, show: newPrize, showY: 265, linesY: 395, stars, starsY: 265, starsX: 330, hint, hintY: 532,
-      lines: [line, "New shooter: " + SHOOTERS[newPrize].name + ", for " + SHOOTERS[newPrize].cost + " energy", PRIZE_HELP[newPrize]], buttons: column(530 + more, menu, ["PLAY AGAIN", again]) });
-    else showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 120, stars, starsY: 205, castY: 310, linesY: 420, hint, hintY: 466, lines: [line], buttons: column(480 + more, menu, ["PLAY AGAIN", again]) });
+      lines: [line, "New shooter: " + SHOOTERS[newPrize].name + ", for " + SHOOTERS[newPrize].cost + " energy", PRIZE_HELP[newPrize]], buttons: column(530 + more, ...after) });
+    else showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 120, stars, starsY: 205, castY: 310, linesY: 420, hint, hintY: 466, lines: [line], buttons: column(480 + more, ...after) });
   } else {
     screen = "won";
     showOverlay({ title: levelName(levelIndex) + " CLEAR!", color: "#7ee081", titleY: 220, stars, starsY: 318, buttons: column(390, ["NEXT LEVEL", () => startLevel(levelIndex + 1)], menu) });
@@ -448,7 +496,8 @@ let daily = null, teamBefore = null;      // today's challenge while it's being 
 // The date picks the level (levels 1 to 4 of an arena) and the rule, so it's the same all day.
 function dailyToday() {
   const now = new Date(), day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5);
-  const arenas = ARENAS.map((a, i) => i).filter((i) => !ARENAS[i].locked);
+  const opened = campaignArenas().filter((i) => levelOpen(firstLevel(i)));     // only arenas opened in the campaign
+  const arenas = opened.length ? opened : [0];
   const level = firstLevel(arenas[(day * 7) % arenas.length]) + (day * 3) % (ARENA_SIZE - 1);
   return { key: `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`, level, rule: DAILY_RULES[(day * 5) % DAILY_RULES.length] };
 }
@@ -486,7 +535,7 @@ function askReset() {
   Object.assign(ui.overlay.buttons[1], { main: false, colors: ["#b8343f", "#d94a55"] });
 }
 function resetEverything() {
-  Object.assign(saved, { stars: {}, badges: [], met: [], daily: "" });
+  Object.assign(saved, { stars: {}, badges: [], met: [], daily: "", owned: [], team: [], bestWave: 0 });
   save();
   OWNED.splice(0, OWNED.length, ...STARTING_TEAM);
   SHOOTER_ORDER.splice(0, SHOOTER_ORDER.length, ...STARTING_TEAM);

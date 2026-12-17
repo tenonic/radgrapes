@@ -859,7 +859,14 @@ function createRenderer(canvas) {
     c.fillStyle = b.colors ? b.colors[hover ? 1 : 0] : b.main ? (hover ? "#ffe27a" : "#ffcf5a") : hover ? "#5b7cc4" : "#3d5c96";
     c.beginPath(); c.roundRect(b.x, y, b.w, b.h, 12); c.fill();
     c.strokeStyle = INK; c.lineWidth = 4; c.stroke();
-    text(b.label, middle, y + b.h / 2 + 1 - (b.note && b.h < 90 ? 6 : 0), b.h > 90 ? 54 : b.h > 60 ? 40 : 25, b.main ? INK : "#ffffff");
+    if (b.locked && b.h > 60) {                       // a padlock instead of the number
+      const ly = y + b.h / 2;
+      c.strokeStyle = "#8d99b8"; c.lineWidth = 5; c.beginPath(); c.arc(middle, ly - 6, 9, Math.PI, 0); c.stroke();
+      c.fillStyle = "#8d99b8"; c.beginPath(); c.roundRect(middle - 14, ly - 6, 28, 22, 4); c.fill();
+      c.fillStyle = "#39415a"; c.beginPath(); c.arc(middle, ly + 3, 3.5, 0, 7); c.fill();
+      return;
+    }
+    text(b.label, middle, y + b.h / 2 + 1 - (b.note && b.h < 90 ? 6 : 0), b.h > 90 ? 54 : b.h > 60 ? 40 : 25, b.locked ? "#8d99b8" : b.main ? INK : "#ffffff");
     if (b.note) text(b.note, middle, y + b.h - 17, 17, "#c22f3d");
     if (b.stars !== undefined) for (let i = 0; i < 3; i++) star(middle + (i - 1) * 17, b.y + b.h + 12, 7, i < b.stars ? "#ffd23f" : "#3a4566");
   }
