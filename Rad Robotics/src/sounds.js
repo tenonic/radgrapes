@@ -98,6 +98,17 @@ const SOUNDS = {
   trapped: () => { note("sine", 900, 1500, 0.12, 0.12); },
   bossWhirl: () => { burst("bandpass", 600, 0.9, 0.8); note("sine", 200, 600, 0.8, 0.15); },
   bossTeleport: () => { note("square", 1800, 200, 0.12, 0.07); note("square", 200, 1800, 0.12, 0.07, 0.12); },
+  // Gaster vanishing: a fading, sliding-down tone with a soft rush of air and quick blips.
+  gasterVanish: () => {
+    note("sine", 1400, 180, 0.55, 0.14); note("triangle", 700, 90, 0.6, 0.08, 0.03);
+    burst("highpass", 3000, 0.5, 0.25);
+    for (let i = 0; i < 3; i++) note("square", 2200 - i * 500, 2200 - i * 500, 0.04, 0.03, 0.08 + i * 0.07);
+  },
+  bossWarp: () => { note("sine", 1800, 300, 0.25, 0.1); note("sine", 300, 1800, 0.25, 0.1, 0.25); },
+  bossDrain: () => { for (let i = 0; i < 4; i++) note("triangle", 900 - i * 150, 700 - i * 150, 0.1, 0.12, i * 0.09); },
+  bossBlackout: () => { note("sine", 220, 55, 1.2, 0.25); burst("lowpass", 400, 1, 0.5); },
+  bossRush: () => { burst("bandpass", 1500, 0.3, 0.5); note("square", 200, 600, 0.2, 0.06); },
+  bossSwap: () => { note("sine", 500, 1500, 0.18, 0.12); note("sine", 1500, 500, 0.18, 0.12, 0.18); },
   bossLag: () => { for (let i = 0; i < 4; i++) note("square", 440, 440, 0.06, 0.06, i * 0.12); },
   bossCopy: () => { note("square", 700, 700, 0.08, 0.07); note("square", 1050, 1050, 0.08, 0.07, 0.12); },
   bossPixel: () => { note("square", 1200, 900, 0.06, 0.05); },

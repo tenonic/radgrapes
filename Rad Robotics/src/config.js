@@ -148,6 +148,10 @@ const DRAGON_FALL = 3.5;         // how long the beaten lava dragon lies on the 
 //   ring   after a warning, hits every shooter close to the boss (look: its color)
 //   slam   after a row flashes red, hits every shooter in that row
 //   bubble traps one shooter;  lag  a few shooters anywhere freeze up;  beam  a row of pixels at one shooter
+//   swap   two shooters trade places;  warp  one shooter is sent to an empty square
+//   drain  takes energy away;  blackout  the screen goes dark;  rush  robots jump closer
+// Some have extras: count (how many fall), copy (copies robots), spread (shots at different shooters),
+// reach and damage (for a ring), rows (a slam on 2 rows).
 const ATTACKS = {
   snowball: { does: "lob", look: "snow" },      icicles: { does: "rain", look: "icicle" },
   snowmen: { does: "eggs", look: "snow" },      freeze: { does: "stun", look: "ice" },
@@ -166,7 +170,15 @@ const ATTACKS = {
   tail: { does: "slam", look: "tail" },         tailSpin: { does: "ring", look: "#6fbf4a" },
   chomp: { does: "bite" },                      crocEggs: { does: "eggs", look: "crocEgg" },
   blasters: { does: "beam", look: "gaster" },   hands: { does: "rain", look: "hand" },
-  darkness: { does: "stun", look: "void" },     voidRing: { does: "ring", look: "#ffffff" }
+  darkness: { does: "stun", look: "void" },     voidRing: { does: "ring", look: "#ffffff" },
+  bigBlaster: { does: "slam", look: "blaster" }, voidOrb: { does: "lob", look: "void" },
+  followers: { does: "eggs", look: "voidHole" }, static: { does: "lag", look: "void" },
+  swap: { does: "swap" },
+  eyeRain: { does: "rain", look: "eye", count: 6 },
+  mirror: { does: "eggs", look: "voidHole", copy: true }, scatter: { does: "beam", look: "gaster", spread: true },
+  bigRing: { does: "ring", look: "#9a9a9a", reach: 4.5, damage: 35 }, drain: { does: "drain", amount: 75 },
+  blackout: { does: "blackout" },               warp: { does: "warp" },
+  rush: { does: "rush" },                       doubleBlaster: { does: "slam", look: "blaster", rows: 2 }
 };
 
 // The bosses of the newer arenas. Each moves between rows, robots keep coming while it fights,
@@ -218,7 +230,8 @@ const MEGA_BOSS = { ...MONSTER, kind: "mega", health: 4200, attacks: ["blaster",
 // He doesn't walk between rows: he vanishes and shows up in another one.
 const GASTER_BOSS = {
   ...MONSTER, kind: "gaster", health: 6666, teleport: true, moveEvery: 4,
-  attacks: ["blasters", "hands", "darkness", "voidRing"],
+  attacks: ["blasters", "hands", "darkness", "voidRing", "bigBlaster", "voidOrb", "followers", "static", "swap",
+    "eyeRain", "mirror", "scatter", "bigRing", "drain", "blackout", "warp", "rush", "doubleBlaster"],
   shootEvery: 4, angryShootEvery: 2.8, beamCount: 8, beamDamage: 18, rainCount: 4, rainDamage: 55,
   robotEvery: 10, angryRobotEvery: 7
 };

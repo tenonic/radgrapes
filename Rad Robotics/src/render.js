@@ -633,9 +633,11 @@ function createRenderer(canvas) {
     const attack = game.boss && game.boss.attack;
     const does = attack && ATTACKS[attack.kind] && ATTACKS[attack.kind].does;
     if (attack && (attack.kind === "dash" || does === "slam") && attack.stage === "warn") {
-      const [x, y] = toScreen(0, attack.row);
-      c.fillStyle = `rgba(255,60,60,${0.18 + 0.14 * Math.sin(ui.time * 25)})`;
-      c.beginPath(); c.roundRect(x + 2, y + 2, BOARD_W - 4, CELL - 4, 8); c.fill();
+      for (const row of attack.row2 === undefined ? [attack.row] : [attack.row, attack.row2]) {
+        const [x, y] = toScreen(0, row);
+        c.fillStyle = `rgba(255,60,60,${0.18 + 0.14 * Math.sin(ui.time * 25)})`;
+        c.beginPath(); c.roundRect(x + 2, y + 2, BOARD_W - 4, CELL - 4, 8); c.fill();
+      }
     }
     if (does === "bite" && attack.target && attack.target.health > 0) {     // the shooter about to be bitten
       const [x, y] = toScreen(attack.target.col, attack.target.row);
@@ -643,7 +645,7 @@ function createRenderer(canvas) {
       c.beginPath(); c.roundRect(x + 2, y + 2, CELL - 4, CELL - 4, 8); c.fill();
     }
     for (const m of game.marks) at(m.col + 0.5, m.row + 0.45, k, () => {
-      c.strokeStyle = `rgba(${{ icicle: "150,225,255", pixel: "57,255,106", rock: "255,122,46", spark: "255,240,140", pudding: "170,100,50", hand: "255,255,255" }[m.look] || "255,215,80"},${0.5 + 0.4 * Math.sin(ui.time * 20)})`; c.lineWidth = 5;
+      c.strokeStyle = `rgba(${{ icicle: "150,225,255", pixel: "57,255,106", rock: "255,122,46", spark: "255,240,140", pudding: "170,100,50", hand: "255,255,255", eye: "255,255,255" }[m.look] || "255,215,80"},${0.5 + 0.4 * Math.sin(ui.time * 20)})`; c.lineWidth = 5;
       c.beginPath(); c.arc(0, 0, 44 - m.t * 10, 0, 7); c.stroke();
     });
 
@@ -721,11 +723,11 @@ function createRenderer(canvas) {
         for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 2); c.beginPath(); c.moveTo(16, 0); c.lineTo(42, 0); c.stroke(); }
       });
     }
-    for (const e of game.eggs) at(e.x, e.row + 0.5, k, () => ({ snow: drawSnowPile, copy: drawCopyBox, vine: drawVineMonkey, pad: drawSpawnPad, wrapper: drawWrapperBar, crocEgg: drawCrocEgg }[e.look] || drawEgg)(c, e.t));
+    for (const e of game.eggs) at(e.x, e.row + 0.5, k, () => ({ snow: drawSnowPile, copy: drawCopyBox, vine: drawVineMonkey, pad: drawSpawnPad, wrapper: drawWrapperBar, crocEgg: drawCrocEgg, voidHole: drawVoidHole }[e.look] || drawEgg)(c, e.t));
     for (const s of game.slams) at(COLS + 0.3, s.row + 0.5, k, () => drawSlam(c, (COLS + 0.3 - s.to) * 100 * Math.min(1, s.age / 0.12), 1 - Math.max(0, s.age - 0.3) / 0.2, s.look));
     for (const goo of game.globs) {
       const t = goo.age / goo.time, x = goo.fromX + (goo.col + 0.5 - goo.fromX) * t, y = goo.fromY + (goo.row + 0.45 - goo.fromY) * t - Math.sin(t * Math.PI) * 1.6;
-      at(x, y, k, () => ({ snow: drawSnowball, coconut: drawCoconut, fire: drawFireball, pudding: drawPudding }[goo.look] || drawGoo)(c));
+      at(x, y, k, () => ({ snow: drawSnowball, coconut: drawCoconut, fire: drawFireball, pudding: drawPudding, void: drawVoidOrb }[goo.look] || drawGoo)(c));
     }
     for (const b of game.bolts) if (b.star) at(b.x, b.y, k, () => ({ web: drawWebBall, bubble: drawBubble, pixel: drawPixelBolt, spark: drawSpark, gaster: drawGasterBolt }[b.look] || drawBossStar)(c, b.age));
     else if (b.look === "spark") at(b.x, b.row + 0.4, k, () => drawSpark(c, b.age));       // from a walker
@@ -985,13 +987,13 @@ function createRenderer(canvas) {
       drawWeather(game, ui);
       drawTop(game, ui);
       // The star boss's falling stars, over the top bar, so they can be seen coming.
-      for (const m of game.marks) at(m.col + 0.5, m.row + 0.45 - m.t * 3, CELL / 100, () => { c.scale(1.6, 1.6); ({ icicle: drawIcicle, pixel: drawPixelBlock, rock: drawRock, spark: drawSpark, pudding: () => drawPudding(c), hand: drawGasterHand }[m.look] || drawBossStar)(c, ui.time); });
+      for (const m of game.marks) at(m.col + 0.5, m.row + 0.45 - m.t * 3, CELL / 100, () => { c.scale(1.6, 1.6); ({ icicle: drawIcicle, pixel: drawPixelBlock, rock: drawRock, spark: drawSpark, pudding: () => drawPudding(c), hand: drawGasterHand, eye: drawGasterEye }[m.look] || drawBossStar)(c, ui.time); });
       drawDrops(game, ui);
       drawHammerInHand(ui);
 
       if (look === "glitch" && !ui.overlay) tear();
       if (ui.inkout > 0) {                           // the kraken's ink
-        c.fillStyle = `rgba(20,8,36,${Math.min(0.75, ui.inkout * 1.5)})`; c.fillRect(0, 0, WIDTH, HEIGHT);
+        c.fillStyle = ui.inkBlack ? `rgba(0,0,0,${Math.min(0.9, ui.inkout * 1.5)})` : `rgba(20,8,36,${Math.min(0.75, ui.inkout * 1.5)})`; c.fillRect(0, 0, WIDTH, HEIGHT);
       }
       if (ui.whiteout > 0) {                         // the star boss's flash
         c.fillStyle = `rgba(255,255,240,${ui.whiteout * 2})`; c.fillRect(0, 0, WIDTH, HEIGHT);

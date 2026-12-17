@@ -106,7 +106,7 @@ const BOOK_ROBOTS = [
 const BOSS_HELP = { factory: "Drops robots from its hatch.", star: "Throws stars and dashes.", spider: "Webs, eggs and stomps.", yeti: "Snowballs, ice and icicles.",
   kraken: "Tentacles, ink and bubbles.", glitch: "Pixel rain and LAG.", gorilla: "Coconuts and vine whips.", dragon: "Fireballs and fire breath.",
   choco: "Throws chocolate pudding.", mega: "A giant Basic with legs.", croc: "Tail smacks and big bites.", king: "The final boss.",
-  gaster: "Secret. Blasters and dark hands." };
+  gaster: "Secret. 9 attacks, and he vanishes." };
 const BOOK_BOSSES = ARENAS.map((a) => ({ boss: true, kind: a.boss.kind, name: a.bossName, help: BOSS_HELP[a.boss.kind], key: "boss:" + a.boss.kind }));
 function meet(key) {
   if (saved.met.includes(key)) return;
@@ -132,14 +132,17 @@ function onEvent(name, data) {
       volcano: tough ? ["#2e2438", "#1a1424", "#ff7a2e"] : ["#3d302c", "#2a201e", "#ff7a2e"],
       swamp: tough ? ["#4a5a30", "#b8c0cc", "#2e381c"] : ["#5b6b34", "#3a4622", "#c9c18a"],
       choco: tough ? ["#d23a3a", "#ffcf3f", "#6b3a1e"] : ["#6b3a1e", "#8b5a2b", "#4a2612"],
-      bonus: tough ? ["#c93a3a", "#c3ccd9", "#5d6c8c"] : ["#ff6b5e", "#5d6c8c", "#ffe27a"]
+      bonus: tough ? ["#c93a3a", "#c3ccd9", "#5d6c8c"] : ["#ff6b5e", "#5d6c8c", "#ffe27a"],
+      void: tough ? ["#4a4a4a", "#262626", "#ffffff"] : ["#d8d8d8", "#8a8a8a", "#111111"]
     }[look] || (tough ? ["#8a6f63", "#5e4a42", "#d9534f"] : ["#93a0ab", "#626e7a", "#d9534f"]);
     renderer.scatter(data.x, data.row, colors, 11, 26);
   }
   if (name === "puddingHit") renderer.scatter(data.x, data.row, ["#5a2e14", "#8b5a2b"], 5, 10);
   if (name === "hatch") renderer.scatter(data.x, data.row, ["#e8e0f0", "#b49cc8"], 7, 14);
-  if (name === "gooSplat") renderer.scatter(data.col + 0.5, data.row, ({ snow: ["#f4f8ff", "#c8dcf0"], coconut: ["#7a4a2a", "#f4ecd8"], fire: ["#ff7a2e", "#ffe27a"], pudding: ["#5a2e14", "#8b5a2b"] }[data.look] || ["#7ee04a", "#c8ff9a"]), 10, 12);
-  if (name === "bossInk") ui.inkout = 0.7;
+  if (name === "gooSplat") renderer.scatter(data.col + 0.5, data.row, ({ snow: ["#f4f8ff", "#c8dcf0"], coconut: ["#7a4a2a", "#f4ecd8"], fire: ["#ff7a2e", "#ffe27a"], pudding: ["#5a2e14", "#8b5a2b"], void: ["#000000", "#ffffff"] }[data.look] || ["#7ee04a", "#c8ff9a"]), 10, 12);
+  if (name === "bossInk") { ui.inkout = 0.7; ui.inkBlack = false; }
+  if (name === "bossBlackout") { ui.inkout = 3; ui.inkBlack = true; }           // Gaster turns off the lights
+  if (name === "bossDrain") { ui.poor = 1; showBanner("-75 ENERGY!", 1.2); }
   if (name === "armorOff") renderer.scatter(data.x, data.row, ["#c3ccd9", "#e0b83c"], 6, 30);
   if (name === "hit") renderer.scatter(data.x - 0.15, data.row, ["#fff3b0", "#8ff3ff"], 2, 6);
   if (name === "shooterBroken") renderer.scatter(data.col + 0.5, data.row, ["#5d6c8c", "#39455f", "#8ff3ff"], 9, 20);

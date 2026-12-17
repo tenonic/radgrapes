@@ -1297,7 +1297,12 @@ function drawSlam(c, long, fade, look) {
   const pts = [];
   for (let k = 0; k <= 12; k++) pts.push([-long * k / 12, Math.sin(k * 1.3) * 10 * (k / 12)]);
   c.globalAlpha = Math.max(0, fade);
-  if (look === "fire") {
+  if (look === "blaster") {                              // Gaster's big blaster: a straight white beam
+    const end = -50;                                       // starts in front of him, so it doesn't hide his face
+    c.fillStyle = "#ffffff"; c.fillRect(-long, -34, long + end, 68);
+    c.fillStyle = "#000000"; c.fillRect(-long, -34, long + end, 6); c.fillRect(-long, 28, long + end, 6);
+    c.fillStyle = "rgba(255,255,255,0.35)"; c.fillRect(-long, -52, long + end, 104);
+  } else if (look === "fire") {
     stroke(c, "rgba(255,90,40,0.7)", 64, pts);
     stroke(c, "#ff9d3b", 40, pts);
     stroke(c, "#fff0b0", 16, pts);
@@ -1734,5 +1739,30 @@ function drawVoided(c, time) {
     if (Math.abs(n) < 0.25) continue;
     c.fillStyle = Math.abs(n) > 0.85 ? "rgba(255,255,255,0.8)" : "rgba(0,0,0,0.82)";
     c.fillRect(x * p, y * p, p, p);
+  }
+}
+
+// A black orb with a white ring, thrown by Gaster.
+function drawVoidOrb(c) {
+  const p = 5;
+  c.fillStyle = "#ffffff"; c.fillRect(-3 * p, -2 * p, 6 * p, 4 * p); c.fillRect(-2 * p, -3 * p, 4 * p, 6 * p);
+  c.fillStyle = "#000000"; c.fillRect(-2 * p, -p, 4 * p, 2 * p); c.fillRect(-p, -2 * p, 2 * p, 4 * p);
+}
+// A hole in the floor that a void robot climbs out of.
+function drawVoidHole(c, t) {
+  const grow = 1 - Math.min(1, t / 2) * 0.6;
+  c.fillStyle = "#ffffff"; c.beginPath(); c.ellipse(0, 30, 40 * grow + 4, 14 * grow + 4, 0, 0, 7); c.fill();
+  c.fillStyle = "#000000"; c.beginPath(); c.ellipse(0, 30, 40 * grow, 14 * grow, 0, 0, 7); c.fill();
+  for (let i = 0; i < 3; i++) { c.fillStyle = "#ffffff"; c.fillRect(Math.sin(t * 5 + i * 2) * 24 * grow - 3, 30 - ((t * 40 + i * 20) % 50), 6, 6); }
+}
+
+// A white pixel eye falling from above.
+function drawGasterEye(c) {
+  const p = 4, rows = [".####.", "#oooo#", "#o##o#", "#o##o#", "#oooo#", ".####."];
+  for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) {
+    const v = rows[y][x];
+    if (v === ".") continue;
+    c.fillStyle = v === "#" ? "#000000" : "#ffffff";
+    c.fillRect((x - 3) * p, (y - 3) * p, p, p);
   }
 }

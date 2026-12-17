@@ -675,7 +675,7 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
     if (def.teleport && b.y !== b.lane) {
       b.y = b.lane;
       b.blink = 0.4;
-      emit("bossTeleport", b);
+      emit(def.kind === "gaster" ? "gasterVanish" : "bossTeleport", b);
     }
     const step = def.moveSpeed * dt, d = b.lane - b.y;
     b.y = Math.abs(d) <= step ? b.lane : b.y + Math.sign(d) * step;
@@ -716,24 +716,53 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
       g.globs.push({ row: s.row, col: s.col, fromX: m.x - 0.5, fromY: m.y - 0.3, age: 0, time: def.lobTime, damage: def.lobDamage, look: how.look });
       emit("bossLob", b);
     } else if (how.does === "rain") {               // things fall from the sky, with glowing marks first
-      for (const s of some(def.rainCount)) g.marks.push({ row: s.row, col: s.col, t: 1.3, damage: def.rainDamage, look: how.look });
+      for (const s of some(how.count || def.rainCount)) g.marks.push({ row: s.row, col: s.col, t: 1.3, damage: def.rainDamage, look: how.look });
       emit("bossRain", b);
     } else if (how.does === "eggs") {               // new robots appear after a moment
       const copies = g.robots.filter((r) => onPlatform(r)).map((r) => r.kind);
       for (let i = 0; i < def.eggs; i++) {
-        const robot = kind === "copy" && copies.length ? copies[Math.floor(Math.random() * copies.length)] : b.angry && i ? "tough" : "basic";
+        const robot = (kind === "copy" || how.copy) && copies.length ? copies[Math.floor(Math.random() * copies.length)] : b.angry && i ? "tough" : "basic";
         g.eggs.push({ row: b.lane - i, x: b.x - 0.3 - i * 0.4, t: def.hatchAfter, kind: robot, look: how.look });
       }
-      emit(kind === "copy" ? "bossCopy" : "bossBuild", b);
+      emit(kind === "copy" || how.copy ? "bossCopy" : "bossBuild", b);
     } else if (how.does === "bubble") {             // traps one shooter
       const s = pick(), x = m.x - 0.6, y = m.y + 0.2, dx = middle(s) - x, dy = s.row + 0.45 - y, long = Math.hypot(dx, dy);
-      g.bolts.push({ star: true, stun: b.angry ? def.angryBubbleFor : def.bubbleFor, look: "bubble", target: s, x, y, vx: dx / long * def.bubbleSpeed, vy: dy / long * def.bubbleSpeed, age: 0 });
+      g.bolts.push({ star: true, stun: b.angry ? def.angryBubbleFor : def.bubbleFor, look: how.look || "bubble", target: s, x, y, vx: dx / long * def.bubbleSpeed, vy: dy / long * def.bubbleSpeed, age: 0 });
       emit("bossBubble", b);
     } else if (how.does === "lag") {                // shooters anywhere freeze up
-      for (const s of some(def.lagCount)) stun(s, b.angry ? def.angryStunFor : def.stunFor, "lag");
+      for (const s of some(def.lagCount)) stun(s, b.angry ? def.angryStunFor : def.stunFor, how.look || "lag");
       emit("bossLag", b);
+    } else if (how.does === "swap") {               // two shooters trade places
+      const [s1, s2] = some(2);
+      if (s2) {
+        [s1.row, s1.col, s2.row, s2.col] = [s2.row, s2.col, s1.row, s1.col];
+        for (const s of [s1, s2]) g.rings.push({ x: s.col + 0.5, y: s.row + 0.5, size: 0.6, age: 0, color: "#ffffff" });
+      }
+      emit("bossSwap", b);
+    } else if (how.does === "warp") {               // one shooter is sent to an empty square
+      const s = pick(), empty = [];
+      for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) if (!g.shooterAt(row, col)) empty.push([row, col]);
+      if (empty.length) {
+        g.rings.push({ x: s.col + 0.5, y: s.row + 0.5, size: 0.6, age: 0, color: "#ffffff" });
+        [s.row, s.col] = empty[Math.floor(Math.random() * empty.length)];
+        g.rings.push({ x: s.col + 0.5, y: s.row + 0.5, size: 0.6, age: 0, color: "#ffffff" });
+      }
+      emit("bossWarp", b);
+    } else if (how.does === "drain") {              // takes energy away
+      g.energy = Math.max(0, g.energy - how.amount);
+      emit("bossDrain", b);
+    } else if (how.does === "blackout") {           // the screen goes dark for a while
+      emit("bossBlackout", b);
+    } else if (how.does === "rush") {               // robots on the platform jump closer, but not past a shooter
+      for (const r of g.robots) {
+        if (!onPlatform(r) || r.x < 1) continue;
+        let x = Math.max(0.6, r.x - 0.7);
+        for (const s of g.shooters) if (s.row === r.row && s.col + 1 <= r.x && s.col + 1 > x) x = s.col + 1;
+        if (x < r.x) { r.x = x; g.rings.push({ x: r.x, y: r.row + 0.5, size: 0.4, age: 0, color: "#ffffff" }); }
+      }
+      emit("bossRush", b);
     } else if (how.does === "beam") {
-      b.volley = Array(def.beamCount).fill(pick());
+      b.volley = how.spread ? Array.from({ length: def.beamCount }, pick) : Array(def.beamCount).fill(pick());
       b.volleyLook = how.look;
       b.volleyTimer = 0;
     } else {
@@ -741,7 +770,8 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
       // and the bite picks the shooter closest to the boss.
       const busy = [...new Set(g.shooters.map((s) => s.row))];
       const closest = g.shooters.reduce((a, s) => !a || s.col > a.col ? s : a, null);
-      b.attack = { kind, t: 1.1, ready: 1.1, stage: "warn", row: busy[Math.floor(Math.random() * busy.length)], target: closest };
+      const row = busy[Math.floor(Math.random() * busy.length)], others = [...Array(ROWS).keys()].filter((r) => r !== row);
+      b.attack = { kind, t: 1.1, ready: 1.1, stage: "warn", row, target: closest, row2: how.rows === 2 ? others[Math.floor(Math.random() * others.length)] : undefined };
       emit("bossCharge", b);
     }
   }
@@ -752,8 +782,9 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
       for (const s of g.shooters) if (bossCovers(s.row)) stun(s, b.angry ? def.angryStunFor : def.stunFor, how.look);
       emit(how.look === "ink" ? "bossInk" : "bossFreeze", b);
     } else if (how.does === "ring") {               // hits every shooter close by
-      g.rings.push({ x: m.x, y: m.y, size: def.blastReach, age: 0, color: how.look });
-      for (const s of g.shooters) if (Math.hypot(middle(s) - m.x, s.row + 0.5 - m.y) < def.blastReach) hurtShooter(s, def.blastDamage);
+      const reach = how.reach || def.blastReach;
+      g.rings.push({ x: m.x, y: m.y, size: reach, age: 0, color: how.look });
+      for (const s of g.shooters) if (Math.hypot(middle(s) - m.x, s.row + 0.5 - m.y) < reach) hurtShooter(s, how.damage || def.blastDamage);
       emit("bossWhirl", b);
     } else if (how.does === "bite") {               // a huge bite that breaks a shooter (the Hopper can jump over it)
       const s = a.target;
@@ -763,8 +794,10 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
       }
       emit("bossBite", b);
     } else if (how.does === "slam") {               // something long slams down a whole row
-      g.slams.push({ row: a.row, age: 0, to: def.slamTo, look: how.look });
-      for (const s of g.shooters) if (s.row === a.row && s.col >= def.slamTo) hurtShooter(s, def.slamDamage);
+      for (const row of a.row2 === undefined ? [a.row] : [a.row, a.row2]) {
+        g.slams.push({ row, age: 0, to: def.slamTo, look: how.look });
+        for (const s of g.shooters) if (s.row === row && s.col >= def.slamTo) hurtShooter(s, def.slamDamage);
+      }
       emit("bossSlam", b);
     }
   }
