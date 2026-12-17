@@ -180,5 +180,6 @@ Instructions for the game, recorded in the order they were given.
 - Make the Gaster Blasters bigger (about 40% bigger).
 - Gaster has his own vanish sound when he disappears and shows up in another row.
 - Gaster's song: "Gaster's Theme (extended)" from https://on.soundcloud.com/eebUzJxM9OzpKO1Ibc, played through SoundCloud's player (needs the internet). If it can't play, the normal boss song plays instead.
+- On the Robot Factory win screen, after 6 seconds, "CODE: SUPERNOVA" glitches (scrambles, splits into colors, with a glitchy sound) into "CODE: GASTER".
 - Boss music: "Full Power", an original song, 190 BPM. It plays higher and with faster drums when the boss is angry.
 - Music (`src/music.js`): "Bolts and Bounces", an original song. D minor, 168 BPM, fast, bouncy and goofy: oom-pah tuba, marimba, a toy-like lead, robot bleeps and slide whistles. It starts again with each level, waits while paused, stops on a win or loss, and gets extra drums during the big wave. M turns music and sounds off.

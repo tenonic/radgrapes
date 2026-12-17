@@ -48,6 +48,25 @@ function createRenderer(canvas) {
   window.addEventListener("resize", resize);
   resize();
 
+  // The hint on a boss's win screen. The Robot Factory's "CODE: SUPERNOVA" glitches into "CODE: GASTER" after a while.
+  function drawHint(o) {
+    const t = ui.time - o.shownAt - HINT_GLITCH_AT;
+    if (o.hint !== "CODE: SUPERNOVA" || t < 0) return text(o.hint, WIDTH / 2, o.hintY, 34, "#ffcf5a", "center", 8);
+    if (t >= HINT_GLITCH_FOR) return text("CODE: GASTER", WIDTH / 2, o.hintY, 34, "#ffcf5a", "center", 8);
+    // Glitching: the letters scramble, the word shrinks from 9 letters to 6, and it splits into colors and jumps around.
+    const from = "SUPERNOVA", to = "GASTER", junk = "#@%&$?!0123456789", n = Math.round(9 - 3 * t / HINT_GLITCH_FOR);
+    let word = "";
+    for (let i = 0; i < n; i++) {
+      const r = Math.random();
+      word += r < t ? (to[i] || "") : r < 0.75 ? (from[i] || "") : junk[Math.floor(Math.random() * junk.length)];
+    }
+    const jump = () => (Math.random() - 0.5) * 14;
+    c.globalAlpha = 0.7;
+    text("CODE: " + word, WIDTH / 2 - 5 + jump(), o.hintY + jump() / 2, 34, "#ff2bd6", "center");
+    text("CODE: " + word, WIDTH / 2 + 5 + jump(), o.hintY + jump() / 2, 34, "#2be8ff", "center");
+    c.globalAlpha = 1;
+    text("CODE: " + word, WIDTH / 2 + jump() / 2, o.hintY, 34, Math.random() < 0.5 ? "#ffffff" : "#ffcf5a", "center", 8);
+  }
   function text(str, x, y, size, color, align = "center", outline = 0) {
     c.font = `bold ${size}px ${FONT}`;
     c.textAlign = align;
@@ -1031,7 +1050,7 @@ function createRenderer(canvas) {
           c.strokeStyle = o.wrong > 0 ? "#ff6b5e" : "#ffcf5a"; c.lineWidth = 4; c.stroke();
           text(o.code + (ui.time % 1 < 0.5 ? "_" : " "), x, 343, 46, "#ffffff");
         }
-        if (o.hint) text(o.hint, WIDTH / 2, o.hintY, 34, "#ffcf5a", "center", 8);
+        if (o.hint) drawHint(o);
         if (o.stars) drawStars(WIDTH / 2 + (o.starsX || 0), o.starsY, o.stars, o.starsX ? 26 : 34);
         if (o.book) drawBook(o.book);
         if (o.badges) drawBadges(o.badges);

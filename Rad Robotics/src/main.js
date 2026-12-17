@@ -20,6 +20,8 @@ const ui = {
   hoverButton: null      // the menu button under the mouse
 };
 const SECRET_CODE = "SUPERNOVA";
+const HINT_GLITCH_AT = 6;      // seconds on the Robot Factory win screen before "SUPERNOVA" glitches into "GASTER"
+const HINT_GLITCH_FOR = 1;     // how long the glitch lasts
 let unlocked = false;    // not saved: locked again every time the game opens
 const mouse = { x: 0, y: 0 };
 let screen = "menu";     // "menu", "playing", "paused", "won", "lost" or "finished"
@@ -247,6 +249,7 @@ function column(y, ...items) {
   return items.map(([label, action], i) => ({ label, action, x: WIDTH / 2 - 150, y: y + i * 62, w: 300, h: 52, main: i === 0 }));
 }
 function showOverlay(overlay) {
+  overlay.shownAt = ui.time;           // for things that change after a while
   ui.overlay = overlay;
   ui.hoverButton = null;
 }
@@ -702,6 +705,9 @@ function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
   ui.time += dt;
+  // After 6 seconds, the SUPERNOVA hint glitches into GASTER (with a glitchy sound).
+  const o = ui.overlay;
+  if (o && o.hint === "CODE: SUPERNOVA" && !o.glitched && ui.time - o.shownAt > HINT_GLITCH_AT) { o.glitched = true; playSound("bossLag"); }
   nextToast(dt);
   if (ui.overlay && ui.overlay.wrong > 0) ui.overlay.wrong -= dt;
   if (screen === "playing") {
