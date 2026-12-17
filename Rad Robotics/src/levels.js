@@ -26,7 +26,9 @@ const ARENAS = [
   { name: "CHOCOLATE LAND", look: "choco", enemy: "CHOCO BAR", boss: CHOCO_BOSS, bossName: "GIANT CHOCO BAR", colors: ["#8b5a2b", "#b07a45"] },
   { name: "BONUS", look: "bonus", enemy: "WALKER", boss: MEGA_BOSS, bossName: "MEGA BASIC", colors: ["#ff6b5e", "#ff9a90"], shoots: true },   // its enemies fire back
   { name: "SWAMP", look: "swamp", enemy: "CROC", boss: CROC_BOSS, bossName: "GIANT CROC", colors: ["#3f7a3a", "#5fa05a"] },
-  { name: "FINAL BOSS", look: "final", enemy: "ROBOT", boss: KING_BOSS, bossName: "THE ROBOT KING", colors: ["#e0404a", "#ff7078"], mixed: true }
+  { name: "FINAL BOSS", look: "final", enemy: "ROBOT", boss: KING_BOSS, bossName: "THE ROBOT KING", colors: ["#e0404a", "#ff7078"], mixed: true },
+  // Hidden: only the secret code GASTER goes here, straight to the boss.
+  { name: "GASTER", look: "void", enemy: "ROBOT", boss: GASTER_BOSS, bossName: "W. D. GASTER", colors: ["#d8d8d8", "#ffffff"], hidden: true }
 ];
 // Endless mode: robots from every arena. It starts in the throne room, then changes after each boss.
 const ENDLESS_ARENA = { name: "ENDLESS", look: "final", enemy: "ROBOT", mixed: true };
@@ -49,4 +51,5 @@ const firstLevel = (a) => a * ARENA_SIZE;                 // the first level of 
 const bossLevel = (a) => a * ARENA_SIZE + ARENA_SIZE - 1; // and its boss level
 const BOSS_LEVELS = ARENAS.map((_, a) => bossLevel(a));
 const NOVA_LEVEL = firstLevel(1);                         // the first Supernova level
+const GASTER_LEVEL = bossLevel(ARENAS.findIndex((a) => a.hidden));
 const levelName = (i) => arenaOf(i).name + " " + (i % ARENA_SIZE + 1);

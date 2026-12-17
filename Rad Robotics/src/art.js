@@ -1620,3 +1620,119 @@ function drawCrocEgg(c, t) {
   ball(c, "#f0ecd8", 0, 18, 18, 23, 4);
   for (const [x, y] of [[-6, 8], [7, 18], [-4, 28]]) ball(c, "#6fa85a", x, y, 4, 3, 0);
 }
+
+// ---- The secret boss: W. D. Gaster ----
+
+// Gaster, pixel by pixel, copied from the picture: # black, o white. A white edge goes around him, so his black robe shows on the dark.
+const GASTER_PIXELS = [
+  ".......######......",
+  "......#oooooo##....",
+  ".....##oooooooo#...",
+  "....#o#ooooooooo#..",
+  "....#o#ooooooooo#..",
+  "...#oo#ooooo##oo#..",
+  "...#o#ooooo####oo#.",
+  "..#oo#ooo#o#####o#.",
+  "..#oo##oo#o#####o#.",
+  "..#ooo#o##o#####o#.",
+  "..#o#o####o#####o#.",
+  "..#o######oo###oo#.",
+  "..#oo####oooo#ooo#.",
+  "..#ooo##ooooo#ooo#.",
+  "...#ooooooooo#ooo#.",
+  "...#oo#oooooo##oo#.",
+  "...#oo##ooooo##o#..",
+  "....#oo##oo###oo#..",
+  "....#ooo#####oo#...",
+  ".....#ooo####oo#...",
+  "....##oooo##oo#....",
+  "...####oooooo###...",
+  "...#############...",
+  "..######ooooo####..",
+  "..######ooooo####..",
+  "..######ooooo#####.",
+  "..######ooooo#####.",
+  "..######ooooo#####.",
+  ".#######oooo######.",
+  ".########ooo######.",
+  ".########ooo######.",
+  ".########ooo######.",
+  ".###oo####o########",
+  "###o##o############",
+  "##ooooo#######oo###",
+  "##ooooo######oo#o##",
+  "##ooooo######oo#o##",
+  "###ooo#######oooo##",
+  "##############oo###",
+  "###################",
+  "###################",
+  "###################",
+  "###################",
+  "###################",
+  ".#################.",
+  "..################.",
+  "...##############..",
+  "........#######...."
+];
+const GASTER_PX = 3.8;                // how big one pixel is
+let gasterSprite = null;
+function gasterPicture() {
+  if (gasterSprite) return gasterSprite;
+  const w = GASTER_PIXELS[0].length, h = GASTER_PIXELS.length, s = gasterSprite = document.createElement("canvas");
+  s.width = w + 2; s.height = h + 2;
+  const p = s.getContext("2d"), on = (x, y) => GASTER_PIXELS[y] && GASTER_PIXELS[y][x] && GASTER_PIXELS[y][x] !== ".";
+  for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) {
+    if (on(x, y)) p.fillStyle = GASTER_PIXELS[y][x] === "#" ? "#000000" : "#ffffff";
+    else if (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1)) p.fillStyle = "#ffffff";    // the white edge
+    else continue;
+    p.fillRect(x + 1, y + 1, 1, 1);
+  }
+  return s;
+}
+function drawGasterBoss(c, b) {
+  const s = gasterPicture(), P = GASTER_PX, charge = b.shootTimer < 0.6 ? 1 - Math.max(0, b.shootTimer) / 0.6 : 0;
+  const x0 = -s.width * P / 2, y0 = -s.height * P / 2 - 10;
+  const glitchy = b.blink > 0 || (b.angry && Math.sin(b.age * 6.1) > 0.85);        // he flickers when he's angry
+  c.imageSmoothingEnabled = false;
+  if (glitchy) { c.globalAlpha = 0.35; c.drawImage(s, x0 - 10, y0, s.width * P, s.height * P); c.drawImage(s, x0 + 10, y0, s.width * P, s.height * P); c.globalAlpha = 1; }
+  c.drawImage(s, x0, y0 + Math.sin(b.age * 1.3) * 3, s.width * P, s.height * P);
+  c.imageSmoothingEnabled = true;
+  // His eye lights up just before he attacks.
+  const ex = x0 + 14.5 * P, ey = y0 + 9.5 * P;
+  if (charge) { c.globalAlpha = charge * 0.6; c.fillStyle = "#ffffff"; c.beginPath(); c.arc(ex, ey, 10 + charge * 8, 0, 7); c.fill(); c.globalAlpha = 1; }
+  if (charge) { c.fillStyle = b.angry ? "#ff3b4d" : "#ffffff"; c.fillRect(ex - P / 2, ey - P / 2, P, P); }
+}
+
+// The black and white robots of his void.
+const VOID_PAINT = {
+  basic: { metal: "#d8d8d8", dark: "#8a8a8a", eye: "#111111", glove: "#ffffff", armor: "#bdbdbd" },
+  tough: { metal: "#4a4a4a", dark: "#262626", eye: "#ffffff", glove: "#d8d8d8", armor: "#9a9a9a" }
+};
+function drawVoidRobot(c, kind, r) { drawRobot(c, kind, r, VOID_PAINT[kind]); }
+
+// His attacks: little pixel blasters, white hands falling from above, and darkness.
+function drawGasterBolt(c, age) {
+  const p = 5, blink = Math.floor(age * 12) % 2;
+  c.fillStyle = "#000000"; c.fillRect(-p * 2.5, -p * 2.5, p * 5, p * 5);
+  c.fillStyle = blink ? "#ffffff" : "#cfcfcf";
+  for (const [x, y] of [[-1, -2], [0, -2], [1, -2], [-2, -1], [2, -1], [-2, 0], [0, 0], [2, 0], [-1, 1], [1, 1], [-1, 2], [1, 2]]) c.fillRect((x - 0.5) * p, (y - 0.5) * p, p, p);
+}
+const HAND_PIXELS = ["..####..", ".#oooo#.", "#oooooo#", "#oo##oo#", "#oo##oo#", "#oooooo#", ".#oooo#.", "..####.."];
+function drawGasterHand(c) {
+  const p = 4;
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    const v = HAND_PIXELS[y][x];
+    if (v === ".") continue;
+    c.fillStyle = v === "#" ? "#000000" : "#ffffff";
+    c.fillRect((x - 4) * p, (y - 4) * p, p, p);
+  }
+}
+function drawVoided(c, time) {
+  const p = 8;
+  for (let y = -6; y < 5; y++) for (let x = -4; x < 4; x++) {
+    const n = Math.sin(x * 12.9 + y * 78.2 + Math.floor(time * 12) * 3.1) * 4e4 % 1;
+    if (Math.abs(n) < 0.25) continue;
+    c.fillStyle = Math.abs(n) > 0.85 ? "rgba(255,255,255,0.8)" : "rgba(0,0,0,0.82)";
+    c.fillRect(x * p, y * p, p, p);
+  }
+}

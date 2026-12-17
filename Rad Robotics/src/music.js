@@ -129,6 +129,43 @@ for (const song of [SONG, BOSS_SONG, FINAL_SONG]) {
   song.slot = 60 / song.beatsPerMinute / 2;
 }
 
+// Gaster's song isn't made in code: it plays from SoundCloud, so it needs the internet. If it can't
+// play (no internet, or the browser blocks it), the boss song plays instead.
+const GASTER_SONG = { soundcloud: "https://soundcloud.com/user-544982016/undertale-ost-gasters-theme-extended" };
+const cloud = {
+  widget: null, ready: false, playing: false, wanted: false,
+  load(url) {
+    if (this.frame) return;
+    const f = this.frame = document.createElement("iframe");
+    f.allow = "autoplay";
+    f.title = "Gaster's song";
+    f.style.cssText = "position:fixed;left:-20px;top:-20px;width:10px;height:10px;border:0;opacity:0;pointer-events:none";
+    f.src = "https://w.soundcloud.com/player/?url=" + encodeURIComponent(url) + "&auto_play=false&visual=false";
+    document.body.append(f);
+    const api = document.createElement("script");
+    api.src = "https://w.soundcloud.com/player/api.js";
+    api.onload = () => {
+      const w = this.widget = SC.Widget(f), E = SC.Widget.Events;
+      w.bind(E.READY, () => { this.ready = true; this.volume(); if (this.wanted) w.play(); });
+      w.bind(E.PLAY, () => { this.playing = true; if (!this.wanted) w.pause(); });
+      w.bind(E.PAUSE, () => { this.playing = false; });
+      w.bind(E.FINISH, () => { if (this.wanted) { w.seekTo(0); w.play(); } });   // it plays again and again
+    };
+    document.head.append(api);
+  },
+  play(fromStart) {
+    this.wanted = true;
+    if (!this.ready) return;
+    if (fromStart) this.widget.seekTo(0);
+    this.widget.play();
+  },
+  pause() {
+    this.wanted = false;
+    if (this.ready) this.widget.pause();
+  },
+  volume() { if (this.ready) this.widget.setVolume(muted ? 0 : 70); }
+};
+
 const music = {
   song: SONG, timer: null, slot: 0, next: 0, bus: null,
   wild: false,                                   // extra drums in the big wave; the angry boss also plays higher
@@ -275,6 +312,8 @@ const music = {
   // Plays a song from the beginning, right away, cutting off the one before it.
   play(song) {
     if (!audio) return;
+    if (song.soundcloud) return this.playCloud(song);
+    cloud.pause();
     if (this.bus) this.bus.disconnect();
     this.connect();
     this.song = song;
@@ -285,6 +324,7 @@ const music = {
   },
   // Carries on from where the music stopped.
   start() {
+    if (this.song.soundcloud) { this.timer = -1; return cloud.play(); }
     if (!audio || !this.bus) return;
     clearInterval(this.timer);
     this.timer = setInterval(() => this.tick(), 40);
@@ -293,5 +333,19 @@ const music = {
   stop() {
     clearInterval(this.timer);
     this.timer = null;
+    cloud.pause();
+  },
+  load(song) { cloud.load(song.soundcloud); },
+  setVolume() { cloud.volume(); },
+  // A song from SoundCloud. If it hasn't started after 6 seconds, the boss song plays instead.
+  playCloud(song) {
+    this.stop();
+    if (this.bus) this.bus.disconnect();
+    this.song = song;
+    this.load(song);
+    this.timer = -1;                     // counts as playing, for pausing
+    cloud.play(true);
+    clearTimeout(this.backup);
+    this.backup = setTimeout(() => { if (this.song === song && this.timer && !cloud.playing) this.play(BOSS_SONG); }, 6000);
   }
 };

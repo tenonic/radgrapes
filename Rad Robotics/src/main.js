@@ -56,7 +56,7 @@ bestWave = saved.bestWave || 0;
 // A level is open when the one before it in its arena is beaten. An arena's first level opens when
 // the boss of the arena before it is beaten. Supernova is a side arena: it opens with the secret code.
 const beaten = (i) => !!saved.stars[i];
-const campaignArenas = () => ARENAS.map((a, i) => i).filter((i) => !ARENAS[i].locked);
+const campaignArenas = () => ARENAS.map((a, i) => i).filter((i) => !ARENAS[i].locked && !ARENAS[i].hidden);
 function levelOpen(i) {
   const a = Math.floor(i / ARENA_SIZE), k = i % ARENA_SIZE;
   if (ARENAS[a].locked && !unlocked) return false;
@@ -105,13 +105,14 @@ const BOOK_ROBOTS = [
 ].map((e) => ({ ...e, key: "robot:" + (e.kind === "basic" ? e.look : e.kind) }));
 const BOSS_HELP = { factory: "Drops robots from its hatch.", star: "Throws stars and dashes.", spider: "Webs, eggs and stomps.", yeti: "Snowballs, ice and icicles.",
   kraken: "Tentacles, ink and bubbles.", glitch: "Pixel rain and LAG.", gorilla: "Coconuts and vine whips.", dragon: "Fireballs and fire breath.",
-  choco: "Throws chocolate pudding.", mega: "A giant Basic with legs.", croc: "Tail smacks and big bites.", king: "The final boss." };
+  choco: "Throws chocolate pudding.", mega: "A giant Basic with legs.", croc: "Tail smacks and big bites.", king: "The final boss.",
+  gaster: "Secret. Blasters and dark hands." };
 const BOOK_BOSSES = ARENAS.map((a) => ({ boss: true, kind: a.boss.kind, name: a.bossName, help: BOSS_HELP[a.boss.kind], key: "boss:" + a.boss.kind }));
 function meet(key) {
   if (saved.met.includes(key)) return;
   saved.met.push(key);
   save();
-  if ([...BOOK_ROBOTS, ...BOOK_BOSSES].every((e) => saved.met.includes(e.key))) award("book");
+  if ([...BOOK_ROBOTS, ...BOOK_BOSSES].every((e) => e.kind === "gaster" || saved.met.includes(e.key))) award("book");   // the secret boss isn't needed
 }
 
 const ROBOT_NAMES = { zoomer: "ZOOMER", jumper: "JUMPER", bigbot: "BIG BOT" };
@@ -165,7 +166,7 @@ function onEvent(name, data) {
     music.stop();                      // a tense silence, then the boss's song
     showBanner("WARNING! BOSS!", 3);
   }
-  if (name === "bossArrives") music.play(data.def.kind === "king" ? FINAL_SONG : BOSS_SONG);     // the Robot King has its own song
+  if (name === "bossArrives") music.play({ king: FINAL_SONG, gaster: GASTER_SONG }[data.def.kind] || BOSS_SONG);     // the Robot King and Gaster have their own songs
   if (name === "bossAngry") {
     music.wild = true;
     showBanner("IT'S ANGRY!", 1.6);
@@ -190,7 +191,7 @@ function onEvent(name, data) {
       dragon: ["#c43a2e", "#e8b06a", "#8a2a20", "#ff7a2e", "#f4f0e0"], king: ["#5d6c8c", "#ffcf3f", "#a01e3a", "#1b1430", "#39e86a"],
       choco: ["#6b3a1e", "#8b5a2b", "#d23a3a", "#ffcf3f", "#5a2e14"],
       croc: ["#4a5a2a", "#2e3a1a", "#bfb27a", "#f4f0e0", "#d8c84a"],
-      mega: ["#ff6b5e", "#b8392f", "#5d6c8c", "#ffcf3f", "#ffe27a"] }[data.def.kind] || ["#a8434c", "#6b2531", "#e8b92f", "#39455f", "#ffd23f"];
+      mega: ["#ff6b5e", "#b8392f", "#5d6c8c", "#ffcf3f", "#ffe27a"], gaster: ["#ffffff", "#000000", "#ffffff", "#000000", "#9a9a9a"] }[data.def.kind] || ["#a8434c", "#6b2531", "#e8b92f", "#39455f", "#ffd23f"];
     for (const x of [0, 0.7, 1.4]) renderer.scatter(data.x + x, data.y - 0.6, colors, 16, 40);
   }
   if (name === "won" || name === "lost") {
@@ -213,7 +214,7 @@ function startLevel(index, bossOnly = false, endless = false, pickTeam = true) {
   newPrize = null;
   levelIndex = index;
   practice = bossOnly;
-  game = createGame(index, onEvent, endless ? { endless, bosses: ARENAS.filter((a, i) => bossBeaten(i)) } : { rules: daily && daily.rule });
+  game = createGame(index, onEvent, endless ? { endless, bosses: ARENAS.filter((a, i) => bossBeaten(i) && !a.hidden) } : { rules: daily && daily.rule });
   if (practice) game.skipToBoss();
   renderer.clearPieces();
   ui.selected = null;
@@ -270,13 +271,14 @@ function showMenu() {
 const soundLabel = () => muted ? "SOUND: OFF" : "SOUND: ON";
 function switchSound() {
   toggleMute();
+  music.setVolume();
   const button = ui.overlay && ui.overlay.buttons.find((b) => b.action === switchSound);
   if (button) button.label = soundLabel();
 }
 
 // The levels: 5 buttons for each arena, in three columns. Supernova only shows up after the secret code.
 function showLevels() {
-  const arenas = ARENAS.map((arena, a) => ({ arena, a })).filter(({ arena }) => !arena.locked || unlocked);
+  const arenas = ARENAS.map((arena, a) => ({ arena, a })).filter(({ arena }) => (!arena.locked || unlocked) && !arena.hidden);
   const size = 64, gap = 8, wide = ARENA_SIZE * (size + gap) - gap, buttons = [], labels = [];
   arenas.forEach(({ arena, a }, n) => {
     const left = WIDTH * (n % 3 * 2 + 1) / 6 - wide / 2, y = 150 + Math.floor(n / 3) * 132;
@@ -296,7 +298,7 @@ function showLevels() {
 
 // Straight to a boss, in two columns. The Supernova boss can be picked once the code is unlocked.
 function showBosses() {
-  const bosses = ARENAS.map((arena, a) => ({ arena, a })).filter(({ arena }) => !arena.locked || unlocked);
+  const bosses = ARENAS.map((arena, a) => ({ arena, a })).filter(({ arena }) => (!arena.locked || unlocked) && !arena.hidden);
   const half = Math.ceil(bosses.length / 2);
   showOverlay({
     title: "PICK A BOSS", titleY: 90,
@@ -328,6 +330,10 @@ function typeCode(key) {
 }
 function tryCode() {
   const o = ui.overlay;
+  if (o.code === "GASTER") {           // the second code: straight into a fight with Gaster
+    music.load(GASTER_SONG);           // his song starts loading now, so it's ready when he comes
+    return startLevel(GASTER_LEVEL, true);
+  }
   if (o.code !== SECRET_CODE) {
     o.code = "";
     o.wrong = 0.4;                     // the box shakes
@@ -454,7 +460,7 @@ function showEndScreen(creditsDone = false) {
     showOverlay({ title: "A " + game.arena.enemy + " GOT IN!", color: "#ff7b6b", buttons: column(370, ["TRY AGAIN", again], menu) });
   } else if (BOSS_LEVELS.includes(levelIndex)) {
     screen = "finished";
-    const line = levelIndex < ARENA_SIZE ? "You beat the boss!" : arenaOf(levelIndex).boss === KING_BOSS ? "You beat the Robot King, and the whole game!" : "You beat the " + arenaName(arenaOf(levelIndex)) + " arena!";
+    const line = levelIndex < ARENA_SIZE ? "You beat the boss!" : levelIndex === GASTER_LEVEL ? "You beat W. D. Gaster!" : arenaOf(levelIndex).boss === KING_BOSS ? "You beat the Robot King, and the whole game!" : "You beat the " + arenaName(arenaOf(levelIndex)) + " arena!";
     // Secret hints: the Main boss gives the secret code, and the Jungle boss tells where the hidden button is.
     const hint = levelIndex === bossLevel(0) ? "CODE: SUPERNOVA" : arenaOf(levelIndex).look === "jungle" ? "TOP LEFT" : "", more = hint ? 40 : 0;
     // In the campaign, the next arena is open now: go straight to it (instead of playing the boss again).
@@ -551,7 +557,7 @@ function resetEverything() {
 // ---- The Robot Book and the achievements ----
 
 function showBook(page) {
-  const entries = (page === "bosses" ? BOOK_BOSSES.filter((e) => e.kind !== "star" || unlocked || saved.met.includes(e.key)) : BOOK_ROBOTS)
+  const entries = (page === "bosses" ? BOOK_BOSSES.filter((e) => !["star", "gaster"].includes(e.kind) || e.kind === "star" && unlocked || saved.met.includes(e.key)) : BOOK_ROBOTS)
     .map((e) => ({ ...e, met: saved.met.includes(e.key) }));
   const tab = (label, to, x) => ({ ...column(612, [label, () => showBook(to)])[0], x: WIDTH / 2 + x - 120, w: 240, main: page === to });
   showOverlay({

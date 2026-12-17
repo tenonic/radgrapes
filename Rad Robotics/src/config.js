@@ -164,7 +164,9 @@ const ATTACKS = {
   pudding: { does: "lob", look: "pudding" },    puddingRain: { does: "rain", look: "pudding" },
   sticky: { does: "stun", look: "pudding" },    minibars: { does: "eggs", look: "wrapper" },
   tail: { does: "slam", look: "tail" },         tailSpin: { does: "ring", look: "#6fbf4a" },
-  chomp: { does: "bite" },                      crocEggs: { does: "eggs", look: "crocEgg" }
+  chomp: { does: "bite" },                      crocEggs: { does: "eggs", look: "crocEgg" },
+  blasters: { does: "beam", look: "gaster" },   hands: { does: "rain", look: "hand" },
+  darkness: { does: "stun", look: "void" },     voidRing: { does: "ring", look: "#ffffff" }
 };
 
 // The bosses of the newer arenas. Each moves between rows, robots keep coming while it fights,
@@ -211,6 +213,15 @@ const CROC_BOSS = { ...MONSTER, kind: "croc", health: 4300, attacks: ["tail", "t
 
 // BONUS: the Mega Basic, a giant red basic shooter with legs.
 const MEGA_BOSS = { ...MONSTER, kind: "mega", health: 4200, attacks: ["blaster", "sparks", "shockwave", "minis"], beamDamage: 20 };
+
+// The secret boss: W. D. Gaster, a black and white pixel man. The secret code GASTER brings him.
+// He doesn't walk between rows: he vanishes and shows up in another one.
+const GASTER_BOSS = {
+  ...MONSTER, kind: "gaster", health: 6666, teleport: true, moveEvery: 4,
+  attacks: ["blasters", "hands", "darkness", "voidRing"],
+  shootEvery: 4, angryShootEvery: 2.8, beamCount: 8, beamDamage: 18, rainCount: 4, rainDamage: 55,
+  robotEvery: 10, angryRobotEvery: 7
+};
 
 // FINAL BOSS: the Robot King. It has an attack from every arena, and robots from every arena fight for it.
 const KING_BOSS = {
