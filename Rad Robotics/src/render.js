@@ -26,6 +26,8 @@ const CREDITS = [
 ];
 
 // How the robots of each arena look.
+const BOSS_ART = { star: drawStarBoss, spider: drawSpiderBoss, factory: drawBoss, yeti: drawYetiBoss, kraken: drawKrakenBoss, glitch: drawGlitchBoss, gorilla: drawGorillaBoss,
+  dragon: drawDragonBoss, king: drawKingBoss, mega: drawMegaBoss, choco: drawChocoBoss, croc: drawCrocBoss };
 const ROBOT_ART = { lair: drawSpiderRobot, ice: drawSnowRobot, sea: drawCrabRobot, glitch: drawGlitchRobot, jungle: drawMonkeyRobot, volcano: drawLavaRobot, bonus: drawWalkerRobot, choco: drawChocoRobot, swamp: drawCrocRobot };
 const toScreen = (x, y) => [BOARD_X + x * CELL, BOARD_Y + y * CELL];
 
@@ -528,8 +530,8 @@ function createRenderer(canvas) {
     text("Hammer", h.x + h.w / 2, h.y + 97, 11, "#ffffff");
 
     SHOOTER_ORDER.forEach((kind, i) => {
-      const b = cardBox(i), def = SHOOTERS[kind];
-      const ready = game.energy >= def.cost, chosen = ui.selected === kind;
+      const b = cardBox(i), def = SHOOTERS[kind], cost = game.costOf(kind);
+      const ready = game.energy >= cost, chosen = ui.selected === kind;
       c.fillStyle = chosen ? "#3d5c96" : "#26355a";
       c.beginPath(); c.roundRect(b.x, b.y, b.w, b.h, 10); c.fill();
       c.strokeStyle = chosen ? "#ffe27a" : ui.hoverCard === i ? "#7f9ad0" : "#3a4d7c";
@@ -540,7 +542,7 @@ function createRenderer(canvas) {
       c.restore();
       const small = b.w < 82 ? 3 : b.w < 94 ? 1.5 : 0;
       text(def.name, b.x + 7, b.y + 97, 13 - small, ready ? "#ffffff" : "#8d99b8", "left");
-      text(String(def.cost), b.x + b.w - 6, b.y + 97, 18 - small, ready ? "#ffd95c" : "#8d8460", "right");
+      text(String(cost), b.x + b.w - 6, b.y + 97, 18 - small, ready ? "#ffd95c" : "#8d8460", "right");
       text("1234567890-"[i], b.x + 11, b.y + 13, 12, "#9db0da");
     });
 
@@ -655,7 +657,7 @@ function createRenderer(canvas) {
     if (game.boss) {
       const b = game.boss, blowsUp = b.dying && b.def.kind !== "dragon", shake = blowsUp ? (Math.random() - 0.5) * 0.1 : 0;   // the dragon falls over instead
       const m = game.bossCenter(), y = m.y + (b.dying ? 0 : Math.sin(b.age * 2) * 0.03) + (blowsUp ? (2 - b.dying) * 0.15 : 0);
-      at(m.x + shake, y, k, () => { if (blowsUp) c.rotate((2 - b.dying) * 0.12); flash(b.hurt); ({ star: drawStarBoss, spider: drawSpiderBoss, factory: drawBoss, yeti: drawYetiBoss, kraken: drawKrakenBoss, glitch: drawGlitchBoss, gorilla: drawGorillaBoss, dragon: drawDragonBoss, king: drawKingBoss, mega: drawMegaBoss, choco: drawChocoBoss, croc: drawCrocBoss }[b.def.kind])(c, b); });
+      at(m.x + shake, y, k, () => { if (blowsUp) c.rotate((2 - b.dying) * 0.12); flash(b.hurt); BOSS_ART[b.def.kind](c, b); });
     }
     for (const r of game.rings) at(r.x, r.y, k, () => {
       const t = r.age / 0.45;
@@ -771,6 +773,86 @@ function createRenderer(canvas) {
     if (n >= 0) text(String(n + 1), b.x + 13, b.y + 14, 15, "#ffe27a");
   }
 
+  // Weather over the platform: rain, or a snowstorm that hides the right part.
+  const flakes = [...Array(90)].map((_, i) => ({ x: (i * 397) % WIDTH, y: (i * 211) % HEIGHT, s: 2 + (i % 4), v: 40 + (i % 5) * 18 }));
+  function drawWeather(game, ui) {
+    const w = game.weather;
+    if (!w || w.level <= 0) return;
+    c.save(); c.globalAlpha = w.level;
+    if (w.kind === "rain") {
+      c.fillStyle = "rgba(20,40,60,0.22)"; c.fillRect(0, 140, WIDTH, HEIGHT - 140);
+      c.strokeStyle = "rgba(190,220,255,0.55)"; c.lineWidth = 2;
+      for (let i = 0; i < 120; i++) {
+        const x = ((i * 173) % WIDTH + ui.time * 120) % WIDTH, y = 140 + ((i * 97) % 580 + ui.time * 700) % 580;
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x - 6, y + 22); c.stroke();
+      }
+    } else if (w.kind === "snow") {
+      const [left] = toScreen(4, 0), fog = c.createLinearGradient(left, 0, BOARD_X + BOARD_W + 60, 0);
+      fog.addColorStop(0, "rgba(235,245,255,0)"); fog.addColorStop(0.45, "rgba(235,245,255,0.8)"); fog.addColorStop(1, "rgba(235,245,255,0.95)");
+      c.fillStyle = fog; c.fillRect(left, 140, WIDTH - left, HEIGHT - 140);
+      c.fillStyle = "#ffffff";
+      for (const f of flakes) {
+        const x = (f.x - ui.time * f.v * 2.5 + WIDTH * 10) % WIDTH, y = 140 + ((f.y + ui.time * f.v) % (HEIGHT - 140));
+        c.beginPath(); c.arc(x, y, f.s, 0, 7); c.fill();
+      }
+    }
+    c.restore();
+  }
+
+  // Stars, for how well a level went: n of 3 are gold.
+  function star(x, y, r, fill) {
+    c.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, d = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); }
+    c.closePath(); c.fillStyle = fill; c.fill(); c.strokeStyle = INK; c.lineWidth = Math.max(2, r / 7); c.stroke();
+  }
+  function drawStars(x, y, n, r) {
+    for (let i = 0; i < 3; i++) star(x + (i - 1) * r * 2.3, y, r, i < n ? "#ffd23f" : "#3a4566");
+  }
+  function drawMedal(x, y, r, got) {
+    c.fillStyle = got ? "#c22f3d" : "#3a4566"; c.fillRect(x - r * 0.5, y - r * 1.6, r, r);     // ribbon
+    c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = got ? "#ffcf3f" : "#4a5576"; c.fill(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke();
+    star(x, y, r * 0.55, got ? "#fff3b0" : "#5d6a90");
+  }
+
+  // The Robot Book: every robot or boss, with a picture, its name and what it does. Ones not met yet are dark "???".
+  function drawBook(book) {
+    const cols = book.page === "bosses" ? 4 : 5, w = book.page === "bosses" ? 290 : 236, h = 152, top = 140;
+    book.entries.forEach((e, i) => {
+      const x = WIDTH / 2 + (i % cols - (cols - 1) / 2) * w, y = top + Math.floor(i / cols) * h;
+      c.fillStyle = "rgba(38,53,90,0.85)"; c.beginPath(); c.roundRect(x - w / 2 + 6, y, w - 12, h - 10, 12); c.fill();
+      c.save(); c.beginPath(); c.rect(x - w / 2 + 6, y, w - 12, h - 52); c.clip();
+      c.translate(x, y + (e.boss ? 62 : 52));
+      if (!e.met) c.filter = "brightness(0)";
+      if (e.boss) {
+        c.scale(0.36, 0.36);
+        BOSS_ART[e.kind](c, { def: { kind: e.kind, health: 1 }, health: 1, age: ui.time, walk: ui.time, shootTimer: 9, sinceShot: 9, angry: false, attack: null, open: 0, load: [], volley: [],
+          dying: 0, blink: 0, hurt: 0, phase: "hover", popTimer: 0, robots: 0, last: null });
+      } else {
+        const def = ROBOTS[e.kind], size = def.size || 1;
+        c.scale(0.7 * size, 0.7 * size);
+        const r = { kind: e.kind, def, health: def.health, walk: ui.time, punching: false, punchTimer: 1, push: 0, slow: 0, stuck: 0, firing: 0 };
+        (ROBOT_ART[e.look] || drawRobot)(c, def.base || e.kind, r);
+        drawRobotExtras(c, r, ui.time);
+      }
+      c.restore();
+      text(e.met ? e.name : "???", x, y + h - 42, 20, e.met ? "#ffe27a" : "#8d99b8");
+      if (e.met) text(e.help, x, y + h - 21, 13, "#b9c7ea");
+    });
+    text(`${book.entries.filter((e) => e.met).length} / ${book.entries.length} met`, WIDTH / 2, 118, 20, "#b9c7ea");
+  }
+
+  // The achievements, in two columns, with a gold medal for each one earned.
+  function drawBadges(badges) {
+    badges.forEach((b, i) => {
+      const x = WIDTH / 2 + (i < 6 ? -560 : 20), y = 150 + (i % 6) * 72;
+      c.fillStyle = b.got ? "rgba(70,60,20,0.85)" : "rgba(38,53,90,0.85)"; c.beginPath(); c.roundRect(x, y, 540, 62, 12); c.fill();
+      drawMedal(x + 36, y + 34, 18, b.got);
+      text(b.name, x + 72, y + 20, 22, b.got ? "#ffe27a" : "#8d99b8", "left");
+      text(b.help, x + 72, y + 44, 15, b.got ? "#f4ecd0" : "#8d99b8", "left");
+    });
+    text(`${badges.filter((b) => b.got).length} / ${badges.length} earned`, WIDTH / 2, 118, 20, "#b9c7ea");
+  }
+
   function drawButton(b, hover) {
     const lift = hover ? 3 : 0, middle = b.x + b.w / 2, y = b.y - lift;
     c.fillStyle = INK; c.beginPath(); c.roundRect(b.x - 3, b.y + 2, b.w + 6, b.h + 6, 14); c.fill();     // the edge below
@@ -779,6 +861,7 @@ function createRenderer(canvas) {
     c.strokeStyle = INK; c.lineWidth = 4; c.stroke();
     text(b.label, middle, y + b.h / 2 + 1 - (b.note && b.h < 90 ? 6 : 0), b.h > 90 ? 54 : b.h > 60 ? 40 : 25, b.main ? INK : "#ffffff");
     if (b.note) text(b.note, middle, y + b.h - 17, 17, "#c22f3d");
+    if (b.stars !== undefined) for (let i = 0; i < 3; i++) star(middle + (i - 1) * 17, b.y + b.h + 12, 7, i < b.stars ? "#ffd23f" : "#3a4566");
   }
 
   // The Gl1TcH arena tears now and then: strips of the screen jump sideways for a moment.
@@ -851,6 +934,7 @@ function createRenderer(canvas) {
       c.setTransform(scale, 0, 0, scale, 0, 0);
       drawBoard(game, ui);
       drawPieces(dt);
+      drawWeather(game, ui);
       drawTop(game, ui);
       // The star boss's falling stars, over the top bar, so they can be seen coming.
       for (const m of game.marks) at(m.col + 0.5, m.row + 0.45 - m.t * 3, CELL / 100, () => { c.scale(1.6, 1.6); ({ icicle: drawIcicle, pixel: drawPixelBlock, rock: drawRock, spark: drawSpark, pudding: () => drawPudding(c) }[m.look] || drawBossStar)(c, ui.time); });
@@ -886,8 +970,20 @@ function createRenderer(canvas) {
           c.strokeStyle = o.wrong > 0 ? "#ff6b5e" : "#ffcf5a"; c.lineWidth = 4; c.stroke();
           text(o.code + (ui.time % 1 < 0.5 ? "_" : " "), x, 343, 46, "#ffffff");
         }
+        if (o.hint) text(o.hint, WIDTH / 2, o.hintY, 34, "#ffcf5a", "center", 8);
+        if (o.stars) drawStars(WIDTH / 2 + (o.starsX || 0), o.starsY, o.stars, o.starsX ? 26 : 34);
+        if (o.book) drawBook(o.book);
+        if (o.badges) drawBadges(o.badges);
         for (const b of o.buttons) if (b.card) drawTeamCard(b, o.chosen, b === ui.hoverButton);
         else if (!b.secret) drawButton(b, b === ui.hoverButton);
+      }
+      if (ui.toast > 0) {                            // a new achievement, at the top of everything
+        const y = 24 - Math.max(0, 0.4 - ui.toast) * 120;
+        c.fillStyle = INK; c.beginPath(); c.roundRect(WIDTH / 2 - 260, y - 4, 520, 62, 14); c.fill();
+        c.fillStyle = "#ffcf5a"; c.beginPath(); c.roundRect(WIDTH / 2 - 256, y, 512, 54, 12); c.fill();
+        drawMedal(WIDTH / 2 - 222, y + 27, 18, true);
+        text("ACHIEVEMENT!", WIDTH / 2 + 16, y + 16, 16, "#7a4a00");
+        text(ui.toastText, WIDTH / 2 + 16, y + 37, 22, INK);
       }
     }
   };

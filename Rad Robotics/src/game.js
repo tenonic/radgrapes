@@ -9,14 +9,17 @@ const ROBOT_FALL = 0.4;           // seconds a robot takes to drop out of the bo
 
 // Endless mode: createGame(0, emit, { endless: true, bosses: [...] }). The bosses come in that order.
 function createGame(levelIndex, emit = () => {}, options = {}) {
-  const endless = !!options.endless;
+  const endless = !!options.endless, rules = options.rules || {};     // rules: the daily challenge's
   const g = {
     level: levelIndex,
     arena: endless ? { ...ENDLESS_ARENA } : arenaOf(levelIndex),     // its look changes in endless mode
     endless, wave: 0,          // endless mode: the wave it's on
     state: "playing",          // "playing", "won" or "lost"
     time: 0,
-    energy: START_ENERGY,
+    energy: rules.start || START_ENERGY,
+    broken: 0,                 // shooters broken by enemies, for the stars
+    weather: { on: false, level: 0, timer: WEATHER_TIME.first },     // level: 0 to 1, fading in and out
+    seenLooks: [],             // which arenas' robots have come so far (for the Robot Book)
     shooters: [], robots: [], shots: [], beams: [], blasts: [], drops: [],
     spawns: [], totalRobots: 0, beaten: 0,
     loser: null,               // the robot that got through
@@ -48,9 +51,9 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
   // The newer robots this level has (see SPECIALS).
   const unlocked = ["zoomer", "jumper"].filter((k) => levelIndex >= SPECIALS[k]);
   waves.forEach(([at, basics, toughs], w) => {
-    const kinds = [...Array(basics).fill("basic"), ...Array(toughs).fill("tough")];
+    const kinds = [...Array(basics).fill(rules.allTough ? "tough" : "basic"), ...Array(toughs).fill("tough")];
     // From the 3rd wave on, one basic robot becomes a newer one, and in the big wave one tough robot becomes a Big Bot.
-    if (w >= 2 && unlocked.length && basics) kinds[0] = unlocked[(w + levelIndex) % unlocked.length];
+    if (w >= 2 && unlocked.length && basics && !rules.allTough) kinds[0] = unlocked[(w + levelIndex) % unlocked.length];
     if (w === waves.length - 1 && levelIndex >= SPECIALS.bigbot && toughs) kinds[basics] = "bigbot";
     kinds.forEach((kind, i) => {
       let row;
@@ -82,14 +85,15 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
 
   // ---- What the player does ----
 
+  g.costOf = (kind) => Math.round(SHOOTERS[kind].cost * (rules.cheap || 1));
   g.canPlace = (kind, row, col) =>
-    g.state === "playing" && g.energy >= SHOOTERS[kind].cost &&
+    g.state === "playing" && g.energy >= g.costOf(kind) &&
     row >= 0 && row < ROWS && col >= 0 && col < COLS && !g.shooterAt(row, col);
 
   g.place = (kind, row, col) => {
     if (!g.canPlace(kind, row, col)) return false;
     const def = SHOOTERS[kind];
-    g.energy -= def.cost;
+    g.energy -= g.costOf(kind);
     g.shooters.push({
       kind, row, col, health: def.health,
       timer: kind === "lid" ? def.every / 2 : kind === "nova" ? def.every : 0.4,
@@ -397,7 +401,7 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
     }
     r.punching = !!s;
     if (!s) {
-      r.x -= r.def.speed * dt;
+      r.x -= r.def.speed * dt * (raining() ? RAIN_SLOW : 1);
       r.walk += dt;
       r.punchTimer = r.def.punchEvery / 2;
       if (r.x < -0.05 && g.state === "playing") {
@@ -427,6 +431,7 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
     if (canDodge && dodges(s)) return false;
     s.health -= damage;
     s.hurt = 0.15;
+    if (s.health <= 0) g.broken++;
     emit(s.health <= 0 ? "shooterBroken" : "shooterHit", s);
     return true;
   }
@@ -447,12 +452,15 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
 
   function addRobot(kind, row, x, more) {
     let def = ROBOTS[kind];
+    if (rules.speed || rules.health) def = { ...def, speed: def.speed * (rules.speed || 1), health: def.health * (rules.health || 1), armor: def.armor * (rules.health || 1) };
     if (endless && g.wave > 1) {                  // in endless mode, robots get tougher every wave
       const more = 1 + ENDLESS.healthGrow * (g.wave - 1);
       def = { ...def, health: def.health * more, armor: def.armor * more };
     }
     const look = g.arena.mixed ? MIXED_LOOKS[Math.floor(Math.random() * MIXED_LOOKS.length)] : undefined;
     if (!g.seen.includes(kind)) { g.seen.push(kind); emit("newKind", kind); }
+    const seenAs = look || g.arena.look;
+    if (!g.seenLooks.includes(seenAs)) { g.seenLooks.push(seenAs); emit("newLook", seenAs); }
     g.robots.push({ kind, def, row, x, look, health: def.health, walk: Math.random() * 5, hurt: 0, punching: false, punchTimer: 0, slow: 0, pudding: 0, push: 0, stuck: 0, fall: 0,
       fires: !!g.arena.shoots, fireTimer: 1 + Math.random() * WALKER.every, firing: 0, ...more });
   }
@@ -835,7 +843,8 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
       if (big) emit("bigWave");
     }
 
-    skyTimer -= dt;
+    updateWeather(dt);
+    if (!rules.noSky) skyTimer -= dt;
     if (skyTimer <= 0) {
       skyTimer += SKY_ENERGY_EVERY;
       g.drops.push({ x: 0.5 + Math.random() * (COLS - 1), y: -0.6, landY: 0.5 + Math.random() * (ROWS - 1), age: 0, landed: 0 });
@@ -851,7 +860,7 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
 
     for (const shot of g.shots) {
       shot.age += dt;
-      shot.x += SHOT_SPEED * dt;
+      shot.x += SHOT_SPEED * dt * (raining() ? RAIN_SLOW : 1);
       const r = g.robots.find((o) => o.row === shot.row && o.health > 0 && shot.x > o.x - 0.28 && shot.x < o.x + 0.45);
       if (r) {
         land(shot, r);
@@ -928,6 +937,19 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
       emit("won");
     }
   };
+
+  // Weather comes and goes in some arenas (see WEATHER). It fades in and out over a second.
+  const raining = () => g.weather.on && g.weather.kind === "rain";
+  function updateWeather(dt) {
+    const w = g.weather, kind = WEATHER[g.arena.look];
+    if (kind !== w.kind) { w.kind = kind; w.on = false; w.timer = WEATHER_TIME.first; }
+    if (kind && (w.timer -= dt) <= 0) {
+      w.on = !w.on;
+      w.timer = w.on ? WEATHER_TIME.lasts : WEATHER_TIME.gap;
+      emit(w.on ? "weatherStart" : "weatherStop", kind);
+    }
+    w.level = Math.max(0, Math.min(1, w.level + (w.on ? dt : -dt)));
+  }
 
   function bringBoss(def) {
         g.boss = {

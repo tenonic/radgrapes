@@ -30,6 +30,59 @@ let practice = false;    // straight to the boss, without the rest of the level
 let bestWave = 0;        // the best endless run (not saved, like the secret code)
 let newPrize = null;     // a shooter just won from a boss, to show on the win screen
 let endDelay = 0;        // a short wait before the win or lose screen
+// ---- Saved in the browser: stars, achievements, the Robot Book and the daily challenge ----
+// (Shooters won from bosses and the secret code are still not saved.)
+const SAVE_KEY = "radRobotics";
+const saved = (() => {
+  const empty = { stars: {}, badges: [], met: [], daily: "" };
+  try { return { ...empty, ...JSON.parse(localStorage.getItem(SAVE_KEY) || "{}") }; } catch (e) { return empty; }
+})();
+function save() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(saved)); } catch (e) { /* the browser won't save: play on anyway */ }
+}
+// A new achievement: a gold box slides down at the top.
+function award(id) {
+  if (saved.badges.includes(id)) return;
+  saved.badges.push(id);
+  save();
+  toasts.push(ACHIEVEMENTS.find((a) => a.id === id).name);      // shown one after another
+}
+const toasts = [];
+function nextToast(dt) {
+  ui.toast = Math.max(0, (ui.toast || 0) - dt);
+  if (ui.toast > 0 || !toasts.length) return;
+  ui.toastText = toasts.shift();
+  ui.toast = 3;
+  playSound("unlock");
+}
+
+// The Robot Book's pages. Robots are met when they first come; bosses when they arrive.
+const BOOK_ROBOTS = [
+  { look: "workshop", kind: "basic", name: "Robot", help: "Walks in and punches." },
+  { look: "lair", kind: "basic", name: "Spider", help: "A robot spider from Violence." },
+  { look: "ice", kind: "basic", name: "Snowbot", help: "A robot snowman on treads." },
+  { look: "sea", kind: "basic", name: "Crab", help: "A robot crab from the Abyss." },
+  { look: "glitch", kind: "basic", name: "Gl1TcH Bot", help: "A broken neon robot." },
+  { look: "jungle", kind: "basic", name: "Monkey", help: "A robot monkey from the Jungle." },
+  { look: "volcano", kind: "basic", name: "Lava Bot", help: "Made of hot glowing rock." },
+  { look: "choco", kind: "basic", name: "Choco Bar", help: "Angry chocolate on legs." },
+  { look: "bonus", kind: "basic", name: "Walker", help: "A Basic on legs. It fires back!" },
+  { look: "swamp", kind: "basic", name: "Croc", help: "Snaps its way out of the Swamp." },
+  { look: "workshop", kind: "zoomer", name: "Zoomer", help: "Small and very fast." },
+  { look: "workshop", kind: "jumper", name: "Jumper", help: "Jumps over the first shooter." },
+  { look: "workshop", kind: "bigbot", name: "Big Bot", help: "Huge, slow and very strong." }
+].map((e) => ({ ...e, key: "robot:" + (e.kind === "basic" ? e.look : e.kind) }));
+const BOSS_HELP = { factory: "Drops robots from its hatch.", star: "Throws stars and dashes.", spider: "Webs, eggs and stomps.", yeti: "Snowballs, ice and icicles.",
+  kraken: "Tentacles, ink and bubbles.", glitch: "Pixel rain and LAG.", gorilla: "Coconuts and vine whips.", dragon: "Fireballs and fire breath.",
+  choco: "Throws chocolate pudding.", mega: "A giant Basic with legs.", croc: "Tail smacks and big bites.", king: "The final boss." };
+const BOOK_BOSSES = ARENAS.map((a) => ({ boss: true, kind: a.boss.kind, name: a.bossName, help: BOSS_HELP[a.boss.kind], key: "boss:" + a.boss.kind }));
+function meet(key) {
+  if (saved.met.includes(key)) return;
+  saved.met.push(key);
+  save();
+  if ([...BOOK_ROBOTS, ...BOOK_BOSSES].every((e) => saved.met.includes(e.key))) award("book");
+}
+
 const ROBOT_NAMES = { zoomer: "ZOOMER", jumper: "JUMPER", bigbot: "BIG BOT" };
 const seenKinds = new Set();   // the newer robots already shown with a banner (not saved)
 
@@ -64,6 +117,14 @@ function onEvent(name, data) {
   }
   if (name === "nova") renderer.scatter(data.col + 0.5, data.row, ["#ffb23f", "#ffe89a", "#ff5fa8"], 14, 18);
   if (name === "bigWave") showBanner("BIG WAVE!", 2.4);
+  if (name === "newLook") meet("robot:" + (data === "space" || data === "final" ? "workshop" : data));
+  if (name === "newKind" && ROBOT_NAMES[data]) meet("robot:" + data);
+  if (name === "bossArrives") meet("boss:" + data.def.kind);
+  if (name === "fallApart" && data.kind === "bigbot") award("bigbot");
+  if (name === "bossDying") { award("boss"); if (data.def.kind === "king") award("king"); }
+  if (name === "wave" && data >= 10) award("wave10");
+  if (name === "wave" && data >= 30) award("wave30");
+  if (name === "weatherStart") showBanner(data === "rain" ? "IT'S RAINING!" : "SNOWSTORM!", 2);
   if (name === "newKind" && ROBOT_NAMES[data] && !seenKinds.has(data)) {     // the first time you meet a newer robot
     seenKinds.add(data);
     setTimeout(() => showBanner("NEW ROBOT: " + ROBOT_NAMES[data] + "!", 2.6), data === "bigbot" ? 2600 : 0);    // after BIG WAVE!
@@ -84,6 +145,7 @@ function onEvent(name, data) {
     const prize = BOSS_PRIZES[data.def.kind];      // beating a boss gives its shooter
     if (prize && own(prize)) {
       newPrize = prize;
+      award("prize");
       if (game.endless) setTimeout(() => showBanner("NEW SHOOTER: " + SHOOTERS[prize].name.toUpperCase() + "!", 3), 1500);
     }
   }
@@ -119,7 +181,7 @@ function startLevel(index, bossOnly = false, endless = false, pickTeam = true) {
   newPrize = null;
   levelIndex = index;
   practice = bossOnly;
-  game = createGame(index, onEvent, endless ? { endless, bosses: ARENAS.filter((a) => !a.locked || unlocked) } : {});
+  game = createGame(index, onEvent, endless ? { endless, bosses: ARENAS.filter((a) => !a.locked || unlocked) } : { rules: daily && daily.rule });
   if (practice) game.skipToBoss();
   renderer.clearPieces();
   ui.selected = null;
@@ -128,7 +190,7 @@ function startLevel(index, bossOnly = false, endless = false, pickTeam = true) {
   ui.overlay = null;
   endDelay = 0;
   screen = "playing";
-  showBanner(endless ? "ENDLESS" : levelName(index), 2);
+  showBanner(endless ? "ENDLESS" : daily ? daily.rule.name : levelName(index), 2);
   music.play(SONG);
 }
 function startEndless() {
@@ -153,11 +215,16 @@ function showMenu() {
   renderer.clearPieces();
   Object.assign(ui, { selected: null, flying: [], swing: null, banner: 0 });
   endDelay = 0;
-  showOverlay({
-    title: "RAD ROBOTICS", titleY: 90, castY: 208,
-    buttons: column(280, ["PLAY", showLevels], ["ENDLESS", startEndless], ["BOSS FIGHT", showBosses],
-      ["SECRET CODE", showCode], ["HOW TO PLAY", showHelp], ["CREDITS", () => rollCredits(true)], [soundLabel(), switchSound])
-  });
+  endDaily();
+  // Two columns of buttons.
+  const left = column(280, ["PLAY", showLevels], ["ENDLESS", startEndless], ["BOSS FIGHT", showBosses], ["DAILY CHALLENGE", showDaily], ["ROBOT BOOK", () => showBook("robots")]);
+  const right = column(280, ["ACHIEVEMENTS", showBadges], ["SECRET CODE", showCode], ["HOW TO PLAY", showHelp], ["CREDITS", () => rollCredits(true)], [soundLabel(), switchSound]);
+  left.forEach((b) => b.x -= 160);
+  right.forEach((b) => b.x += 160);
+  right[0].main = false;
+  if (saved.daily === dailyToday().key) left[3].label = "DAILY: DONE TODAY";
+  const reset = { ...column(592, ["RESET", askReset])[0], main: false, colors: ["#b8343f", "#d94a55"] };
+  showOverlay({ title: "RAD ROBOTICS", titleY: 90, castY: 208, buttons: [...left, ...right, reset] });
   // The invisible button: the upper left corner, also outside the picture when the window has another shape.
   if (!OWNED.includes("minigun")) ui.overlay.buttons.push({ secret: true, label: "", action: unlockMinigun, x: -5000, y: -5000, w: 5110, h: 5110 });
 }
@@ -171,19 +238,19 @@ function switchSound() {
 // The levels: 5 buttons for each arena, in three columns. Supernova only shows up after the secret code.
 function showLevels() {
   const arenas = ARENAS.map((arena, a) => ({ arena, a })).filter(({ arena }) => !arena.locked || unlocked);
-  const size = 72, gap = 8, wide = ARENA_SIZE * (size + gap) - gap, buttons = [], labels = [];
+  const size = 64, gap = 8, wide = ARENA_SIZE * (size + gap) - gap, buttons = [], labels = [];
   arenas.forEach(({ arena, a }, n) => {
-    const left = WIDTH * (n % 3 * 2 + 1) / 6 - wide / 2, y = 160 + Math.floor(n / 3) * 125;
-    labels.push({ text: arena.name === "LEVEL" ? "MAIN" : arena.name, x: left + wide / 2, y: y - 22 });
+    const left = WIDTH * (n % 3 * 2 + 1) / 6 - wide / 2, y = 150 + Math.floor(n / 3) * 132;
+    labels.push({ text: arena.name === "LEVEL" ? "MAIN" : arena.name, x: left + wide / 2, y: y - 20 });
     for (let k = 0; k < ARENA_SIZE; k++) {
       const i = firstLevel(a) + k;
-      buttons.push({ label: String(k + 1), note: BOSS_LEVELS.includes(i) ? "BOSS" : "", action: () => startLevel(i),
+      buttons.push({ label: String(k + 1), note: BOSS_LEVELS.includes(i) ? "BOSS" : "", stars: saved.stars[i] || 0, action: () => startLevel(i),
         x: left + k * (size + gap), y, w: size, h: size, main: true, colors: arena.colors });
     }
   });
   showOverlay({
     title: "PICK A LEVEL", titleY: 72, labels,
-    buttons: [...buttons, { ...column(650, ["BACK", showMenu])[0], main: false, back: true }]
+    buttons: [...buttons, { ...column(660, ["BACK", showMenu])[0], main: false, back: true }]
   });
 }
 
@@ -323,6 +390,12 @@ function endCredits() {
 function showEndScreen(creditsDone = false) {
   ui.selected = null;
   const again = restart, menu = ["MAIN MENU", showMenu];
+  const stars = game.state === "won" ? recordWin() : 0;
+  if (game.state === "won" && daily) {
+    screen = "finished";
+    return showOverlay({ title: "CHALLENGE DONE!", color: "#ffe27a", titleY: 200, linesY: 310,
+      lines: ["You beat today's challenge: " + daily.rule.name, "Come back tomorrow for a new one!"], buttons: column(420, menu, ["PLAY AGAIN", again]) });
+  }
   if (game.state === "won" && BOSS_LEVELS.includes(levelIndex) && arenaOf(levelIndex).boss === KING_BOSS && !practice && !creditsDone) return rollCredits();
   if (game.state === "lost" && game.endless) {
     screen = "lost";
@@ -337,13 +410,111 @@ function showEndScreen(creditsDone = false) {
   } else if (BOSS_LEVELS.includes(levelIndex)) {
     screen = "finished";
     const line = levelIndex < ARENA_SIZE ? "You beat the boss!" : arenaOf(levelIndex).boss === KING_BOSS ? "You beat the Robot King, and the whole game!" : "You beat the " + arenaName(arenaOf(levelIndex)) + " arena!";
-    if (newPrize) showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 110, show: newPrize, showY: 265, linesY: 395,
-      lines: [line, "New shooter: " + SHOOTERS[newPrize].name + ", for " + SHOOTERS[newPrize].cost + " energy", PRIZE_HELP[newPrize]], buttons: column(530, menu, ["PLAY AGAIN", again]) });
-    else showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 150, castY: 300, linesY: 420, lines: [line], buttons: column(480, menu, ["PLAY AGAIN", again]) });
+    // Secret hints: the Main boss gives the secret code, and the Jungle boss tells where the hidden button is.
+    const hint = levelIndex === bossLevel(0) ? "CODE: SUPERNOVA" : arenaOf(levelIndex).look === "jungle" ? "TOP LEFT" : "", more = hint ? 40 : 0;
+    if (newPrize) showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 110, show: newPrize, showY: 265, linesY: 395, stars, starsY: 265, starsX: 330, hint, hintY: 532,
+      lines: [line, "New shooter: " + SHOOTERS[newPrize].name + ", for " + SHOOTERS[newPrize].cost + " energy", PRIZE_HELP[newPrize]], buttons: column(530 + more, menu, ["PLAY AGAIN", again]) });
+    else showOverlay({ title: "YOU WIN!", color: "#ffe27a", titleY: 120, stars, starsY: 205, castY: 310, linesY: 420, hint, hintY: 466, lines: [line], buttons: column(480 + more, menu, ["PLAY AGAIN", again]) });
   } else {
     screen = "won";
-    showOverlay({ title: levelName(levelIndex) + " CLEAR!", color: "#7ee081", buttons: column(370, ["NEXT LEVEL", () => startLevel(levelIndex + 1)], menu) });
+    showOverlay({ title: levelName(levelIndex) + " CLEAR!", color: "#7ee081", titleY: 220, stars, starsY: 318, buttons: column(390, ["NEXT LEVEL", () => startLevel(levelIndex + 1)], menu) });
   }
+}
+
+// After a win: saves the stars and gives achievements. Returns the stars (0 when there are none:
+// Boss Fight, Endless and the daily challenge don't give stars).
+function recordWin() {
+  award("win");
+  if (BOSS_LEVELS.includes(levelIndex) && !game.endless && game.broken === 0) award("flawless");
+  if (daily) {
+    saved.daily = daily.key;
+    save();
+    award("daily");
+    return 0;
+  }
+  if (practice || game.endless) return 0;
+  const n = STARS_FOR(game.broken);
+  saved.stars[levelIndex] = Math.max(saved.stars[levelIndex] || 0, n);
+  save();
+  const threes = Object.values(saved.stars).filter((s) => s === 3).length;
+  if (threes >= 10) award("stars10");
+  if (threes >= 30) award("stars30");
+  return n;
+}
+
+// ---- The daily challenge ----
+
+let daily = null, teamBefore = null;      // today's challenge while it's being played, and the team from before it
+// The date picks the level (levels 1 to 4 of an arena) and the rule, so it's the same all day.
+function dailyToday() {
+  const now = new Date(), day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5);
+  const arenas = ARENAS.map((a, i) => i).filter((i) => !ARENAS[i].locked);
+  const level = firstLevel(arenas[(day * 7) % arenas.length]) + (day * 3) % (ARENA_SIZE - 1);
+  return { key: `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`, level, rule: DAILY_RULES[(day * 5) % DAILY_RULES.length] };
+}
+function showDaily() {
+  const d = dailyToday(), done = saved.daily === d.key;
+  showOverlay({
+    title: "DAILY CHALLENGE", titleY: 140, linesY: 260,
+    lines: [d.rule.name, d.rule.help, "Level: " + levelName(d.level), done ? "You did today's challenge! A new one comes tomorrow." : "A new challenge every day."],
+    buttons: column(470, ["PLAY", () => startDaily(d)], ["BACK", showMenu])
+  });
+  ui.overlay.buttons[1].back = true;
+}
+function startDaily(d) {
+  daily = d;
+  if (d.rule.team) {                       // only these shooters today
+    teamBefore = SHOOTER_ORDER.slice();
+    SHOOTER_ORDER.splice(0, SHOOTER_ORDER.length, ...d.rule.team);
+  }
+  startLevel(d.level, false, false, !d.rule.team);
+}
+function endDaily() {
+  if (teamBefore) SHOOTER_ORDER.splice(0, SHOOTER_ORDER.length, ...teamBefore);
+  daily = teamBefore = null;
+}
+
+// ---- Reset: starts everything over ----
+
+function askReset() {
+  showOverlay({
+    title: "RESET EVERYTHING?", color: "#ff7b6b", titleY: 170, linesY: 290,
+    lines: ["This takes away all your stars, achievements and the Robot Book,", "the shooters won from bosses, the secret code and your best Endless wave.", "It can't be undone!"],
+    buttons: column(450, ["NO, KEEP IT", showMenu], ["YES, RESET", resetEverything])
+  });
+  ui.overlay.buttons[0].back = true;
+  Object.assign(ui.overlay.buttons[1], { main: false, colors: ["#b8343f", "#d94a55"] });
+}
+function resetEverything() {
+  Object.assign(saved, { stars: {}, badges: [], met: [], daily: "" });
+  save();
+  OWNED.splice(0, OWNED.length, ...STARTING_TEAM);
+  SHOOTER_ORDER.splice(0, SHOOTER_ORDER.length, ...STARTING_TEAM);
+  unlocked = false;
+  bestWave = 0;
+  seenKinds.clear();
+  toasts.length = 0;
+  ui.toast = 0;
+  playSound("lost");
+  showOverlay({ title: "ALL RESET!", color: "#8ff3ff", titleY: 220, linesY: 330, lines: ["Everything starts over. Good luck!"], buttons: column(420, ["MAIN MENU", showMenu]) });
+}
+
+// ---- The Robot Book and the achievements ----
+
+function showBook(page) {
+  const entries = (page === "bosses" ? BOOK_BOSSES.filter((e) => e.kind !== "star" || unlocked || saved.met.includes(e.key)) : BOOK_ROBOTS)
+    .map((e) => ({ ...e, met: saved.met.includes(e.key) }));
+  const tab = (label, to, x) => ({ ...column(612, [label, () => showBook(to)])[0], x: WIDTH / 2 + x - 120, w: 240, main: page === to });
+  showOverlay({
+    title: "ROBOT BOOK", titleY: 62, book: { page, entries },
+    buttons: [tab("ROBOTS", "robots", -270), tab("BOSSES", "bosses", 0), { ...column(612, ["BACK", showMenu])[0], x: WIDTH / 2 + 150, w: 240, main: false, back: true }]
+  });
+}
+function showBadges() {
+  showOverlay({
+    title: "ACHIEVEMENTS", titleY: 62, badges: ACHIEVEMENTS.map((a) => ({ ...a, got: saved.badges.includes(a.id) })),
+    buttons: [{ ...column(612, ["BACK", showMenu])[0], main: false, back: true }]
+  });
 }
 
 // "VIOLENCE" becomes "Violence". Gl1TcH keeps its own way of writing.
@@ -367,7 +538,7 @@ function pick(i) {
   game.aiming = null;
   const kind = SHOOTER_ORDER[i];
   if (ui.selected === kind) ui.selected = null;         // picking it again puts it back
-  else if (game.energy < SHOOTERS[kind].cost) tooPoor();
+  else if (game.energy < game.costOf(kind)) tooPoor();
   else ui.selected = kind;
 }
 function pickHammer() {
@@ -473,6 +644,7 @@ function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
   ui.time += dt;
+  nextToast(dt);
   if (ui.overlay && ui.overlay.wrong > 0) ui.overlay.wrong -= dt;
   if (screen === "playing") {
     game.aimCell = ui.cell;

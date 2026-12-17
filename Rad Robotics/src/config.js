@@ -49,6 +49,7 @@ const TEAM_SIZE = 11;             // how many shooters fit at the top. With more
 const KNOCKBACK_SPEED = 2.5;      // how fast a punched robot slides backward
 const SLOWED = 0.5;               // a frozen robot walks and punches at half speed
 const SHOOTER_ORDER = ["lid", "shield", "basic", "boxer", "freezer", "double", "rocket", "laser", "big"];     // the team: the cards at the top
+const STARTING_TEAM = [...SHOOTER_ORDER];      // what the player starts with (and gets back after a reset)
 const OWNED = [...SHOOTER_ORDER];      // every shooter the player has; "nova", "minigun" and the prizes are added when won
 // Gives the player a new shooter. It goes straight into the team if there's room.
 function own(kind) {
@@ -218,3 +219,44 @@ const KING_BOSS = {
   shootEvery: 4, angryShootEvery: 3, hatchAfter: 2.5,
   robotEvery: 8, angryRobotEvery: 5.5
 };
+
+// ---- Weather ----
+// Some arenas have weather that comes and goes: it starts after `first` seconds, lasts `lasts`
+// seconds, then stops for `gap` seconds, and so on.
+//   rain: robots walk and shots fly slower;  snow: a snowstorm hides the right part of the platform
+const WEATHER = { ice: "snow", swamp: "rain", jungle: "rain" };
+const WEATHER_TIME = { first: 20, lasts: 15, gap: 25 };
+const RAIN_SLOW = 0.75;           // in the rain, robots and shots move at 75% speed
+
+// ---- Daily challenge ----
+// One level a day with a special rule. The day picks the level and the rule.
+//   speed / health: robots are this many times as fast / as strong;  noSky: no energy from the sky
+//   cheap: shooters cost this part of their price;  allTough: every robot is armored
+//   team: only these shooters;  start: energy at the start
+const DAILY_RULES = [
+  { name: "SPEEDY ROBOTS", help: "Robots walk 1.5 times as fast.", speed: 1.5 },
+  { name: "TOUGH CROWD", help: "Every robot has double health.", health: 2 },
+  { name: "NO SKY ENERGY", help: "No energy falls from the sky. Use your lids!", noSky: true },
+  { name: "HALF PRICE", help: "Shooters cost half, but robots have 1.5 times the health.", cheap: 0.5, health: 1.5 },
+  { name: "ALL ARMORED", help: "Every robot is armored.", allTough: true },
+  { name: "SMALL TEAM", help: "Only Lids, Shields, Basics and Boxers.", team: ["lid", "shield", "basic", "boxer"] },
+  { name: "RICH START", help: "Start with 1000 energy, but no lids.", start: 1000, team: ["shield", "basic", "boxer", "freezer", "double", "rocket", "laser", "big"] }
+];
+
+// ---- Stars and achievements (saved in the browser) ----
+// Stars for beating a level: 3 if no shooter was broken, 2 if 1 or 2 were, otherwise 1.
+const STARS_FOR = (broken) => broken === 0 ? 3 : broken <= 2 ? 2 : 1;
+const ACHIEVEMENTS = [
+  { id: "win", name: "First Win", help: "Beat any level." },
+  { id: "boss", name: "Boss Beater", help: "Beat any boss." },
+  { id: "prize", name: "Prize Winner", help: "Win a shooter from a boss." },
+  { id: "flawless", name: "Flawless", help: "Beat a boss level without losing a shooter." },
+  { id: "stars10", name: "Star Student", help: "Get 3 stars on 10 levels." },
+  { id: "stars30", name: "Superstar", help: "Get 3 stars on 30 levels." },
+  { id: "wave10", name: "Survivor", help: "Reach wave 10 in Endless." },
+  { id: "wave30", name: "Endless Legend", help: "Reach wave 30 in Endless." },
+  { id: "daily", name: "Daily Hero", help: "Finish a daily challenge." },
+  { id: "bigbot", name: "Big Game Hunter", help: "Break a Big Bot." },
+  { id: "king", name: "King Slayer", help: "Beat the Robot King." },
+  { id: "book", name: "Robot Expert", help: "Meet every robot and boss in the Robot Book." }
+];
