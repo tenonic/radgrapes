@@ -230,6 +230,7 @@ const MEGA_BOSS = { ...MONSTER, kind: "mega", health: 4200, attacks: ["blaster",
 // He doesn't walk between rows: he vanishes and shows up in another one.
 const GASTER_BOSS = {
   ...MONSTER, kind: "gaster", health: 6666, teleport: true, moveEvery: 4,
+  angryAt: 0,                                        // he never gets angry
   attacks: ["blasters", "hands", "darkness", "voidRing", "bigBlaster", "voidOrb", "followers", "static", "swap",
     "eyeRain", "mirror", "scatter", "bigRing", "drain", "blackout", "warp", "rush", "doubleBlaster"],
   shootEvery: 4, angryShootEvery: 2.8, beamCount: 8, beamDamage: 18, rainCount: 4, rainDamage: 55,

@@ -172,6 +172,7 @@ Instructions for the game, recorded in the order they were given.
 - Gaster gets 5 more attacks: a big white blaster beam down a row (the row flashes first), a black void orb that splashes, holes in the floor that void robots climb out of, static that freezes shooters anywhere, and a swap that makes two shooters trade places.
 - Gaster gets 10 more attacks (19 in all): falling pixel eyes, a void cage that traps one shooter, mirror (copies of robots on the platform climb out of holes), scattered blaster shots at different shooters, a big gray ring that reaches far, energy drain (-75 energy), blackout (the screen goes dark for a few seconds), warp (a shooter is sent to a random empty square), rush (robots jump closer, but not past a shooter), and a double blaster on two rows.
 - Remove Gaster's void cage attack (18 attacks now).
+- Gaster never gets angry: no "IT'S ANGRY!" for him.
 - Gaster has his own vanish sound when he disappears and shows up in another row.
 - Gaster's song: "Gaster's Theme (extended)" from https://on.soundcloud.com/eebUzJxM9OzpKO1Ibc, played through SoundCloud's player (needs the internet). If it can't play, the normal boss song plays instead.
 - Boss music: "Full Power", an original song, 190 BPM. It plays higher and with faster drums when the boss is angry.
