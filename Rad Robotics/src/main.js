@@ -260,7 +260,8 @@ const PRIZE_HELP = {
   flame: "It burns every robot close in front of it.",
   royal: "It fires in its own row and the rows next to it.",
   hopper: "It jumps over attacks, then can jump again soon.",
-  choco: "Its chocolate pudding slows a robot down."
+  choco: "Its chocolate pudding slows a robot down.",
+  biter: "Its razor-sharp teeth bite any robot that touches it."
 };
 
 // Pick which shooters go on the cards at the top (up to TEAM_SIZE), then go.

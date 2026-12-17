@@ -330,6 +330,9 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
       for (const r of g.robots) if (r.row === s.row && onPlatform(r) && r.x > middle(s) - 0.4 && r.x < middle(s) + def.reach + 0.5) hitRobot(r, def.damage);
       if (bossCovers(s.row) && g.boss.x - middle(s) < def.reach + 0.5) hitRobot(g.boss, def.damage, s.row);
       emit("flame", s);
+    } else if (s.kind === "biter") {            // bites the enemy touching it
+      hitRobot(t, def.damage, s.row);
+      emit("biterBite", s);
     } else if (s.kind === "boxer") {
       s.punching = true;
       s.reachTo = Math.max(0.5, t.x - middle(s));

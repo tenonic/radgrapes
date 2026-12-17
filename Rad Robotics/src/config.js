@@ -39,11 +39,12 @@ const SHOOTERS = {
   flame:    { name: "Flame",    cost: 300, health: 350, every: 0.3, damage: 8, reach: 2.5 },      // burns every robot close in front of it
   royal:    { name: "Royal",    cost: 500, health: 600, every: 1.5, damage: SHOT_DAMAGE * 2 },     // fires in its row and the rows next to it
   hopper:   { name: "Hopper",   cost: 250, health: 300, every: 1.5, damage: 30, hops: 2.5 },   // jumps over attacks, then can jump again 2.5 seconds later
-  choco:    { name: "Choco",    cost: 200, health: 300, every: 1.5, damage: 30, puddingFor: 5 }  // its pudding slows the robot down (like the freezer's ice)
+  choco:    { name: "Choco",    cost: 200, health: 300, every: 1.5, damage: 30, puddingFor: 5 }, // its pudding slows the robot down (like the freezer's ice)
+  biter:    { name: "Biter",    cost: 175, health: 500, every: 1,   damage: 80, reach: 0.1 }     // no nozzle: it bites whatever touches it
 };
 const HOP_TIME = 0.5;             // how long the Hopper is in the air
 // Which shooter each boss gives when it's beaten. Not saved: they're gone when the game is closed.
-const BOSS_PRIZES = { spider: "web", yeti: "snow", kraken: "bubble", glitch: "glitch", gorilla: "catapult", dragon: "flame", king: "royal", mega: "hopper", choco: "choco" };
+const BOSS_PRIZES = { spider: "web", yeti: "snow", kraken: "bubble", glitch: "glitch", gorilla: "catapult", dragon: "flame", king: "royal", mega: "hopper", choco: "choco", croc: "biter" };
 const TEAM_SIZE = 11;             // how many shooters fit at the top. With more, the player picks a team.
 const KNOCKBACK_SPEED = 2.5;      // how fast a punched robot slides backward
 const SLOWED = 0.5;               // a frozen robot walks and punches at half speed

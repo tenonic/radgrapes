@@ -389,6 +389,24 @@ SHOOTER_ART.choco = (c, s) => {
   drawPudding(c, -4, -44, 0.75);
 };
 
+// Biter: a dark green shooter with no nozzle, just a big mouth of razor-sharp teeth. It snaps shut when it bites.
+SHOOTER_ART.biter = (c, s) => {
+  const snap = s.action < 0.25 ? Math.sin(s.action / 0.25 * Math.PI) : 0, gap = 12 * (1 - snap);
+  stand(c, "#1f3d24");
+  ball(c, "#2a5232", -2, -10, 32, 30);
+  ball(c, "#3a6b40", -12, -22, 10, 7, 0);                 // shine
+  eyes(c, -12, -22, 15, 5);
+  stroke(c, INK, 3.5, [[-20, -32], [-8, -29]]);
+  // The mouth, on the front, open until it bites.
+  c.save(); c.translate(4, 2);
+  shape(c, "#5a1414", () => { c.moveTo(0, -gap - 4); c.lineTo(26, -gap - 2); c.lineTo(26, gap + 2); c.lineTo(0, gap + 4); c.closePath(); }, 3);
+  for (let i = 0; i < 5; i++) {
+    poly(c, "#ffffff", [[1 + i * 5, -gap - 4], [3.5 + i * 5, -gap + 5], [6 + i * 5, -gap - 4]], 1.2);    // top teeth
+    poly(c, "#ffffff", [[1 + i * 5, gap + 4], [3.5 + i * 5, gap - 5], [6 + i * 5, gap + 4]], 1.2);       // bottom teeth
+  }
+  c.restore();
+};
+
 SHOOTER_ART.royal = (c, s) => {
   stand(c, "#b8901f");
   c.save(); c.translate(-recoil(s), 0);
