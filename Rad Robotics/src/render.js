@@ -702,9 +702,16 @@ function createRenderer(canvas) {
     }
 
     if (game.boss) {
-      const b = game.boss, blowsUp = b.dying && b.def.kind !== "dragon", shake = blowsUp ? (Math.random() - 0.5) * 0.1 : 0;   // the dragon falls over instead
+      const b = game.boss, blowsUp = b.dying && b.def.kind !== "dragon" && b.def.kind !== "gaster", shake = blowsUp ? (Math.random() - 0.5) * 0.1 : 0;   // the dragon falls over instead
       const m = game.bossCenter(), y = m.y + (b.dying ? 0 : Math.sin(b.age * 2) * 0.03) + (blowsUp ? (2 - b.dying) * 0.15 : 0);
-      at(m.x + shake, y, k, () => { if (blowsUp) c.rotate((2 - b.dying) * 0.12); flash(b.hurt); BOSS_ART[b.def.kind](c, b); });
+      // Gaster vanishes: he gets thinner and taller and fades away.
+      const vanish = b.dying && b.def.kind === "gaster" ? b.dying / GASTER_VANISH : 1;
+      at(m.x + shake, y, k, () => {
+        if (blowsUp) c.rotate((2 - b.dying) * 0.12);
+        if (vanish < 1) { c.globalAlpha = vanish; c.scale(vanish * vanish, 1 + (1 - vanish) * 0.6); }
+        flash(b.hurt); BOSS_ART[b.def.kind](c, b);
+        c.globalAlpha = 1;
+      });
     }
     for (const r of game.rings) at(r.x, r.y, k, () => {
       const t = r.age / 0.45;

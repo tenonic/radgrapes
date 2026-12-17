@@ -237,6 +237,8 @@ const GASTER_BOSS = {
   robotEvery: 10, angryRobotEvery: 7
 };
 
+const GASTER_VANISH = 1.2;       // when he's beaten, he doesn't blow up: he vanishes, in this many seconds
+
 // FINAL BOSS: the Robot King. It has an attack from every arena, and robots from every arena fight for it.
 const KING_BOSS = {
   ...MONSTER, kind: "king", health: 5025,

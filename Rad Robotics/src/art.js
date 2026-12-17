@@ -1716,7 +1716,30 @@ const VOID_PAINT = {
   basic: { metal: "#d8d8d8", dark: "#8a8a8a", eye: "#111111", glove: "#ffffff", armor: "#bdbdbd" },
   tough: { metal: "#4a4a4a", dark: "#262626", eye: "#ffffff", glove: "#d8d8d8", armor: "#9a9a9a" }
 };
-function drawVoidRobot(c, kind, r) { drawRobot(c, kind, r, VOID_PAINT[kind]); }
+// They're glitched: they flicker and split into shifted copies, strips of them slide sideways,
+// and pixels come loose. Like the Gl1TcH robots, but in black and white.
+function drawVoidRobot(c, kind, r) {
+  const t = r.walk + r.punchTimer * 3 + r.x * 2, paint = VOID_PAINT[kind];
+  const split = Math.sin(t * 7.3) > 0.3, tear = Math.sin(t * 11.7 + 1) > 0.4;
+  if (split) for (const [dx, metal] of [[-9, "#ffffff"], [9, "#555555"]]) {      // shifted copies
+    c.save(); c.globalAlpha = 0.5; c.translate(dx, 0);
+    drawRobot(c, kind, r, { ...paint, metal, dark: metal, armor: metal });
+    c.restore();
+  }
+  drawRobot(c, kind, r, paint);
+  if (tear) for (let i = 0; i < 2; i++) {                 // a strip of it slides sideways
+    const y = -70 + ((Math.floor(t * 9) * 37 + i * 41) % 100), shift = (i ? -1 : 1) * 12;
+    c.save(); c.beginPath(); c.rect(-50, y, 100, 10); c.clip(); c.translate(shift, 0);
+    c.fillStyle = "#000000"; c.fillRect(-50 - shift, y, 100, 10);
+    drawRobot(c, kind, r, paint);
+    c.restore();
+  }
+  for (let i = 0; i < 5; i++) {                            // loose pixels floating around it
+    c.fillStyle = i % 2 ? "#ffffff" : "#000000";
+    c.fillRect(Math.sin(t * 3 + i * 2.1) * 34, -70 + (t * 20 + i * 19) % 95, 6, 6);
+  }
+  if (Math.floor(t * 8) % 7 === 0) { c.fillStyle = "rgba(255,255,255,0.7)"; c.fillRect(-36, -60 + (t * 50) % 80, 72, 3); }   // a scan line
+}
 
 // His attacks: little pixel blasters, white hands falling from above, and darkness.
 function drawGasterBolt(c, age) {

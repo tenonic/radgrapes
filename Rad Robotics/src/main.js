@@ -120,7 +120,7 @@ const seenKinds = new Set();   // the newer robots already shown with a banner (
 
 // What happens on screen when something happens in the game.
 function onEvent(name, data) {
-  playSound(name);
+  if (!(name === "bossGone" && data.def.kind === "gaster")) playSound(name);     // Gaster vanishes quietly, with his own sound
   if (name === "fallApart") {
     const look = data.look || game.arena.look, tough = (data.def.base || data.kind) === "tough";
     const colors = {
@@ -187,7 +187,7 @@ function onEvent(name, data) {
   }
   if (name === "wave" && data % ENDLESS.bossEvery) showBanner("WAVE " + data, 2);
   if (name === "bossGone" && game.endless) music.play(SONG);
-  if (name === "bossGone" && data.def.kind !== "dragon") {      // the dragon doesn't fall apart: it's knocked out
+  if (name === "bossGone" && data.def.kind !== "dragon" && data.def.kind !== "gaster") {      // the dragon doesn't fall apart: it's knocked out
     const colors = { star: ["#ffcf3f", "#fff09a", "#ff7a3d", "#1b1430", "#ff5fa8"], spider: ["#93a0ab", "#626e7a", "#ff4040", "#c3ccd9", "#39455f"],
       yeti: ["#f4f8ff", "#c8d6e8", "#5d6c8c", "#a8e0ff", "#5fd0ff"], kraken: ["#8a4fc4", "#5a2f8a", "#5d6c8c", "#f0c8e8", "#e8f6ff"],
       glitch: ["#3a3f5c", "#39ff6a", "#ff2bd6", "#2be8ff", "#06180c"], gorilla: ["#3d3a40", "#8e9bb0", "#5d6c8c", "#ff4040", "#241325"],

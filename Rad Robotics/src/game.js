@@ -142,20 +142,22 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
     b.health -= damage;
     b.hurt = 0.1;
     emit("hit", { x: b.x, row });
-    if (!b.angry && b.health <= b.def.health * b.def.angryAt) {
+    if (!b.angry && b.health > 0 && b.health <= b.def.health * b.def.angryAt) {
       b.angry = true;
       emit("bossAngry", b);
     }
     if (b.health > 0) return;
     b.health = 0;
     b.attack = null;
-    b.dying = b.def.kind === "dragon" ? DRAGON_FALL : 2;     // it blows up for 2 seconds (the dragon falls over instead), and its robots fall apart with it
+    // It blows up for 2 seconds (the dragon falls over instead, and Gaster vanishes), and its robots fall apart with it.
+    b.dying = b.def.kind === "dragon" ? DRAGON_FALL : b.def.kind === "gaster" ? GASTER_VANISH : 2;
     g.bolts = [];
     g.marks = [];
     g.eggs = [];
     g.globs = [];
     for (const r of g.robots) hitRobot(r, Infinity);
     emit("bossDying", b);
+    if (b.def.kind === "gaster") emit("gasterVanish", b);
   }
 
   function shoot(s, row = s.row) {
@@ -474,7 +476,7 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
     if (b.dying) {
       b.dying -= dt;
       b.popTimer -= dt;
-      if (b.popTimer <= 0 && b.dying > 0.4 && def.kind !== "dragon") {
+      if (b.popTimer <= 0 && b.dying > 0.4 && def.kind !== "dragon" && def.kind !== "gaster") {
         b.popTimer = 0.22;
         g.blasts.push({ x: b.x + Math.random() * 1.3, row: b.y - 1 + Math.random(), age: 0 });
         emit("explode", b);
