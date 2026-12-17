@@ -1853,11 +1853,11 @@ const BLASTER_PIXELS = [
   "................#oooooooo#................",
   ".................########................."
 ];
-const BLASTER_PX = 1.7;
+const BLASTER_PX = 2.4;
 function drawBlasterSkull(c, grow = 1, firing = false) {
   const s = pixelPicture(BLASTER_PIXELS), w = s.width * BLASTER_PX * grow, h = s.height * BLASTER_PX * grow;
   c.save();
-  c.translate(firing ? 36 + (Math.random() - 0.5) * 6 : 36, 0);   // it shakes while it fires
+  c.translate(firing ? 22 + (Math.random() - 0.5) * 6 : 22, 0);   // it shakes while it fires
   c.rotate(Math.PI / 2);
   c.imageSmoothingEnabled = false;
   c.drawImage(s, -w / 2, -h / 2, w, h);

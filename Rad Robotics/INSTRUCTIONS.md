@@ -177,6 +177,7 @@ Instructions for the game, recorded in the order they were given.
 - The one-row big blaster is also fired by a Gaster Blaster.
 - The robots in Gaster's void are glitched: they flicker into shifted copies, strips of them slide sideways, and black and white pixels come loose.
 - When Gaster is beaten, "IT'S ANGRY!" doesn't show. He doesn't blow up: he vanishes (gets thinner and fades away) with his vanish sound.
+- Make the Gaster Blasters bigger (about 40% bigger).
 - Gaster has his own vanish sound when he disappears and shows up in another row.
 - Gaster's song: "Gaster's Theme (extended)" from https://on.soundcloud.com/eebUzJxM9OzpKO1Ibc, played through SoundCloud's player (needs the internet). If it can't play, the normal boss song plays instead.
 - Boss music: "Full Power", an original song, 190 BPM. It plays higher and with faster drums when the boss is angry.
