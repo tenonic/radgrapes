@@ -158,5 +158,6 @@ Instructions for the game, recorded in the order they were given.
 - In the level picker, the arena names aren't covered by the stars: the level buttons are a bit smaller and the rows have more space between them.
 - A red RESET button under the main menu buttons resets everything: stars, achievements, the Robot Book, the daily challenge, shooters won from bosses (and the minigun), the secret code, the team and the best Endless wave. It asks "RESET EVERYTHING?" first, with "NO, KEEP IT" and "YES, RESET".
 - Secret hints on the boss win screens, in gold: beating the level 1 boss (Main, level 5) says "CODE: SUPERNOVA", and beating the Jungle boss says "TOP LEFT" (where the hidden button for the minigun is). They show in Boss Fight too.
+- The knocked-out Lava Dragon keeps its wings: they lie spread open over its back (before, the body hid them).
 - Boss music: "Full Power", an original song, 190 BPM. It plays higher and with faster drums when the boss is angry.
 - Music (`src/music.js`): "Bolts and Bounces", an original song. D minor, 168 BPM, fast, bouncy and goofy: oom-pah tuba, marimba, a toy-like lead, robot bleeps and slide whistles. It starts again with each level, waits while paused, stops on a win or loss, and gets extra drums during the big wave. M turns music and sounds off.

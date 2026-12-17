@@ -1112,11 +1112,15 @@ function drawDragonKnockedOut(c, b, t) {
   c.strokeStyle = INK; c.lineWidth = 22; c.lineCap = "round"; c.stroke();
   c.strokeStyle = scale; c.lineWidth = 14; c.stroke();
   poly(c, dark, [[60, -132], [44, -104], [76, -104]]);
-  poly(c, dark, [[20, 56], [104, 40], [96, 84]]);         // wings, flopped down
-  poly(c, dark, [[0, 58], [-44, 44], [-30, 86]]);
   for (const [x, y] of [[-14, 84], [44, 86]]) box(c, dark, x, y, 34, 16, 6);     // legs sticking out
   ball(c, scale, 20, 66, 70, 32);                         // body, flat on the ground
   ball(c, "#e8b06a", 4, 80, 34, 14, 0);
+  for (const side of [1, -1]) {                           // wings, flopped open over its back (the same shape as when it stands)
+    c.save(); c.translate(26, 44); c.rotate(side * 0.75); c.scale(0.85, 0.85);
+    poly(c, dark, [[0, 0], [70 * side, -80], [90 * side, -10], [60 * side, 0], [40 * side, 30]]);
+    stroke(c, INK, 4, [[0, 0], [70 * side, -80]]);
+    c.restore();
+  }
   c.beginPath(); c.moveTo(-36, 72); c.quadraticCurveTo(-70, 86, -96, 84);           // neck, lying down
   c.strokeStyle = INK; c.lineWidth = 34; c.stroke();
   c.strokeStyle = scale; c.lineWidth = 26; c.stroke();
