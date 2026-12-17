@@ -171,14 +171,14 @@ const ATTACKS = {
   chomp: { does: "bite" },                      crocEggs: { does: "eggs", look: "crocEgg" },
   blasters: { does: "beam", look: "gaster" },   hands: { does: "rain", look: "hand" },
   darkness: { does: "stun", look: "void" },     voidRing: { does: "ring", look: "#ffffff" },
-  bigBlaster: { does: "slam", look: "blaster" }, voidOrb: { does: "lob", look: "void" },
+  bigBlaster: { does: "slam", look: "skull" }, voidOrb: { does: "lob", look: "void" },
   followers: { does: "eggs", look: "voidHole" }, static: { does: "lag", look: "void" },
   swap: { does: "swap" },
   eyeRain: { does: "rain", look: "eye", count: 6 },
   mirror: { does: "eggs", look: "voidHole", copy: true }, scatter: { does: "beam", look: "gaster", spread: true },
   bigRing: { does: "ring", look: "#9a9a9a", reach: 4.5, damage: 35 }, drain: { does: "drain", amount: 75 },
   blackout: { does: "blackout" },               warp: { does: "warp" },
-  rush: { does: "rush" },                       doubleBlaster: { does: "slam", look: "blaster", rows: 2 }
+  rush: { does: "rush" },                       doubleBlaster: { does: "slam", look: "skull", rows: 2 }   // fired by 2 Gaster Blasters
 };
 
 // The bosses of the newer arenas. Each moves between rows, robots keep coming while it fights,

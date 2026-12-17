@@ -637,6 +637,10 @@ function createRenderer(canvas) {
         const [x, y] = toScreen(0, row);
         c.fillStyle = `rgba(255,60,60,${0.18 + 0.14 * Math.sin(ui.time * 25)})`;
         c.beginPath(); c.roundRect(x + 2, y + 2, BOARD_W - 4, CELL - 4, 8); c.fill();
+        if (ATTACKS[attack.kind].look === "skull") {           // the Gaster Blasters show up and get ready
+          const [sx, sy] = toScreen(COLS + 0.3, row + 0.5), grow = Math.min(1, (1 - attack.t / attack.ready) * 3);
+          c.save(); c.translate(sx, sy); c.scale(CELL / 100, CELL / 100); drawBlasterSkull(c, grow); c.restore();
+        }
       }
     }
     if (does === "bite" && attack.target && attack.target.health > 0) {     // the shooter about to be bitten

@@ -1297,11 +1297,12 @@ function drawSlam(c, long, fade, look) {
   const pts = [];
   for (let k = 0; k <= 12; k++) pts.push([-long * k / 12, Math.sin(k * 1.3) * 10 * (k / 12)]);
   c.globalAlpha = Math.max(0, fade);
-  if (look === "blaster") {                              // Gaster's big blaster: a straight white beam
-    const end = -50;                                       // starts in front of him, so it doesn't hide his face
+  if (look === "blaster" || look === "skull") {          // Gaster's big blaster: a straight white beam
+    const end = look === "skull" ? 0 : -50;                // starts in front of him (or comes out of a Gaster Blaster)
     c.fillStyle = "#ffffff"; c.fillRect(-long, -34, long + end, 68);
     c.fillStyle = "#000000"; c.fillRect(-long, -34, long + end, 6); c.fillRect(-long, 28, long + end, 6);
     c.fillStyle = "rgba(255,255,255,0.35)"; c.fillRect(-long, -52, long + end, 104);
+    if (look === "skull") drawBlasterSkull(c, 1, true);
   } else if (look === "fire") {
     stroke(c, "rgba(255,90,40,0.7)", 64, pts);
     stroke(c, "#ff9d3b", 40, pts);
@@ -1680,14 +1681,16 @@ const GASTER_PIXELS = [
   "........#######...."
 ];
 const GASTER_PX = 3.8;                // how big one pixel is
-let gasterSprite = null;
-function gasterPicture() {
-  if (gasterSprite) return gasterSprite;
-  const w = GASTER_PIXELS[0].length, h = GASTER_PIXELS.length, s = gasterSprite = document.createElement("canvas");
+// Turns rows of pixels into a small picture (made once), with a white edge around it.
+const pixelPictures = new Map();
+function pixelPicture(rows) {
+  if (pixelPictures.has(rows)) return pixelPictures.get(rows);
+  const w = rows[0].length, h = rows.length, s = document.createElement("canvas");
+  pixelPictures.set(rows, s);
   s.width = w + 2; s.height = h + 2;
-  const p = s.getContext("2d"), on = (x, y) => GASTER_PIXELS[y] && GASTER_PIXELS[y][x] && GASTER_PIXELS[y][x] !== ".";
+  const p = s.getContext("2d"), on = (x, y) => rows[y] && rows[y][x] && rows[y][x] !== ".";
   for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) {
-    if (on(x, y)) p.fillStyle = GASTER_PIXELS[y][x] === "#" ? "#000000" : "#ffffff";
+    if (on(x, y)) p.fillStyle = rows[y][x] === "#" ? "#000000" : "#ffffff";
     else if (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1)) p.fillStyle = "#ffffff";    // the white edge
     else continue;
     p.fillRect(x + 1, y + 1, 1, 1);
@@ -1695,7 +1698,7 @@ function gasterPicture() {
   return s;
 }
 function drawGasterBoss(c, b) {
-  const s = gasterPicture(), P = GASTER_PX, charge = b.shootTimer < 0.6 ? 1 - Math.max(0, b.shootTimer) / 0.6 : 0;
+  const s = pixelPicture(GASTER_PIXELS), P = GASTER_PX, charge = b.shootTimer < 0.6 ? 1 - Math.max(0, b.shootTimer) / 0.6 : 0;
   const x0 = -s.width * P / 2, y0 = -s.height * P / 2 - 10;
   const glitchy = b.blink > 0 || (b.angry && Math.sin(b.age * 6.1) > 0.85);        // he flickers when he's angry
   c.imageSmoothingEnabled = false;
@@ -1765,4 +1768,75 @@ function drawGasterEye(c) {
     c.fillStyle = v === "#" ? "#000000" : "#ffffff";
     c.fillRect((x - 3) * p, (y - 3) * p, p, p);
   }
+}
+
+// A Gaster Blaster: a big pixel skull, copied from the picture, turned so its mouth points left.
+const BLASTER_PIXELS = [
+  "....................##....................",
+  "...................#oo#...................",
+  "...................#oo#...................",
+  "...................#oo#...................",
+  "..................#oooo#..................",
+  "........##.......#oooooo#.......##........",
+  ".......#oo#.....#oooooooo#.....#oo#.......",
+  "......#oo#....##oooooooooo##....#oo#......",
+  ".....#oo#...##oooooooooooooo##...#oo#.....",
+  "....#oo#..##oooooooooooooooooo##..#oo#....",
+  "...#ooo#.#oooooooooooooooooooooo#.#ooo#...",
+  "...#oo#o#oooooooooooooooooooooooo#o#oo#...",
+  "...#oo##oooooooooooo##oooooooooooo##oo#...",
+  "..#ooooooooooooooooo##ooooooooooooooooo#..",
+  "..#ooooooooooooooooo##ooooooooooooooooo#..",
+  ".#oooooooooooooooooo##oooooooooooooooooo#.",
+  ".#oooooooooooooooooo##oooooooooooooooooo#.",
+  "#ooooooooooooooooooo##ooooooooooooooooooo#",
+  "#ooooooo#ooooooooooo##ooooooooooo#ooooooo#",
+  "#oooooo#oooooooooooo##oooooooooooo#oooooo#",
+  "#ooooo##oooooooooooo##oooooooooooo##ooooo#",
+  "#ooooo##oooooooooooo##oooooooooooo##ooooo#",
+  ".#oooo#ooo###ooooooo##ooooooo###ooo#oooo#.",
+  ".#oooo#oo#####oooooo##oooooo#####oo#oooo#.",
+  "..#ooo#oo######ooooo##ooooo######oo#ooo#..",
+  "...#oo##o###oo##oooo##oooo##oo###o##oo#...",
+  "...#oo##o##oooo#oooo##oooo#oooo##o##oo#...",
+  "...#oo##o##o##o#oooo##oooo#o##o##o##oo#...",
+  "...#oo##oo#o##o#oooo##oooo#o##o#oo##oo#...",
+  "....#o##oo#oo#o##ooo##ooo##o#oo#oo##o#....",
+  "....#oo##o##ooo##ooo##ooo##ooo##o##oo#....",
+  "....#oo##ooo#####ooo##ooo#####ooo##oo#....",
+  "....#oo###ooooooooo####ooooooooo###oo#....",
+  ".##..#o###ooooooooo####ooooooooo###o#..##.",
+  "#oo#.#o###oooooooo######oooooooo###o#.#oo#",
+  ".##o##oo##oooooooo######oooooooo##oo##o##.",
+  "..#oo#oo##o#oooooo######oooooo#o##oo#oo#..",
+  "..#oooooo#o#oooooo######oooooo#o#oooooo#..",
+  "..#ooooooo###oooooo####oooooo###ooooooo#..",
+  "...#oooooo###o#oooooooooooo#o###oooooo#...",
+  "...#oooooo###o#oooooooooooo#o###oooooo#...",
+  "....#ooooo###o#o#ooo##ooo#o#o###ooooo#....",
+  ".....#ooooo##o####o####o####o##ooooo#.....",
+  "......#oooo##o####o####o####o##oooo#......",
+  ".......#oooo#o####o####o####o#oooo#.......",
+  "........##oooo####o####o####oooo##........",
+  "..........#ooo####o####o####ooo#..........",
+  "...........#ooo############ooo#...........",
+  "............#oo#o##oooo##o#oo#............",
+  ".............#o#o##oooo##o#o#.............",
+  ".............#o#o#oooooo#o#o#.............",
+  "..............#oo#oooooo#oo#..............",
+  "..............#oooooooooooo#..............",
+  "...............#oooooooooo#...............",
+  "...............#oooooooooo#...............",
+  "................#oooooooo#................",
+  ".................########................."
+];
+const BLASTER_PX = 1.7;
+function drawBlasterSkull(c, grow = 1, firing = false) {
+  const s = pixelPicture(BLASTER_PIXELS), w = s.width * BLASTER_PX * grow, h = s.height * BLASTER_PX * grow;
+  c.save();
+  c.translate(firing ? 36 + (Math.random() - 0.5) * 6 : 36, 0);   // it shakes while it fires
+  c.rotate(Math.PI / 2);
+  c.imageSmoothingEnabled = false;
+  c.drawImage(s, -w / 2, -h / 2, w, h);
+  c.restore();
 }
