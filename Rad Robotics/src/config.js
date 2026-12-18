@@ -152,6 +152,7 @@ const DRAGON_FALL = 3.5;         // how long the beaten lava dragon lies on the 
 //   bubble traps one shooter;  lag  a few shooters anywhere freeze up;  beam  a row of pixels at one shooter
 //   swap   two shooters trade places;  warp  one shooter is sent to an empty square
 //   drain  takes energy away;  blackout  the screen goes dark;  rush  robots jump closer
+// (An attack can be in a boss's list more than once, to come more often. Never twice in a row.)
 // Some have extras: count (how many fall), copy (copies robots), spread (shots at different shooters),
 // reach and damage (for a ring), rows (a slam on 2 rows), lasts and share (a laser down the whole row for
 // `lasts` seconds, that takes away `share` of the full health of each shooter in it).
@@ -235,7 +236,8 @@ const GASTER_BOSS = {
   ...MONSTER, kind: "gaster", health: 6666, teleport: true, moveEvery: 4,
   angryAt: 0,                                        // he never gets angry
   attacks: ["blasters", "hands", "darkness", "voidRing", "bigBlaster", "voidOrb", "followers", "static", "swap",
-    "eyeRain", "mirror", "scatter", "bigRing", "drain", "blackout", "warp", "rush", "doubleBlaster"],
+    "eyeRain", "mirror", "scatter", "bigRing", "drain", "blackout", "warp", "rush", "doubleBlaster",
+    "bigBlaster", "doubleBlaster", "bigBlaster", "doubleBlaster", "bigBlaster", "doubleBlaster", "bigBlaster", "doubleBlaster"],   // the Gaster Blasters are in 5 times: he uses them a lot
   shootEvery: 4, angryShootEvery: 2.8, beamCount: 8, beamDamage: 18, rainCount: 4, rainDamage: 55,
   robotEvery: 10, angryRobotEvery: 7
 };
