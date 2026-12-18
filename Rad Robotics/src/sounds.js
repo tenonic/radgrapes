@@ -132,7 +132,16 @@ const SOUNDS = {
   lost: () => { [400, 340, 280, 200].forEach((f, i) => note("sawtooth", f, f * 0.9, 0.3, 0.08, i * 0.22)); }
 };
 
+// Sounds from files (in the sounds folder), instead of made in code.
+const FILE_SOUNDS = { gasterDies: "sounds/gaster-vanish.mp3" };   // Gaster vanishing when he's beaten (from Undertale)
 function playSound(name) {
+  if (FILE_SOUNDS[name]) {
+    if (muted) return;
+    const clip = new Audio(FILE_SOUNDS[name]);
+    clip.volume = 0.9;
+    clip.play().catch(() => {});        // the browser may not allow it: then it's quiet
+    return;
+  }
   if (!audio || !SOUNDS[name]) return;
   const now = audio.currentTime;
   if (now - (lastPlayed[name] ?? -1) < 0.04) return;    // don't pile up the same sound

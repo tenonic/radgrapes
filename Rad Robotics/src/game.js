@@ -157,7 +157,7 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
     g.globs = [];
     for (const r of g.robots) hitRobot(r, Infinity);
     emit("bossDying", b);
-    if (b.def.kind === "gaster") emit("gasterVanish", b);
+    if (b.def.kind === "gaster") emit("gasterDies", b);       // his vanish sound, from a file
   }
 
   function shoot(s, row = s.row) {

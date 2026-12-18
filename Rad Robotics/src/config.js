@@ -242,7 +242,7 @@ const GASTER_BOSS = {
 
 const GLITCH_FOLLOW_UP = 1.2;    // after Gaster glitches shooters, his next attack comes this soon
 const LASER_TICK = 0.25;         // a lasting laser hurts this often
-const GASTER_VANISH = 1.2;       // when he's beaten, he doesn't blow up: he vanishes, in this many seconds
+const GASTER_VANISH = 2.2;       // when he's beaten, he doesn't blow up: he vanishes, in this many seconds (as long as his sound)
 
 // FINAL BOSS: the Robot King. It has an attack from every arena, and robots from every arena fight for it.
 const KING_BOSS = {
