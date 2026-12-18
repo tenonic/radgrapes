@@ -23,6 +23,7 @@ const SECRET_CODE = "SUPERNOVA";
 const HINT_GLITCH_AT = 6;      // seconds on the Robot Factory win screen before "SUPERNOVA" glitches into "GASTER"
 const HINT_GLITCH_FOR = 1;     // how long the glitch lasts
 let unlocked = false;    // not saved: locked again every time the game opens
+let allOpen = false;     // the code RADGRAPES opens every level and boss. Not saved either: gone when the page reloads
 const mouse = { x: 0, y: 0 };
 let screen = "menu";     // "menu", "playing", "paused", "won", "lost" or "finished"
 let levelIndex = 0;
@@ -43,10 +44,13 @@ function save() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(saved)); } catch (e) { /* the browser won't save: play on anyway */ }
 }
 // Shooters won and the team are saved, but not the Nova (it comes with the secret code, which isn't saved).
+// The shooters from the RADGRAPES code aren't saved either: they're gone when the page reloads.
+const cheatShooters = new Set();
 function saveShooters() {
   if (daily) return;                       // the daily challenge's team is only for today's level
-  saved.owned = OWNED.filter((k) => k !== "nova");
-  saved.team = SHOOTER_ORDER.filter((k) => k !== "nova");
+  const keep = (k) => k !== "nova" && !cheatShooters.has(k);
+  saved.owned = OWNED.filter(keep);
+  saved.team = SHOOTER_ORDER.filter(keep);
   save();
 }
 // Back from last time.
@@ -61,6 +65,7 @@ const beaten = (i) => !!saved.stars[i];
 const campaignArenas = () => ARENAS.map((a, i) => i).filter((i) => !ARENAS[i].locked && !ARENAS[i].hidden);
 function levelOpen(i) {
   const a = Math.floor(i / ARENA_SIZE), k = i % ARENA_SIZE;
+  if (allOpen) return true;
   if (ARENAS[a].locked && !unlocked) return false;
   if (k > 0) return beaten(i - 1);
   if (ARENAS[a].locked) return true;
@@ -180,7 +185,7 @@ function onEvent(name, data) {
   if (name === "bossDying") {
     music.stop();
     const prize = BOSS_PRIZES[data.def.kind];      // beating a boss gives its shooter
-    if (prize && own(prize)) {
+    if (prize && (own(prize) || cheatShooters.delete(prize))) {     // (a shooter from the code becomes really won)
       newPrize = prize;
       saveShooters();
       award("prize");
@@ -219,7 +224,7 @@ function startLevel(index, bossOnly = false, endless = false, pickTeam = true) {
   newPrize = null;
   levelIndex = index;
   practice = bossOnly;
-  game = createGame(index, onEvent, endless ? { endless, bosses: ARENAS.filter((a, i) => bossBeaten(i) && !a.hidden) } : { rules: daily && daily.rule });
+  game = createGame(index, onEvent, endless ? { endless, bosses: ARENAS.filter((a, i) => (bossBeaten(i) || allOpen) && !a.hidden) } : { rules: daily && daily.rule });
   if (practice) game.skipToBoss();
   renderer.clearPieces();
   ui.selected = null;
@@ -233,7 +238,7 @@ function startLevel(index, bossOnly = false, endless = false, pickTeam = true) {
 }
 // Endless opens when the first boss is beaten, and only bosses already beaten come in it.
 function startEndless() {
-  if (!bossBeaten(0)) return showLocked("ENDLESS", "Beat the " + ARENAS[0].bossName + " (Main 5) to open Endless.");
+  if (!bossBeaten(0) && !allOpen) return showLocked("ENDLESS", "Beat the " + ARENAS[0].bossName + " (Main 5) to open Endless.");
   startLevel(0, false, true);
 }
 function showLocked(what, why) {
@@ -284,7 +289,7 @@ function switchSound() {
 
 // The levels: 5 buttons for each arena, in three columns. Supernova only shows up after the secret code.
 function showLevels() {
-  const arenas = ARENAS.map((arena, a) => ({ arena, a })).filter(({ arena }) => (!arena.locked || unlocked) && !arena.hidden);
+  const arenas = ARENAS.map((arena, a) => ({ arena, a })).filter(({ arena }) => (!arena.locked || unlocked || allOpen) && !arena.hidden);
   const size = 64, gap = 8, wide = ARENA_SIZE * (size + gap) - gap, buttons = [], labels = [];
   arenas.forEach(({ arena, a }, n) => {
     const left = WIDTH * (n % 3 * 2 + 1) / 6 - wide / 2, y = 150 + Math.floor(n / 3) * 132;
@@ -304,14 +309,15 @@ function showLevels() {
 
 // Straight to a boss, in two columns. The Supernova boss can be picked once the code is unlocked.
 function showBosses() {
-  const bosses = ARENAS.map((arena, a) => ({ arena, a })).filter(({ arena }) => (!arena.locked || unlocked) && !arena.hidden);
+  const bosses = ARENAS.map((arena, a) => ({ arena, a })).filter(({ arena }) => (!arena.locked || unlocked || allOpen) && !arena.hidden);
+  const open = (a) => bossBeaten(a) || allOpen;
   const half = Math.ceil(bosses.length / 2);
   showOverlay({
     title: "PICK A BOSS", titleY: 90,
     buttons: [
       // Only bosses already beaten in the campaign can be picked.
-      ...bosses.map(({ arena, a }, n) => ({ ...column(180 + n % half * 66, [bossBeaten(a) ? arena.bossName : "???", bossBeaten(a) ? () => startLevel(bossLevel(a), true) : () => playSound("no")])[0],
-        x: WIDTH / 2 + (n < half ? -330 : 30), main: true, locked: !bossBeaten(a), colors: bossBeaten(a) ? arena.colors : ["#39415a", "#39415a"] })),
+      ...bosses.map(({ arena, a }, n) => ({ ...column(180 + n % half * 66, [open(a) ? arena.bossName : "???", open(a) ? () => startLevel(bossLevel(a), true) : () => playSound("no")])[0],
+        x: WIDTH / 2 + (n < half ? -330 : 30), main: true, locked: !open(a), colors: open(a) ? arena.colors : ["#39415a", "#39415a"] })),
       { ...column(200 + half * 66, ["BACK", showMenu])[0], main: false, back: true }
     ]
   });
@@ -339,6 +345,16 @@ function tryCode() {
   if (o.code === "GASTER") {           // the second code: straight into a fight with Gaster
     music.load(GASTER_SONG);           // his song starts loading now, so it's ready when he comes
     return startLevel(GASTER_LEVEL, true);
+  }
+  if (o.code === "RADGRAPES") {        // opens every level and boss (until the page is reloaded), and gives every shooter
+    allOpen = true;
+    for (const kind of Object.keys(SHOOTERS)) if (own(kind)) cheatShooters.add(kind);    // not saved: gone when the page reloads
+    playSound("unlock");
+    return showOverlay({
+      title: "EVERYTHING OPEN!", color: "#ffcf5a", titleY: 170, linesY: 290,
+      lines: ["Every level and every boss is open, and you have every shooter.", "It isn't saved: when the game reloads, it's all gone again."],
+      buttons: column(420, ["PLAY", showLevels], ["MAIN MENU", showMenu])
+    });
   }
   if (o.code !== SECRET_CODE) {
     o.code = "";
@@ -553,6 +569,8 @@ function resetEverything() {
   OWNED.splice(0, OWNED.length, ...STARTING_TEAM);
   SHOOTER_ORDER.splice(0, SHOOTER_ORDER.length, ...STARTING_TEAM);
   unlocked = false;
+  allOpen = false;
+  cheatShooters.clear();
   bestWave = 0;
   seenKinds.clear();
   toasts.length = 0;
@@ -564,7 +582,7 @@ function resetEverything() {
 // ---- The Robot Book and the achievements ----
 
 function showBook(page) {
-  const entries = (page === "bosses" ? BOOK_BOSSES.filter((e) => !["star", "gaster"].includes(e.kind) || e.kind === "star" && unlocked || saved.met.includes(e.key)) : BOOK_ROBOTS)
+  const entries = (page === "bosses" ? BOOK_BOSSES.filter((e) => !["star", "gaster"].includes(e.kind) || e.kind === "star" && (unlocked || allOpen) || saved.met.includes(e.key)) : BOOK_ROBOTS)
     .map((e) => ({ ...e, met: saved.met.includes(e.key) }));
   const tab = (label, to, x) => ({ ...column(612, [label, () => showBook(to)])[0], x: WIDTH / 2 + x - 120, w: 240, main: page === to });
   showOverlay({
