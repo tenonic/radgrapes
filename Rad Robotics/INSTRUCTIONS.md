@@ -178,6 +178,10 @@ Instructions for the game, recorded in the order they were given.
 - The robots in Gaster's void are glitched: they flicker into shifted copies, strips of them slide sideways, and black and white pixels come loose.
 - When Gaster is beaten, "IT'S ANGRY!" doesn't show. He doesn't blow up: he vanishes (gets thinner and fades away) with his vanish sound.
 - Make the Gaster Blasters bigger (about 40% bigger).
+- The Gaster Blasters fire down the ENTIRE row for 3 seconds. Each shooter in the row loses 4/5 of its full health over those 3 seconds.
+- While Gaster has shooters glitched, he attacks them quickly (his next attack comes in about a second), and most of his attacks go at them, with a bit at the others.
+- Gaster's health: back to 6666 (666,666 was too hard).
+- Add Toby Fox in a "Gaster" section of the credits.
 - Gaster has his own vanish sound when he disappears and shows up in another row.
 - Gaster's song: "Gaster's Theme (extended)" from https://on.soundcloud.com/eebUzJxM9OzpKO1Ibc, played through SoundCloud's player (needs the internet). If it can't play, the normal boss song plays instead.
 - On the Robot Factory win screen, after 6 seconds, "CODE: SUPERNOVA" glitches (scrambles, splits into colors, with a glitchy sound) into "CODE: GASTER".

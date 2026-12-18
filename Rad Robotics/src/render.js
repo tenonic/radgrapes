@@ -22,7 +22,8 @@ const CREDITS = [
   ["Graphics", "Claude"],
   ["Sound effects", "Claude"],
   ["Music", "Claude"],
-  ["Level design", "Claude"]
+  ["Level design", "Claude"],
+  ["Gaster", "Toby Fox"]                               // Gaster, the Gaster Blasters and Gaster's song come from his game Undertale
 ];
 
 // How the robots of each arena look.
@@ -754,7 +755,7 @@ function createRenderer(canvas) {
       });
     }
     for (const e of game.eggs) at(e.x, e.row + 0.5, k, () => ({ snow: drawSnowPile, copy: drawCopyBox, vine: drawVineMonkey, pad: drawSpawnPad, wrapper: drawWrapperBar, crocEgg: drawCrocEgg, voidHole: drawVoidHole }[e.look] || drawEgg)(c, e.t));
-    for (const s of game.slams) at(COLS + 0.3, s.row + 0.5, k, () => drawSlam(c, (COLS + 0.3 - s.to) * 100 * Math.min(1, s.age / 0.12), 1 - Math.max(0, s.age - 0.3) / 0.2, s.look));
+    for (const s of game.slams) at(COLS + 0.3, s.row + 0.5, k, () => drawSlam(c, (COLS + 0.3 - s.to) * 100 * Math.min(1, s.age / 0.12), 1 - Math.max(0, s.age - (s.lasts || 0.3)) / 0.2, s.look));
     for (const goo of game.globs) {
       const t = goo.age / goo.time, x = goo.fromX + (goo.col + 0.5 - goo.fromX) * t, y = goo.fromY + (goo.row + 0.45 - goo.fromY) * t - Math.sin(t * Math.PI) * 1.6;
       at(x, y, k, () => ({ snow: drawSnowball, coconut: drawCoconut, fire: drawFireball, pudding: drawPudding, void: drawVoidOrb }[goo.look] || drawGoo)(c));

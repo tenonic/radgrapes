@@ -1299,10 +1299,12 @@ function drawSlam(c, long, fade, look) {
   c.globalAlpha = Math.max(0, fade);
   if (look === "blaster" || look === "skull") {          // Gaster's big blaster: a straight white beam
     const end = look === "skull" ? 0 : -50;                // starts in front of him (or comes out of a Gaster Blaster)
+    // The long laser flickers, and is a little see-through, so the shooters in it still show.
+    if (look === "skull") { const w = 1 + (Math.random() - 0.5) * 0.12; c.save(); c.scale(1, w); c.globalAlpha = Math.max(0, fade) * 0.72; }
     c.fillStyle = "#ffffff"; c.fillRect(-long, -34, long + end, 68);
     c.fillStyle = "#000000"; c.fillRect(-long, -34, long + end, 6); c.fillRect(-long, 28, long + end, 6);
     c.fillStyle = "rgba(255,255,255,0.35)"; c.fillRect(-long, -52, long + end, 104);
-    if (look === "skull") drawBlasterSkull(c, 1, true);
+    if (look === "skull") { c.restore(); c.globalAlpha = Math.max(0, fade); drawBlasterSkull(c, 1, true); }
   } else if (look === "fire") {
     stroke(c, "rgba(255,90,40,0.7)", 64, pts);
     stroke(c, "#ff9d3b", 40, pts);

@@ -151,7 +151,8 @@ const DRAGON_FALL = 3.5;         // how long the beaten lava dragon lies on the 
 //   swap   two shooters trade places;  warp  one shooter is sent to an empty square
 //   drain  takes energy away;  blackout  the screen goes dark;  rush  robots jump closer
 // Some have extras: count (how many fall), copy (copies robots), spread (shots at different shooters),
-// reach and damage (for a ring), rows (a slam on 2 rows).
+// reach and damage (for a ring), rows (a slam on 2 rows), lasts and share (a laser down the whole row for
+// `lasts` seconds, that takes away `share` of the full health of each shooter in it).
 const ATTACKS = {
   snowball: { does: "lob", look: "snow" },      icicles: { does: "rain", look: "icicle" },
   snowmen: { does: "eggs", look: "snow" },      freeze: { does: "stun", look: "ice" },
@@ -171,14 +172,14 @@ const ATTACKS = {
   chomp: { does: "bite" },                      crocEggs: { does: "eggs", look: "crocEgg" },
   blasters: { does: "beam", look: "gaster" },   hands: { does: "rain", look: "hand" },
   darkness: { does: "stun", look: "void" },     voidRing: { does: "ring", look: "#ffffff" },
-  bigBlaster: { does: "slam", look: "skull" }, voidOrb: { does: "lob", look: "void" },
+  bigBlaster: { does: "slam", look: "skull", lasts: 3, share: 0.8 }, voidOrb: { does: "lob", look: "void" },
   followers: { does: "eggs", look: "voidHole" }, static: { does: "lag", look: "void" },
   swap: { does: "swap" },
   eyeRain: { does: "rain", look: "eye", count: 6 },
   mirror: { does: "eggs", look: "voidHole", copy: true }, scatter: { does: "beam", look: "gaster", spread: true },
   bigRing: { does: "ring", look: "#9a9a9a", reach: 4.5, damage: 35 }, drain: { does: "drain", amount: 75 },
   blackout: { does: "blackout" },               warp: { does: "warp" },
-  rush: { does: "rush" },                       doubleBlaster: { does: "slam", look: "skull", rows: 2 }   // fired by 2 Gaster Blasters
+  rush: { does: "rush" },                       doubleBlaster: { does: "slam", look: "skull", rows: 2, lasts: 3, share: 0.8 }   // fired by 2 Gaster Blasters
 };
 
 // The bosses of the newer arenas. Each moves between rows, robots keep coming while it fights,
@@ -237,6 +238,8 @@ const GASTER_BOSS = {
   robotEvery: 10, angryRobotEvery: 7
 };
 
+const GLITCH_FOLLOW_UP = 1.2;    // after Gaster glitches shooters, his next attack comes this soon
+const LASER_TICK = 0.25;         // a lasting laser hurts this often
 const GASTER_VANISH = 1.2;       // when he's beaten, he doesn't blow up: he vanishes, in this many seconds
 
 // FINAL BOSS: the Robot King. It has an attack from every arena, and robots from every arena fight for it.

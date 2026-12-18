@@ -711,8 +711,13 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
     b.sinceShot = 0;
     const choices = def.attacks.length > 1 ? def.attacks.filter((k) => k !== b.last) : def.attacks;
     const kind = b.last = choices[Math.floor(Math.random() * choices.length)], how = ATTACKS[kind];
-    const pick = () => g.shooters[Math.floor(Math.random() * g.shooters.length)];
-    const some = (n) => [...g.shooters].sort(() => Math.random() - 0.5).slice(0, n);
+    // Shooters Gaster glitched get most of his attacks while they're glitched, and the others a bit.
+    // (Not his glitching attacks themselves.)
+    const any = (list) => list[Math.floor(Math.random() * list.length)], mix = (list) => [...list].sort(() => Math.random() - 0.5);
+    const glitched = how.look === "void" ? [] : g.shooters.filter((s) => s.stun > 0 && s.stunLook === "void");
+    const others = g.shooters.filter((s) => !glitched.includes(s));
+    const pick = () => glitched.length && Math.random() < 0.75 ? any(glitched) : any(g.shooters);
+    const some = (n) => [...mix(glitched), ...mix(others)].slice(0, n);
     if (how.does === "lob") {                       // flies in an arc and splashes
       const s = pick();
       g.globs.push({ row: s.row, col: s.col, fromX: m.x - 0.5, fromY: m.y - 0.3, age: 0, time: def.lobTime, damage: def.lobDamage, look: how.look });
@@ -733,6 +738,7 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
       emit("bossBubble", b);
     } else if (how.does === "lag") {                // shooters anywhere freeze up
       for (const s of some(def.lagCount)) stun(s, b.angry ? def.angryStunFor : def.stunFor, how.look || "lag");
+      if (how.look === "void") b.shootTimer = Math.min(b.shootTimer, GLITCH_FOLLOW_UP);    // attacks them quickly
       emit("bossLag", b);
     } else if (how.does === "swap") {               // two shooters trade places
       const [s1, s2] = some(2);
@@ -770,7 +776,7 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
     } else {
       // These warn first, and the boss stays still while it gets ready. The slam picks a row with shooters,
       // and the bite picks the shooter closest to the boss.
-      const busy = [...new Set(g.shooters.map((s) => s.row))];
+      const busy = [...new Set((glitched.length ? glitched : g.shooters).map((s) => s.row))];
       const closest = g.shooters.reduce((a, s) => !a || s.col > a.col ? s : a, null);
       const row = busy[Math.floor(Math.random() * busy.length)], others = [...Array(ROWS).keys()].filter((r) => r !== row);
       b.attack = { kind, t: 1.1, ready: 1.1, stage: "warn", row, target: closest, row2: how.rows === 2 ? others[Math.floor(Math.random() * others.length)] : undefined };
@@ -782,6 +788,7 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
     const m = g.bossCenter(), how = ATTACKS[a.kind];
     if (how.does === "stun") {                      // shooters in its rows can't shoot for a while
       for (const s of g.shooters) if (bossCovers(s.row)) stun(s, b.angry ? def.angryStunFor : def.stunFor, how.look);
+      if (how.look === "void") b.shootTimer = Math.min(b.shootTimer, GLITCH_FOLLOW_UP);
       emit(how.look === "ink" ? "bossInk" : "bossFreeze", b);
     } else if (how.does === "ring") {               // hits every shooter close by
       const reach = how.reach || def.blastReach;
@@ -797,6 +804,7 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
       emit("bossBite", b);
     } else if (how.does === "slam") {               // something long slams down a whole row
       for (const row of a.row2 === undefined ? [a.row] : [a.row, a.row2]) {
+        if (how.lasts) { g.slams.push({ row, age: 0, to: 0, look: how.look, lasts: how.lasts, share: how.share, tick: 0 }); continue; }   // hurts over time
         g.slams.push({ row, age: 0, to: def.slamTo, look: how.look });
         for (const s of g.shooters) if (s.row === row && s.col >= def.slamTo) hurtShooter(s, def.slamDamage);
       }
@@ -941,8 +949,15 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
     g.globs = g.globs.filter((goo) => goo.age < goo.time);
     for (const r of g.rings) r.age += dt;
     g.rings = g.rings.filter((r) => r.age < 0.45);
-    for (const s of g.slams) s.age += dt;
-    g.slams = g.slams.filter((s) => s.age < 0.5);
+    for (const s of g.slams) {
+      s.age += dt;
+      // A laser that lasts: every quarter second, every shooter in its row loses a bit, adding up to `share` of its full health.
+      if (s.lasts && s.age <= s.lasts && (s.tick -= dt) <= 0) {
+        s.tick += LASER_TICK;
+        for (const sh of g.shooters) if (sh.row === s.row && sh.health > 0) hurtShooter(sh, SHOOTERS[sh.kind].health * s.share * LASER_TICK / s.lasts, false);
+      }
+    }
+    g.slams = g.slams.filter((s) => s.age < (s.lasts || 0.3) + 0.2);
     for (const ch of g.chomps) ch.age += dt;
     g.chomps = g.chomps.filter((ch) => ch.age < 0.5);
     for (const z of g.zaps) z.age += dt;
