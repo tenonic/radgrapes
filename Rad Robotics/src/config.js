@@ -40,11 +40,13 @@ const SHOOTERS = {
   royal:    { name: "Royal",    cost: 500, health: 600, every: 1.5, damage: SHOT_DAMAGE * 2 },     // fires in its row and the rows next to it
   hopper:   { name: "Hopper",   cost: 250, health: 300, every: 1.5, damage: 30, hops: 2.5 },   // jumps over attacks, then can jump again 2.5 seconds later
   choco:    { name: "Choco",    cost: 200, health: 300, every: 1.5, damage: 30, puddingFor: 5 }, // its pudding slows the robot down (like the freezer's ice)
-  biter:    { name: "Biter",    cost: 175, health: 500, every: 1,   damage: 80, reach: 0.1 }     // no nozzle: it bites whatever touches it
+  biter:    { name: "Biter",    cost: 175, health: 500, every: 1,   damage: 80, reach: 0.1 },    // no nozzle: it bites whatever touches it
+  // A small Gaster Blaster: a laser down its whole row for `lasts` seconds, hitting every robot in it each LASER_TICK.
+  gblaster: { name: "Blaster",  cost: 375, health: 300, every: 5,   damage: 30, lasts: 1.5 }
 };
 const HOP_TIME = 0.5;             // how long the Hopper is in the air
 // Which shooter each boss gives when it's beaten. Not saved: they're gone when the game is closed.
-const BOSS_PRIZES = { spider: "web", yeti: "snow", kraken: "bubble", glitch: "glitch", gorilla: "catapult", dragon: "flame", king: "royal", mega: "hopper", choco: "choco", croc: "biter" };
+const BOSS_PRIZES = { spider: "web", yeti: "snow", kraken: "bubble", glitch: "glitch", gorilla: "catapult", dragon: "flame", king: "royal", mega: "hopper", choco: "choco", croc: "biter", gaster: "gblaster" };
 const TEAM_SIZE = 11;             // how many shooters fit at the top. With more, the player picks a team.
 const KNOCKBACK_SPEED = 2.5;      // how fast a punched robot slides backward
 const SLOWED = 0.5;               // a frozen robot walks and punches at half speed

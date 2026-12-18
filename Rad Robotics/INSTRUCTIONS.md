@@ -182,6 +182,8 @@ Instructions for the game, recorded in the order they were given.
 - While Gaster has shooters glitched, he attacks them quickly (his next attack comes in about a second), and most of his attacks go at them, with a bit at the others.
 - Gaster's health: back to 6666 (666,666 was too hard).
 - Add Toby Fox in a "Gaster" section of the credits.
+- Beating W. D. Gaster wins a new shooter, the Blaster (375 energy): a small Gaster Blaster that fires a big laser down its whole row for 1.5 seconds, every 5 seconds.
+- If the Blaster gets glitched (or stopped any other way) while firing, its laser stops right away.
 - Gaster has his own vanish sound when he disappears and shows up in another row.
 - Gaster's song: "Gaster's Theme (extended)" from https://on.soundcloud.com/eebUzJxM9OzpKO1Ibc, played through SoundCloud's player (needs the internet). If it can't play, the normal boss song plays instead.
 - On the Robot Factory win screen, after 6 seconds, "CODE: SUPERNOVA" glitches (scrambles, splits into colors, with a glitchy sound) into "CODE: GASTER".

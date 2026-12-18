@@ -1865,3 +1865,15 @@ function drawBlasterSkull(c, grow = 1, firing = false) {
   c.drawImage(s, -w / 2, -h / 2, w, h);
   c.restore();
 }
+
+// The prize for beating Gaster: a small Gaster Blaster on a stand, mouth to the right. It shakes while it fires.
+SHOOTER_ART.gblaster = (c, s) => {
+  stand(c, "#3a3a3a");
+  const pic = pixelPicture(BLASTER_PIXELS), P = 1.15, w = pic.width * P, h = pic.height * P;
+  c.save();
+  c.translate(-2 + (s.firing > 0 ? (Math.random() - 0.5) * 4 : 0), -6);
+  c.rotate(-Math.PI / 2);
+  c.imageSmoothingEnabled = false;
+  c.drawImage(pic, -w / 2, -h / 2, w, h);
+  c.restore();
+};

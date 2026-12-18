@@ -382,7 +382,8 @@ const PRIZE_HELP = {
   royal: "It fires in its own row and the rows next to it.",
   hopper: "It jumps over attacks, then can jump again soon.",
   choco: "Its chocolate pudding slows a robot down.",
-  biter: "Its razor-sharp teeth bite any robot that touches it."
+  biter: "Its razor-sharp teeth bite any robot that touches it.",
+  gblaster: "A Gaster Blaster! It fires a big laser down its whole row."
 };
 
 // Pick which shooters go on the cards at the top (up to TEAM_SIZE), then go.

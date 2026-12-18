@@ -275,8 +275,9 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
     s.hurt = Math.max(0, s.hurt - dt);
     if (s.hop > 0) s.hop -= dt;
     if (s.hopRest > 0) s.hopRest -= dt;
-    if (s.stun > 0) {                   // blinded by the star boss's flash
+    if (s.stun > 0) {                   // blinded by the star boss's flash (or glitched, frozen, webbed...)
       s.stun -= dt;
+      s.firing = 0;                     // the Blaster's laser stops right away
       return;
     }
 
@@ -296,6 +297,14 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
       }
     }
     if (s.kind === "minigun") return updateMinigun(s, def);
+    if (s.firing > 0) {                 // the Blaster's laser, while it lasts
+      s.firing -= dt;
+      if ((s.tick -= dt) <= 0) {
+        s.tick += LASER_TICK;
+        for (const r of g.robots) if (r.row === s.row && onPlatform(r) && r.health > 0 && r.x > middle(s) - 0.4) hitRobot(r, def.damage, s.row);
+        if (bossCovers(s.row)) hitRobot(g.boss, def.damage, s.row);
+      }
+    }
     if (s.timer > 0 || s.kind === "shield") return;
 
     if (s.kind === "nova") {            // charged up: explodes when a robot touches it, and is used up
@@ -336,6 +345,10 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
       for (const r of g.robots) if (r.row === s.row && onPlatform(r) && r.x > middle(s) - 0.4 && r.x < middle(s) + def.reach + 0.5) hitRobot(r, def.damage);
       if (bossCovers(s.row) && g.boss.x - middle(s) < def.reach + 0.5) hitRobot(g.boss, def.damage, s.row);
       emit("flame", s);
+    } else if (s.kind === "gblaster") {         // a laser down its whole row, for a while
+      s.firing = def.lasts;
+      s.tick = 0;
+      emit("gblaster", s);
     } else if (s.kind === "biter") {            // bites the enemy touching it
       hitRobot(t, def.damage, s.row);
       emit("biterBite", s);

@@ -772,6 +772,13 @@ function createRenderer(canvas) {
       for (const [w, color] of [[16, "rgba(255,60,85,0.4)"], [8, "#ff3d55"], [3, "#ffe3e6"]]) stroke(c, color, w, [[x, y], [BOARD_X + BOARD_W + 60, y]]);
       c.globalAlpha = 1;
     }
+    for (const s of game.shooters) if (s.firing > 0) {     // the Blaster's laser
+      const [x, y] = toScreen(s.col + 0.72, s.row + 0.44), fade = Math.min(1, s.firing / 0.2), w = 1 + (Math.random() - 0.5) * 0.15;
+      c.globalAlpha = fade * 0.8;
+      c.fillStyle = "rgba(255,255,255,0.4)"; c.fillRect(x, y - 30 * w, BOARD_X + BOARD_W + 60 - x, 60 * w);
+      c.fillStyle = "#ffffff"; c.fillRect(x, y - 18 * w, BOARD_X + BOARD_W + 60 - x, 36 * w);
+      c.globalAlpha = 1;
+    }
     for (const b of game.blasts) at(b.x, b.row + 0.45, k, () => {
       const t = b.age / 0.35;
       c.globalAlpha = 1 - t;
