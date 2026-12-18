@@ -794,6 +794,7 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
       const row = busy[Math.floor(Math.random() * busy.length)], others = [...Array(ROWS).keys()].filter((r) => r !== row);
       b.attack = { kind, t: 1.1, ready: 1.1, stage: "warn", row, target: closest, row2: how.rows === 2 ? others[Math.floor(Math.random() * others.length)] : undefined };
       emit("bossCharge", b);
+      if (how.look === "skull") emit("gasterBlaster", b);     // the Gaster Blasters' sound starts as they show up
     }
   }
 
@@ -821,7 +822,7 @@ function createGame(levelIndex, emit = () => {}, options = {}) {
         g.slams.push({ row, age: 0, to: def.slamTo, look: how.look });
         for (const s of g.shooters) if (s.row === row && s.col >= def.slamTo) hurtShooter(s, def.slamDamage);
       }
-      emit("bossSlam", b);
+      emit(how.look === "skull" ? "blasterFire" : "bossSlam", b);     // (the Gaster Blasters' sound is already playing)
     }
   }
 

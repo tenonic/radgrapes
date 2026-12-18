@@ -185,6 +185,7 @@ Instructions for the game, recorded in the order they were given.
 - Beating W. D. Gaster wins a new shooter, the Blaster (375 energy): a small Gaster Blaster that fires a big laser down its whole row for 1.5 seconds, every 5 seconds.
 - If the Blaster gets glitched (or stopped any other way) while firing, its laser stops right away.
 - When Gaster "dies", the Gaster vanish sound from https://www.myinstants.com/en/instant/gaster-vanish-23384/ plays (saved as sounds/gaster-vanish.mp3), and his vanishing lasts as long as the sound (2.2 seconds).
+- The Gaster Blasters (Gaster's and the player's Blaster) use the Gaster Blaster sound from https://www.myinstants.com/en/instant/gaster-balster-undertale-48312/ (saved as sounds/gaster-blaster.mp3). Gaster's start it when they show up.
 - Gaster has his own vanish sound when he disappears and shows up in another row.
 - Gaster's song: "Gaster's Theme (extended)" from https://on.soundcloud.com/eebUzJxM9OzpKO1Ibc, played through SoundCloud's player (needs the internet). If it can't play, the normal boss song plays instead.
 - On the Robot Factory win screen, after 6 seconds, "CODE: SUPERNOVA" glitches (scrambles, splits into colors, with a glitchy sound) into "CODE: GASTER".
