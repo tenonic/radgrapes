@@ -81,6 +81,7 @@
   function lock() { try { canvas.requestPointerLock(); } catch (e) { /* not allowed here */ } }
   function play() {
     Sound.start();
+    Sound.loadSong();                 // get the boss song ready early
     menu.classList.add("hidden");
     pause.classList.add("hidden");
     hud.classList.remove("hidden");
@@ -185,12 +186,15 @@
   }
 
   // ---- The main loop ----
-  let last = performance.now();
+  let last = performance.now(), lastBoss = null;
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     game.update(dt);
     if (game.state === "playing" || game.state === "over") updateHud(dt);
+    const boss = game.robots.find((r) => r.kind === "boss");   // the boss song loops during the fight
+    Sound.bossMusic(game.state === "playing" && !!boss, boss && boss !== lastBoss);
+    if (boss) lastBoss = boss;
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }

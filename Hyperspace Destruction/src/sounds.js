@@ -93,6 +93,61 @@ const Sound = (() => {
     engine.o2.frequency.setTargetAtTime(90 + level * 110, t, 0.2);
     engine.f.frequency.setTargetAtTime(250 + level * 900, t, 0.2);
   };
+  // Boss music: "Metal Crusher" plays from SoundCloud (so it needs the internet) and loops during boss fights.
+  // If it can't play (no internet, or the browser blocks it), a heavy beat made in code plays instead.
+  const SONG = "https://soundcloud.com/angrysausage/toby-fox-undertale-50";
+  const cloud = {
+    widget: null, ready: false, playing: false, wanted: false, frame: null,
+    load() {
+      if (this.frame) return;
+      const f = this.frame = document.createElement("iframe");
+      f.allow = "autoplay";
+      f.title = "Boss song";
+      f.style.cssText = "position:fixed;left:-20px;top:-20px;width:10px;height:10px;border:0;opacity:0;pointer-events:none";
+      f.src = "https://w.soundcloud.com/player/?url=" + encodeURIComponent(SONG) + "&auto_play=false&visual=false";
+      document.body.append(f);
+      const api = document.createElement("script");
+      api.src = "https://w.soundcloud.com/player/api.js";
+      api.onload = () => {
+        const w = this.widget = SC.Widget(f), E = SC.Widget.Events;
+        w.bind(E.READY, () => { this.ready = true; w.setVolume(70); if (this.wanted) w.play(); });
+        w.bind(E.PLAY, () => { this.playing = true; if (!this.wanted) w.pause(); });
+        w.bind(E.PAUSE, () => { this.playing = false; });
+        w.bind(E.FINISH, () => { if (this.wanted) { w.seekTo(0); w.play(); } });   // it loops
+      };
+      document.head.append(api);
+    },
+    play(fromStart) { this.wanted = true; if (!this.ready) return; if (fromStart) this.widget.seekTo(0); this.widget.play(); },
+    pause() { this.wanted = false; if (this.ready) this.widget.pause(); }
+  };
+  let songOn = false, beat = null, step = 0, backupTimer = null;
+  function backupBeat(on) {
+    if (on && !beat && ctx) {
+      const bass = [55, 55, 65.4, 55, 73.4, 55, 65.4, 49];
+      beat = setInterval(() => {
+        const i = step++ % 16;
+        if (i % 4 === 0) { tone("sine", 120, 40, 0.18, 0.35); }                              // kick drum
+        if (i % 8 === 4) noise(0.12, 0.25, "bandpass", 1800, 900);                            // snare
+        if (i % 2 === 1) noise(0.03, 0.05, "highpass", 7000, 6000);                           // hi-hat
+        if (i % 2 === 0) tone("sawtooth", bass[(i / 2) % 8 | 0], bass[(i / 2) % 8 | 0], 0.2, 0.07);
+        if (i === 0 || i === 6 || i === 12) tone("square", 220 * (step % 64 < 32 ? 1 : 1.19), 220, 0.25, 0.03);
+      }, 125);
+    } else if (!on && beat) { clearInterval(beat); beat = null; }
+  }
+  // `fromStart` starts the song over (a new boss); otherwise it carries on (after a pause).
+  S.bossMusic = (on, fromStart) => {
+    on = on && S.on;
+    if (on === songOn) return;
+    songOn = on;
+    clearTimeout(backupTimer);
+    if (on) {
+      cloud.load();
+      cloud.play(fromStart);
+      backupTimer = setTimeout(() => { if (songOn && !cloud.playing) { cloud.pause(); backupBeat(true); } }, 6000);
+    } else { cloud.pause(); backupBeat(false); }
+  };
+  S.loadSong = () => cloud.load();
+  S.musicState = () => (songOn ? (cloud.playing ? "song" : beat ? "beat" : "waiting") : "off");   // (for testing)
   S.start = start;
   S.play = (name) => { if (!S.on || !ctx || !kinds[name]) return; try { kinds[name](); } catch (e) { /* ignore */ } };
   return S;
