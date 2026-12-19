@@ -16,6 +16,14 @@
   const world = createWorld(scene, renderer);
 
   const $ = (id) => document.getElementById(id);
+
+  // ---- Saved things: coins, skins and guns you bought (kept in this browser) ----
+  const SAVE_KEY = "hyperspace-destruction-save";
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "{}"); } catch (e) { /* start fresh */ }
+  const save = Object.assign({ coins: 0, skins: ["classic"], skin: "classic", guns: ["pulse"], loadout: ["pulse"] }, saved);
+  const store = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* can't save */ } };
+  let runCoins = 0;
   const hud = $("hud"), menu = $("menu"), pause = $("pause"), over = $("over");
   let bannerTimer = 0, hurtFlash = 0, hitTimer = 0, promptShown = null;
   const hex = (c) => "#" + c.toString(16).padStart(6, "0");
@@ -42,6 +50,11 @@
       m.className = crit ? "show crit" : "show";
       hitTimer = 0.12;
     },
+    coins(n) {
+      if (!n) return;
+      save.coins += n; runCoins += n; store();
+      Sound.play("coin");
+    },
     hurt(kind) { hurtFlash = 1; $("hurt").className = kind; },
     banner(text, gun) {
       const b = $("banner");
@@ -67,6 +80,7 @@
         $("overScore").textContent = game.score;
         $("overWave").textContent = game.wave;
         $("overKills").textContent = game.kills;
+        $("overCoins").textContent = runCoins;
         over.classList.remove("hidden");
         hud.classList.add("hidden");
         if (document.pointerLockElement) document.exitPointerLock();
@@ -74,6 +88,8 @@
     }
   };
   const game = createGame(scene, camera, world, hooks);
+  game.setSkin(save.skin);
+  game.showGun(save.loadout[0] || "pulse");
   window.game = game;                                              // (for testing)
 
   // ---- Controls ----
@@ -85,7 +101,7 @@
     menu.classList.add("hidden");
     pause.classList.add("hidden");
     hud.classList.remove("hidden");
-    if (game.state === "menu") game.start();
+    if (game.state === "menu") game.start(save.loadout);
     else game.state = "playing";
     lock();
   }
@@ -137,6 +153,76 @@
   }, { passive: true });
   window.addEventListener("blur", () => { game.input.keys = {}; game.input.fire = game.input.aim = false; });
 
+  // ---- The shop: skins and guns, bought with coins ----
+  const hex6 = (c) => "#" + c.toString(16).padStart(6, "0");
+  let shopTab = "skins", shopFrom = null, preview = null;
+  function openShop(from) {
+    shopFrom = from;
+    from.classList.add("hidden");
+    $("shop").classList.remove("hidden");
+    game.shopView = true;
+    preview = save.skin;
+    renderShop();
+  }
+  function closeShop() {
+    $("shop").classList.add("hidden");
+    shopFrom.classList.remove("hidden");
+    game.shopView = false;
+    game.setSkin(save.skin);                      // back to the skin you're wearing
+    game.showGun(save.loadout[0] || "pulse");
+  }
+  function renderShop() {
+    $("shopCoins").textContent = save.coins;
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.tab === shopTab));
+    let html = "";
+    if (shopTab === "skins") {
+      for (const [id, k] of Object.entries(CFG.skins)) {
+        const owned = save.skins.includes(id), worn = save.skin === id;
+        const swatch = `background: linear-gradient(135deg, ${hex6(k.armor)} 0 40%, ${hex6(k.trim)} 40% 60%, ${hex6(k.visor)} 60% 80%, ${hex6(k.glow)} 80%)`;
+        const btn = worn ? `<span class="tag">WEARING</span>` : owned ? `<button data-act="wear" data-id="${id}">WEAR</button>`
+          : `<button data-act="buy-skin" data-id="${id}" ${save.coins < k.price ? "disabled" : ""}>BUY ${k.price}</button>`;
+        html += `<div class="card${preview === id ? " sel" : ""}" data-act="preview" data-id="${id}"><div class="swatch" style="${swatch}"></div><b>${k.name}</b>${btn}</div>`;
+      }
+    } else {
+      for (const id of ["pulse", ...Object.keys(CFG.shopGuns)]) {
+        const gun = CFG.guns[id], price = CFG.shopGuns[id] || 0, owned = save.guns.includes(id), slot = save.loadout.indexOf(id);
+        const stats = `${gun.damage}${gun.pellets ? "×" + gun.pellets : ""} dmg · ${gun.magazine} ammo${gun.chain ? " · chains" : ""}${gun.rocket ? " · explodes" : ""}${CFG.shopGuns[id] && !["storm", "scatter", "rail", "nova", "pulse"].includes(id) ? " · shop only" : ""}`;
+        const btn = !owned ? `<button data-act="buy-gun" data-id="${id}" ${save.coins < price ? "disabled" : ""}>BUY ${price}</button>`
+          : slot >= 0 ? `<button class="on" data-act="unequip" data-id="${id}">SLOT ${slot + 1} ✓</button>`
+          : `<button data-act="equip" data-id="${id}" ${save.loadout.length >= CFG.slots ? "disabled" : ""}>EQUIP</button>`;
+        html += `<div class="card" style="--c:${hex6(gun.color)}" data-act="show-gun" data-id="${id}"><div class="gunbar"></div><b style="color:${hex6(gun.color)}">${gun.name}</b><small>${stats}</small>${btn}</div>`;
+      }
+    }
+    $("shopGrid").innerHTML = html;
+    $("shopHint").textContent = shopTab === "skins" ? "Click a skin to try it on." : "You start each game with your equipped guns (up to " + CFG.slots + ").";
+  }
+  $("shopGrid").addEventListener("click", (e) => {
+    const el = e.target.closest("[data-act]");
+    if (!el) return;
+    const id = el.dataset.id, act = el.dataset.act;
+    if (act === "preview") { preview = id; game.setSkin(id); }
+    if (act === "show-gun") game.showGun(id);
+    if (act === "buy-skin" && save.coins >= CFG.skins[id].price) {
+      save.coins -= CFG.skins[id].price; save.skins.push(id); save.skin = preview = id; game.setSkin(id); Sound.play("buy");
+    }
+    if (act === "wear") { save.skin = preview = id; game.setSkin(id); }
+    if (act === "buy-gun" && save.coins >= CFG.shopGuns[id]) {
+      save.coins -= CFG.shopGuns[id]; save.guns.push(id); Sound.play("buy");
+      if (save.loadout.length < CFG.slots) save.loadout.push(id);
+      game.showGun(id);
+    }
+    if (act === "equip" && save.loadout.length < CFG.slots) { save.loadout.push(id); game.showGun(id); }
+    if (act === "unequip" && save.loadout.length > 1) save.loadout.splice(save.loadout.indexOf(id), 1);
+    e.stopPropagation();
+    store();
+    renderShop();
+  });
+  document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => { shopTab = t.dataset.tab; renderShop(); }));
+  $("shopBtn").onclick = () => { Sound.start(); openShop(menu); };
+  $("overShopBtn").onclick = () => openShop(over);
+  $("shopBack").onclick = closeShop;
+  game.save = save;                       // (for testing)
+
   function resize() {
     renderer.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight;
@@ -175,7 +261,8 @@
     $("wave").textContent = "WAVE " + Math.max(1, game.wave);
     $("left").textContent = "ROBOTS LEFT: " + (game.robots.length + (game.toSpawn || 0));
     $("score").textContent = "SCORE " + game.score;
-    const boss = game.robots.find((r) => r.kind === "boss");
+    const boss = game.robots.find((r) => r.isBoss);
+    $("coins").textContent = "COINS " + save.coins;
     $("bossbar").classList.toggle("hidden", !boss);
     if (boss) { $("bossName").textContent = boss.def.name; $("bossFill").style.width = Math.max(0, boss.health / boss.maxHealth * 100) + "%"; }
     $("cross").className = p.aimT > 0.5 ? "aim" : "";
@@ -192,8 +279,8 @@
     last = now;
     game.update(dt);
     if (game.state === "playing" || game.state === "over") updateHud(dt);
-    const boss = game.robots.find((r) => r.kind === "boss");   // the boss song loops during the fight
-    Sound.bossMusic(game.state === "playing" && !!boss, boss && boss !== lastBoss);
+    const boss = game.robots.find((r) => r.isBoss);   // the boss song loops during the fight
+    Sound.bossMusic(game.state === "playing" && !!boss, boss && boss !== lastBoss, boss && boss.kind === "tree" ? "tree" : "boss");
     if (boss) lastBoss = boss;
     renderer.render(scene, camera);
     requestAnimationFrame(frame);

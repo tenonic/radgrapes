@@ -25,9 +25,27 @@ const CFG = {
     storm:   { name: "Storm SMG",       color: 0xb56bff, damage: 13,  critical: 1.8, every: 0.06,  magazine: 40, reload: 1.3, range: 140, spread: 0.028, aimSpread: 0.014, auto: true },
     scatter: { name: "Scatter Blaster", color: 0xff9a3a, damage: 12,  critical: 1.5, every: 0.85,  magazine: 6,  reload: 2.0, range: 55,  spread: 0.075, aimSpread: 0.055, auto: false, pellets: 9 },
     rail:    { name: "Rail Lance",      color: 0x7dff6a, damage: 105, critical: 2.5, every: 1.2,   magazine: 4,  reload: 2.2, range: 400, spread: 0.03,  aimSpread: 0,     auto: false, aimFov: 22 },
+    // Shop-only guns (robots never drop these).
+    ion:     { name: "Ion Repeater",    color: 0x4dffd2, damage: 9,   critical: 1.8, every: 0.05,  magazine: 90, reload: 3.0, range: 180, spread: 0.03,  aimSpread: 0.016, auto: true },
+    arc:     { name: "Arc Chainer",     color: 0x9ec8ff, damage: 34,  critical: 1.6, every: 0.32,  magazine: 12, reload: 2.0, range: 90,  spread: 0.01,  aimSpread: 0.004, auto: true, chain: { jumps: 3, reach: 14, keep: 0.75 } },
     nova:    { name: "Nova Launcher",   color: 0xff4a6a, damage: 120, critical: 1,   every: 1.1,   magazine: 3,  reload: 2.6, range: 300, spread: 0.004, aimSpread: 0.001, auto: false, rocket: { speed: 45, radius: 5.5 } }
   },
-  slots: 3,                            // how many guns you can carry (keys 1, 2, 3 or the mouse wheel)
+  slots: 3,
+
+  // The shop. Coins come from breaking robots (and are saved). Prices are in coins.
+  coins: { walker: 20, drone: 15, boss: 400 },
+  shopGuns: { storm: 150, scatter: 250, rail: 400, ion: 550, nova: 650, arc: 900 },   // bought guns can go in your starting 3
+  // Skins: colors for the suit cloth, armor plates, trim, visor and lights.
+  skins: {
+    classic:  { name: "Classic Ranger",  price: 0,    cloth: 0xffffff, armor: 0xdedbd3, trim: 0x1d78aa, visor: 0xc8963a, glow: 0x5ff2ff, rubber: 0x24262b },
+    crimson:  { name: "Crimson Comet",   price: 200,  cloth: 0xe0d4d0, armor: 0xb3241c, trim: 0x2a2a2e, visor: 0xd9d9d9, glow: 0xff5a3a, rubber: 0x1c1c1f },
+    arctic:   { name: "Arctic Scout",    price: 300,  cloth: 0xf4f8ff, armor: 0xffffff, trim: 0x7fc8ff, visor: 0x8fd8ff, glow: 0xbff0ff, rubber: 0x8a96a8 },
+    jungle:   { name: "Jungle Stalker",  price: 450,  cloth: 0xffffff, armor: 0x4f5e34, trim: 0x2c3320, visor: 0x9a7a3a, glow: 0x9dff5a, rubber: 0x2a2418, camo: true },
+    midnight: { name: "Midnight Shade",  price: 600,  cloth: 0x50535c, armor: 0x23262d, trim: 0x6a3cff, visor: 0x101014, glow: 0x9a6aff, rubber: 0x141418 },
+    neon:     { name: "Neon Ghost",      price: 900,  cloth: 0x3a3d44, armor: 0x15171c, trim: 0x00ffd0, visor: 0x00ffd0, glow: 0x00ffd0, rubber: 0x0d0e10, shine: true },
+    gold:     { name: "Golden Legend",   price: 1500, cloth: 0xf2e2b8, armor: 0xe0b040, trim: 0xffffff, visor: 0x202020, glow: 0xffe27a, rubber: 0x3a2a10, metal: true }
+  },
+                            // how many guns you can carry (keys 1, 2, 3 or the mouse wheel)
   // The spaceship. Press E near it to get in or out.
   ship: {
     speed: 34, boost: 62, climb: 16,   // flying speed, with Shift, and going up/down (Space / C)
@@ -43,12 +61,16 @@ const CFG = {
     // The boss ship: comes every 5th wave, flies around you and fires many lasers at once.
     boss:   { name: "ROBOT DREADNOUGHT", health: 3000, more: 1500, speed: 11, hover: 24, orbit: 36, sight: 9999, range: 9999,
               shootEvery: 2.6, angryEvery: 1.6, boltDamage: 9, boltSpeed: 36, radius: 5.5, centerY: 0, score: 2500 },
+    // The wave 20 boss is a giant flying tree that shoots mini trees.
+    tree:   { name: "THE ELDER TREE", health: 16000, more: 0, speed: 8, hover: 20, orbit: 34, sight: 9999, range: 9999,
+              shootEvery: 2.4, angryEvery: 1.5, boltDamage: 14, boltSpeed: 26, radius: 8, centerY: 6, score: 6000 },
     drone:  { health: 60,  speed: 6.5, range: 28, sight: 90, shootEvery: 1.1, boltDamage: 5, boltSpeed: 40, radius: 0.7, score: 75, hover: 3.2 }
   },
   waves: {
-    first: 3, more: 2,                 // wave 1 has 3 robots, then 2 more each wave
+    first: 3, more: 1, most: 10,       // wave 1 has 3 robots, then 1 more each wave, but never more than 10
     dronesFrom: 2,                     // drones come from wave 2
     bossEvery: 5,                      // the boss ship comes every 5th wave
+    treeWave: 20,                      // on wave 20 the boss is the Elder Tree
     gap: 5,                            // seconds between waves
     near: 55, far: 85                  // how far from the player robots appear
   },

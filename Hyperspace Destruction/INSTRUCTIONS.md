@@ -16,3 +16,8 @@ Instructions for the game, recorded in the order they were given.
 - A spaceship you can get into and fly around, shooting robots. Press E near it to get in and E again to get out.
 - A boss robot spaceship (the Robot Dreadnought) that flies and shoots many lasers at once. It comes every 5th wave (5, 10, 15...), with a health bar at the top. Its glowing red core underneath is its weak spot. Each boss is tougher than the last, and it drops prizes when destroyed.
 - Boss fight music: loop the song "Metal Crusher" (Undertale soundtrack) during the boss fight. It plays from SoundCloud (https://soundcloud.com/angrysausage/toby-fox-undertale-50), so it needs the internet. A beat made in code plays if it cannot.
+- A shop to buy new skins and guns. Coins come from breaking robots (bosses give lots) and are saved in the browser. Open the shop from the menu or the game-over screen. Skins change the ranger's colors (you can try them on first). Guns you buy can be equipped in your 3 starting slots. Two guns are shop-only: the Ion Repeater and the Arc Chainer (its lightning jumps between robots).
+- The boss on wave 20 is the Elder Tree (the user first said "10th boss", then corrected it to wave 20): a big realistic tree that flies and shoots mini trees at you (fans of them, a rain of them, and one giant one). Its glowing amber heart in the trunk is its weak spot.
+- The Elder Tree's song: "IT'S TV TIME!" (DELTARUNE metal cover by RichaadEB), from SoundCloud: https://soundcloud.com/vgam3rzbro/its-tv-time-deltarune-metal-cover-by-richaadeb
+- Fewer robots per wave: wave 1 has 3, then only 1 more each wave, never more than 10 (boss waves have about half, plus the boss).
+  - Changed: never more than 10 robots in a wave.

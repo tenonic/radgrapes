@@ -27,6 +27,32 @@
   .stats { font-size: 22px; line-height: 1.6; }
   .stats b { color: #ffd257; }
 
+  button.shopbtn { font-size: 18px; padding: 10px 36px; color: #fff; background: linear-gradient(180deg, #7a5cff, #4a2cd0); box-shadow: 0 4px 0 #2a1690, 0 0 20px rgba(120,90,255,0.5); }
+  button:disabled { filter: grayscale(1) brightness(0.6); cursor: default; }
+
+  /* Shop (on the right; your ranger shows on the left) */
+  #shop { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 58vw); background: linear-gradient(90deg, rgba(8,6,24,0), rgba(8,6,24,0.88) 12%);
+          padding: 26px 30px 26px 70px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; }
+  .shophead { display: flex; align-items: baseline; justify-content: space-between; }
+  .shoptitle { font-size: 44px; font-weight: 900; font-style: italic; color: #ffd257; text-shadow: 0 0 16px rgba(255,190,60,0.6); }
+  .wallet { font-weight: 800; font-size: 18px; } .wallet b { color: #ffd257; font-size: 24px; }
+  .tabs { display: flex; gap: 8px; }
+  .tab { font-size: 15px; padding: 8px 22px; color: #fff; background: rgba(255,255,255,0.12); box-shadow: none; }
+  .tab.on { background: #ffd257; color: #1a1430; }
+  .hint { font-size: 13px; opacity: 0.75; }
+  #shopGrid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-content: start; padding-right: 4px; }
+  .card { background: rgba(255,255,255,0.07); border: 2px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; }
+  .card:hover { border-color: rgba(255,255,255,0.35); }
+  .card.sel { border-color: #ffd257; box-shadow: 0 0 12px rgba(255,210,87,0.5); }
+  .card b { font-size: 14px; } .card small { font-size: 11px; opacity: 0.75; min-height: 26px; }
+  .card button { font-size: 13px; padding: 6px 8px; box-shadow: 0 3px 0 #a86a00; }
+  .card button.on { background: linear-gradient(180deg, #7dff8a, #2cbf4a); box-shadow: 0 3px 0 #17802c; }
+  .swatch { height: 46px; border-radius: 6px; }
+  .gunbar { height: 8px; border-radius: 4px; background: var(--c); box-shadow: 0 0 10px var(--c); margin: 4px 0; }
+  .tag { font-size: 12px; font-weight: 800; color: #7dff8a; text-align: center; padding: 6px 0; }
+  #shopBack { align-self: flex-start; }
+  #coins { color: #ffd257; }
+
   /* HUD */
   #hud { position: fixed; inset: 0; pointer-events: none; }
   #cross { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; transform: translate(-50%, -50%); transition: width 0.1s, height 0.1s; }
@@ -93,7 +119,7 @@
 <div id="hud" class="hidden">
   <div id="hurt"></div>
   <div id="numbers"></div>
-  <div class="top"><div id="wave">WAVE 1</div><div id="left">ROBOTS LEFT: 0</div><div id="score">SCORE 0</div></div>
+  <div class="top"><div id="wave">WAVE 1</div><div id="left">ROBOTS LEFT: 0</div><div id="score">SCORE 0</div><div id="coins">COINS 0</div></div>
   <div class="help">Esc = pause</div>
   <div id="cross"></div>
   <div id="hitmark"></div>
@@ -126,6 +152,7 @@
     <b>E</b><span>get in / out of the spaceship</span>
     <b>Esc</b><span>pause</span>
   </div>
+  <button id="shopBtn" class="shopbtn">SHOP</button>
   <button id="soundBtn" class="small">SOUND: ON</button>
 </div>
 
@@ -136,8 +163,17 @@
 
 <div id="over" class="screen hidden">
   <div class="title" style="font-size:72px">YOU'RE OUT!</div>
-  <div class="stats">Wave reached: <b id="overWave">1</b><br>Robots broken: <b id="overKills">0</b><br>Score: <b id="overScore">0</b></div>
+  <div class="stats">Wave reached: <b id="overWave">1</b><br>Robots broken: <b id="overKills">0</b><br>Score: <b id="overScore">0</b><br>Coins earned: <b id="overCoins">0</b></div>
   <button id="againBtn">PLAY AGAIN</button>
+  <button id="overShopBtn" class="shopbtn">SHOP</button>
+</div>
+
+<div id="shop" class="hidden">
+  <div class="shophead"><div class="shoptitle">SHOP</div><div class="wallet">COINS <b id="shopCoins">0</b></div></div>
+  <div class="tabs"><button class="tab on" data-tab="skins">SKINS</button><button class="tab" data-tab="guns">GUNS</button></div>
+  <div id="shopHint" class="hint"></div>
+  <div id="shopGrid"></div>
+  <button id="shopBack" class="small">BACK</button>
 </div>
 
 <script src="lib/three.min.js"></script>

@@ -38,6 +38,18 @@ function createGame(scene, camera, world, hooks) {
     }
   }
   const tracerGeo = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true);
+  // A jagged lightning bolt from one point to another.
+  function lightning(from, to, color) {
+    const side = new THREE.Vector3(), steps = 5;
+    let a = from.clone();
+    for (let i = 1; i <= steps; i++) {
+      const b = from.clone().lerp(to, i / steps);
+      if (i < steps) b.add(side.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(from.distanceTo(to) * 0.08));
+      tracer(a, b, color, 0.035);
+      a = b;
+    }
+    burst(to.clone(), 8, color, 4, 1);
+  }
   function tracer(from, to, color, width = 0.025) {
     const m = new THREE.Mesh(tracerGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
     const len = from.distanceTo(to);
@@ -78,13 +90,14 @@ function createGame(scene, camera, world, hooks) {
       x = player.pos.x + Math.cos(a) * d; z = player.pos.z + Math.sin(a) * d;
       tries++;
     } while ((Math.hypot(x, z) > CFG.world.edge - 15 || world.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 2)) && tries < 40);
-    const model = kind === "boss" ? makeBoss() : kind === "drone" ? makeDrone() : makeWalker();
+    const model = kind === "tree" ? makeTree() : kind === "boss" ? makeBoss() : kind === "drone" ? makeDrone() : makeWalker();
     const r = {
       kind, def, model, pos: new THREE.Vector3(x, heightAt(x, z) + (def.hover || 0), z), yaw: 0,
       health: def.health, shootTimer: 1 + rand() * def.shootEvery, seed: rand() * 100, alert: false, flash: 0,
       wander: new THREE.Vector3(x + (rand() - 0.5) * 40, 0, z + (rand() - 0.5) * 40), step: 0
     };
-    if (kind === "boss") {
+    if (kind === "boss" || kind === "tree") {
+      r.isBoss = true;
       g.bosses = (g.bosses || 0) + 1;
       r.health = r.maxHealth = def.health + def.more * (g.bosses - 1);    // each boss is tougher
       r.orbit = rand() * Math.PI * 2; r.alert = true; r.pending = []; r.attack = 0; r.shootTimer = 3;
@@ -116,12 +129,12 @@ function createGame(scene, camera, world, hooks) {
     r.yaw += turn * Math.min(1, dt * 1.5);
     r.model.root.position.copy(r.pos);
     r.model.root.rotation.set(0, r.yaw, -turn * 0.3);
-    animateBoss(r.model, g.time, Math.max(0, 1 - r.shootTimer / 0.8));
+    (r.kind === "tree" ? animateTree : animateBoss)(r.model, g.time, Math.max(0, 1 - r.shootTimer / 0.8));
     // Attacks.
     for (const p of [...r.pending]) if (g.time >= p.at) { r.pending.splice(r.pending.indexOf(p), 1); p.fn(); }
     if (player.health > 0 && (r.shootTimer -= dt) <= 0) {
       r.shootTimer = angry ? def.angryEvery : def.shootEvery;
-      bossAttack(r, angry);
+      (r.kind === "tree" ? treeAttack : bossAttack)(r, angry);
     }
     if (r.flash > 0) r.flash -= dt;
     const glow = Math.max(0, r.flash) * 4;
@@ -130,6 +143,39 @@ function createGame(scene, camera, world, hooks) {
   const target = () => player.pos.clone().setY(player.pos.y + (player.inShip ? 0 : 1.1));
   function bossShot(from, at, r, size = 1.6) {
     fireBolt(from, at.clone().sub(from).normalize().multiplyScalar(r.def.boltSpeed), r.def.boltDamage, size);
+  }
+  // The Elder Tree throws mini trees: a fan, a rain of them falling all around you, or one giant one.
+  function throwTree(from, v, size, damage, gravity = 0) {
+    fireBolt(from, v, damage, size, { mesh: makeMiniTree(), radius: 0.5 + size * 0.35, gravity, spin: 4 + rand() * 4, leaves: true });
+  }
+  function treeAttack(r, angry) {
+    r.model.root.updateMatrixWorld(true);
+    const guns = r.model.muzzles.map(worldPoint), kind = r.attack++ % 4, def = r.def;
+    hooks.sound("treeThrow", r.pos);
+    if (kind === 0 || kind === 3) {
+      // A fan of mini trees.
+      const aim = target(), side = new THREE.Vector3(-(aim.z - r.pos.z), 0, aim.x - r.pos.x).normalize();
+      const n = angry ? 7 : 5;
+      for (let i = 0; i < n; i++) {
+        const from = guns[i % guns.length], to = aim.clone().addScaledVector(side, (i - (n - 1) / 2) * 3);
+        throwTree(from, to.sub(from).normalize().multiplyScalar(def.boltSpeed), 1.4, def.boltDamage);
+      }
+    } else if (kind === 1) {
+      // Mini trees tossed high, raining down all around you.
+      const G = 14, T = 2.2;
+      for (let i = 0; i < (angry ? 16 : 11); i++) {
+        const from = guns[i % guns.length], a = rand() * Math.PI * 2, d = rand() * 10;
+        const land = target().add(new THREE.Vector3(Math.cos(a) * d, 0, Math.sin(a) * d));
+        land.y = heightAt(land.x, land.z) + 0.5;
+        const v = land.clone().sub(from).divideScalar(T);
+        v.y = (land.y - from.y + 0.5 * G * T * T) / T;
+        r.pending.push({ at: g.time + i * 0.08, fn: () => throwTree(from, v, 1.2, def.boltDamage, G) });
+      }
+    } else {
+      // One giant tree, slow but heavy.
+      const core = worldPoint(r.model.core), aim = target();
+      throwTree(core, aim.sub(core).normalize().multiplyScalar(def.boltSpeed * 0.7), 3.2, def.boltDamage * 2.5);
+    }
   }
   function bossAttack(r, angry) {
     r.model.root.updateMatrixWorld(true);
@@ -167,7 +213,7 @@ function createGame(scene, camera, world, hooks) {
     if (d > edge) { pos.x *= edge / d; pos.z *= edge / d; }
   }
   function updateRobot(r, dt) {
-    if (r.kind === "boss") return updateBoss(r, dt);
+    if (r.isBoss) return updateBoss(r, dt);
     const def = r.def, dx = player.pos.x - r.pos.x, dz = player.pos.z - r.pos.z, dist = Math.hypot(dx, dz);
     if (dist < def.sight || r.health < def.health) r.alert = true;
     const move = new THREE.Vector3();
@@ -221,14 +267,15 @@ function createGame(scene, camera, world, hooks) {
   const haloGeo = new THREE.CapsuleGeometry(0.16, 0.6, 4, 8);
   haloGeo.rotateX(Math.PI / 2);
   const haloMat = new THREE.MeshBasicMaterial({ color: 0xff2010, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
-  function fireBolt(from, v, damage, size = 1) {
-    const m = new THREE.Mesh(boltGeo, boltMat);
-    m.add(new THREE.Mesh(haloGeo, haloMat));
+  // `opts` can give it a different look (mesh), a bigger hit size (radius), make it fall (gravity) or tumble (spin).
+  function fireBolt(from, v, damage, size = 1, opts = {}) {
+    let m = opts.mesh;
+    if (!m) { m = new THREE.Mesh(boltGeo, boltMat); m.add(new THREE.Mesh(haloGeo, haloMat)); }
     m.scale.setScalar(size);
     m.position.copy(from);
     m.lookAt(tmp.copy(from).add(v));
     scene.add(m);
-    g.bolts.push({ m, v, damage, life: 3 });
+    g.bolts.push({ m, v, damage, life: opts.gravity ? 5 : 3, radius: opts.radius || 0.55, gravity: opts.gravity || 0, spin: opts.spin || 0, leaves: opts.leaves });
   }
   function hurtRobot(r, damage, crit, at) {
     r.health -= damage;
@@ -244,9 +291,10 @@ function createGame(scene, camera, world, hooks) {
     g.score += r.def.score;
     g.kills++;
     const center = r.pos.clone().setY(r.pos.y + (r.def.centerY ?? 1.5));
-    explosion(center, r.kind === "boss" ? 3 : r.kind === "drone" ? 0.7 : 1);
+    explosion(center, r.isBoss ? 3 : r.kind === "drone" ? 0.7 : 1);
+    hooks.coins(r.isBoss ? CFG.coins.boss * (r.kind === "tree" ? 3 : 1) : CFG.coins[r.kind]);
     hooks.sound("explode");
-    if (r.kind === "boss") {                       // a huge blast, and lots of prizes
+    if (r.isBoss) {                                // a huge blast, and lots of prizes
       for (let i = 0; i < 4; i++) explosion(center.clone().add(new THREE.Vector3((rand() - 0.5) * 9, (rand() - 0.5) * 3, (rand() - 0.5) * 9)), 1.6);
       hooks.banner(r.def.name + " DESTROYED!");
       hooks.sound("bossDown");
@@ -264,7 +312,7 @@ function createGame(scene, camera, world, hooks) {
       g.pieces.push({ m, v: away.multiplyScalar(4 + rand() * 6).add(new THREE.Vector3(0, 4 + rand() * 5, 0)), spin: new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(12), life: 2.5 + rand() * 1.5 });
     }
     scene.remove(r.model.root);
-    if (r.kind === "boss") { /* prizes already dropped */ }
+    if (r.isBoss) { /* prizes already dropped */ }
     else if (rand() < CFG.drops.gunChance) {
       const kinds = ["storm", "scatter", "rail", "nova", "pulse"], weights = [3, 3, 2, 1.5, 1];
       let pick = rand() * weights.reduce((a, b) => a + b), k = 0;
@@ -385,6 +433,7 @@ function createGame(scene, camera, world, hooks) {
     player.triggerUsed = true;
     slot.ammo--;
     player.model.kick = gun.pellets || gun.rocket ? 1.6 : gun.damage > 50 ? 2 : 0.7;
+    if (player.model.gunModel.spin) player.model.spinV = 1;
     const spread = THREE.MathUtils.lerp(gun.spread, gun.aimSpread, player.aimT) * (player.onGround ? 1 : 2);
     const aimDir = camera.getWorldDirection(new THREE.Vector3()), origin = camera.position.clone();
     const from = worldPoint(player.model.muzzle);
@@ -404,7 +453,29 @@ function createGame(scene, camera, world, hooks) {
       for (let i = 0; i < (gun.pellets || 1); i++) {
         const dir = aimDir.clone().add(new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(spread * 2)).normalize();
         const shot = castShot(origin, dir, gun.range);
-        tracer(from, shot.end, gun.color, gun.damage > 50 ? 0.06 : gun.pellets ? 0.018 : 0.025);
+        if (gun.chain) lightning(from, shot.end, gun.color);
+        else tracer(from, shot.end, gun.color, gun.damage > 50 ? 0.06 : gun.pellets ? 0.018 : 0.025);
+        if (gun.chain && shot.robot) {
+          // The Arc Chainer's lightning jumps on to nearby robots, a bit weaker each time.
+          const done = new Set([shot.robot]);
+          let at = shot.end, dmg = gun.damage, cur = shot.robot;
+          for (let j = 0; j < gun.chain.jumps; j++) {
+            let next = null, best = gun.chain.reach;
+            for (const o of g.robots) {
+              if (done.has(o)) continue;
+              const d = o.pos.distanceTo(cur.pos);
+              if (d < best) { best = d; next = o; }
+            }
+            if (!next) break;
+            dmg *= gun.chain.keep;
+            const c = next.pos.clone().setY(next.pos.y + (next.def.centerY ?? 1.4));
+            lightning(at, c, gun.color);
+            const h = hurt.get(next) || { damage: 0, crit: false, at: c };
+            h.damage += dmg;
+            hurt.set(next, h);
+            done.add(next); at = c; cur = next;
+          }
+        }
         if (shot.robot) {
           const h = hurt.get(shot.robot) || { damage: 0, crit: false, at: shot.end };
           h.damage += gun.damage * (shot.crit ? gun.critical : 1);
@@ -611,8 +682,20 @@ function createGame(scene, camera, world, hooks) {
     player.pitch = Math.max(-1.1, Math.min(0.95, player.pitch - dy * s));
   };
   function updateCamera(dt) {
+    if (g.shopView) {                                            // the shop: a close look at your ranger
+      const p = player.pos, m = player.model;
+      m.root.visible = true;
+      m.root.position.copy(p);
+      m.root.rotation.y = Math.PI + Math.sin(g.time * 0.5) * 0.6;
+      animateRanger(m, g.time, 0, false, 0);
+      camera.fov = 40; camera.updateProjectionMatrix();
+      camera.position.set(p.x + 0.4, p.y + 1.45, p.z + 3.6);
+      camera.lookAt(p.x + 0.75, p.y + 1.0, p.z);          // (so you stand on the left, next to the shop)
+      return;
+    }
     if (g.state === "menu") {                                     // a slow flight around the planet behind the menu
       const a = g.time * 0.05;
+      if (camera.fov !== C.fov) { camera.fov = C.fov; camera.updateProjectionMatrix(); }
       camera.position.set(Math.cos(a) * 40, heightAt(Math.cos(a) * 40, Math.sin(a) * 40) + 9, Math.sin(a) * 40);
       camera.lookAt(0, 3, 0);
       return;
@@ -687,13 +770,13 @@ function createGame(scene, camera, world, hooks) {
         g.toSpawn--;
         const n = g.spawned++;
         const bossWave = g.wave % CFG.waves.bossEvery === 0;
-        spawnRobot(bossWave && n === 0 ? "boss" : g.wave >= CFG.waves.dronesFrom && n % 3 === 2 ? "drone" : "walker");
+        spawnRobot(bossWave && n === 0 ? (g.wave === CFG.waves.treeWave ? "tree" : "boss") : g.wave >= CFG.waves.dronesFrom && n % 3 === 2 ? "drone" : "walker");
       }
       return;
     }
     if ((g.waveTimer -= dt) > 0) return;
     g.wave++;
-    g.toSpawn = CFG.waves.first + CFG.waves.more * (g.wave - 1);
+    g.toSpawn = Math.min(CFG.waves.most, CFG.waves.first + CFG.waves.more * (g.wave - 1));
     if (g.wave % CFG.waves.bossEvery === 0) g.toSpawn = Math.ceil(g.toSpawn / 2) + 1;   // the boss, with fewer helpers
     g.spawned = 0;
     g.spawnTimer = 0;
@@ -742,13 +825,17 @@ function createGame(scene, camera, world, hooks) {
     }
     for (const b of [...g.bolts]) {
       b.life -= dt;
+      if (b.gravity) b.v.y -= b.gravity * dt;
       b.m.position.addScaledVector(b.v, dt);
+      if (b.spin) { b.m.rotation.x += b.spin * dt; b.m.rotation.z += b.spin * 0.6 * dt; }
       const p = b.m.position, body = tmp.copy(player.pos);
       const hitY = Math.min(Math.max(p.y, body.y + 0.2), body.y + 1.7);
       let gone = b.life <= 0;
-      if (player.inShip && p.distanceTo(ship.pos) < SH.radius) { hurtShip(b.damage); gone = true; }
-      else if (!player.inShip && player.health > 0 && Math.hypot(p.x - body.x, p.y - hitY, p.z - body.z) < 0.55) { hurtPlayer(b.damage); gone = true; }
-      else if (p.y < heightAt(p.x, p.z) || world.obstacles.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r * 0.9 && p.y < o.top)) { burst(p.clone(), 8, 0xff6040, 3, 1); gone = true; }
+      if (player.inShip && p.distanceTo(ship.pos) < SH.radius + b.radius - 0.55) { hurtShip(b.damage); gone = true; }
+      else if (!player.inShip && player.health > 0 && Math.hypot(p.x - body.x, p.y - hitY, p.z - body.z) < b.radius) { hurtPlayer(b.damage); gone = true; }
+      else if (p.y < heightAt(p.x, p.z) || world.obstacles.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r * 0.9 && p.y < o.top)) gone = true;
+      if (gone && b.leaves) { burst(p.clone(), 30, 0x4f9a2c, 5, 3); burst(p.clone(), 12, 0x7a5a3a, 4, 2); hooks.sound("treeCrash", p); }
+      else if (gone && b.life > 0) burst(p.clone(), 8, 0xff6040, 3, 1);
       if (gone) { scene.remove(b.m); g.bolts.splice(g.bolts.indexOf(b), 1); }
     }
     updateRockets(dt);
@@ -779,7 +866,19 @@ function createGame(scene, camera, world, hooks) {
     if (g.state !== "paused") updateEffects(dt);
     updateCamera(dt);
   };
-  g.start = () => { g.state = "playing"; hooks.banner("GET READY"); };
+  // Starts a game with the guns you picked in the shop.
+  g.start = (loadout) => {
+    if (loadout && loadout.length) {
+      player.slots = [0, 1, 2].map((i) => loadout[i] ? { type: loadout[i], ammo: GUNS[loadout[i]].magazine } : null);
+      player.current = 0;
+      setRangerGun(player.model, player.slots[0].type);
+    }
+    g.state = "playing";
+    hooks.banner("GET READY");
+  };
+  g.setSkin = (id) => setRangerSkin(player.model, id);
+  g.showGun = (type) => setRangerGun(player.model, type);
+  g.shopView = false;
   g.hurtPlayer = hurtPlayer;          // (for testing)
   g.camera = camera;
   g.spawnRobot = spawnRobot;

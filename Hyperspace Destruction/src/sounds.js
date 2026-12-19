@@ -57,6 +57,10 @@ const Sound = (() => {
     bossAlarm() { for (let i = 0; i < 4; i++) { tone("sawtooth", 440, 330, 0.35, 0.12, i * 0.45); tone("square", 220, 165, 0.35, 0.06, i * 0.45); } },
     bossShot() { tone("sawtooth", 700, 120, 0.3, 0.1); noise(0.25, 0.15, "bandpass", 2500, 400); },
     bossDown() { noise(2.2, 0.7, "lowpass", 2500, 40); tone("sine", 90, 25, 2.0, 0.5); [262, 330, 392, 523, 659].forEach((f, i) => tone("triangle", f, f, 0.3, 0.12, 1.2 + i * 0.12)); },
+    treeThrow() { noise(0.5, 0.3, "lowpass", 900, 150); tone("sine", 70, 40, 0.4, 0.25); },
+    treeCrash() { noise(0.35, 0.25, "bandpass", 2200, 500); tone("triangle", 180, 70, 0.25, 0.12); },
+    coin() { tone("square", 988, 988, 0.06, 0.06); tone("square", 1319, 1319, 0.18, 0.06, 0.06); },
+    buy() { [523, 659, 784, 1046].forEach((f, i) => tone("triangle", f, f, 0.15, 0.12, i * 0.07)); },
     swap() { noise(0.08, 0.15, "bandpass", 1500, 800); tone("square", 500, 500, 0.03, 0.05, 0.08); },
     enemyShot() { tone("square", 520, 140, 0.18, 0.05); },
     hit() { tone("triangle", 1800, 1500, 0.05, 0.1); },
@@ -95,11 +99,15 @@ const Sound = (() => {
   };
   // Boss music: "Metal Crusher" plays from SoundCloud (so it needs the internet) and loops during boss fights.
   // If it can't play (no internet, or the browser blocks it), a heavy beat made in code plays instead.
-  const SONG = "https://soundcloud.com/angrysausage/toby-fox-undertale-50";
+  const SONGS = {
+    boss: "https://soundcloud.com/angrysausage/toby-fox-undertale-50",                          // Metal Crusher
+    tree: "https://soundcloud.com/vgam3rzbro/its-tv-time-deltarune-metal-cover-by-richaadeb"    // IT'S TV TIME! (metal cover), for the Elder Tree
+  };
   const cloud = {
-    widget: null, ready: false, playing: false, wanted: false, frame: null,
+    widget: null, ready: false, playing: false, wanted: false, frame: null, url: SONGS.boss,
     load() {
       if (this.frame) return;
+      const SONG = this.url;
       const f = this.frame = document.createElement("iframe");
       f.allow = "autoplay";
       f.title = "Boss song";
@@ -117,7 +125,20 @@ const Sound = (() => {
       };
       document.head.append(api);
     },
-    play(fromStart) { this.wanted = true; if (!this.ready) return; if (fromStart) this.widget.seekTo(0); this.widget.play(); },
+    play(fromStart, url) {
+      this.wanted = true;
+      if (url && url !== this.url) {                   // a different song: load it into the player
+        this.url = url;
+        if (!this.frame) return this.load();
+        if (!this.ready) { this.frame.src = "https://w.soundcloud.com/player/?url=" + encodeURIComponent(url) + "&auto_play=false&visual=false"; return; }
+        this.ready = false;
+        this.widget.load(url, { auto_play: false, visual: false, callback: () => { this.ready = true; this.widget.setVolume(70); if (this.wanted) this.widget.play(); } });
+        return;
+      }
+      if (!this.ready) return;
+      if (fromStart) this.widget.seekTo(0);
+      this.widget.play();
+    },
     pause() { this.wanted = false; if (this.ready) this.widget.pause(); }
   };
   let songOn = false, beat = null, step = 0, backupTimer = null;
@@ -135,14 +156,14 @@ const Sound = (() => {
     } else if (!on && beat) { clearInterval(beat); beat = null; }
   }
   // `fromStart` starts the song over (a new boss); otherwise it carries on (after a pause).
-  S.bossMusic = (on, fromStart) => {
+  S.bossMusic = (on, fromStart, which = "boss") => {
     on = on && S.on;
     if (on === songOn) return;
     songOn = on;
     clearTimeout(backupTimer);
     if (on) {
       cloud.load();
-      cloud.play(fromStart);
+      cloud.play(fromStart, SONGS[which]);
       backupTimer = setTimeout(() => { if (songOn && !cloud.playing) { cloud.pause(); backupBeat(true); } }, 6000);
     } else { cloud.pause(); backupBeat(false); }
   };
