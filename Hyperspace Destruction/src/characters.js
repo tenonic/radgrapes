@@ -25,69 +25,258 @@ function joint(x, y, z, parent) {
   return g;
 }
 
-// The player: a space ranger in a white suit with blue panels, a gold mirrored visor,
-// a backpack with glowing vents, and a blaster rifle.
+// ---- Shapes for a more realistic body ----
+// A smooth tapered limb hanging down from its joint: radius r1 at the top, r2 at the bottom.
+function limbGeo(r1, r2, len, seg = 16) {
+  const pts = [];
+  for (let i = 0; i <= 6; i++) { const a = -Math.PI / 2 + (i / 6) * Math.PI / 2; pts.push(new THREE.Vector2(Math.cos(a) * r2, -len + r2 + Math.sin(a) * r2)); }
+  for (let i = 0; i <= 6; i++) { const a = (i / 6) * Math.PI / 2; pts.push(new THREE.Vector2(Math.cos(a) * r1, -r1 + Math.sin(a) * r1)); }
+  pts[0].x = pts[pts.length - 1].x = 0;
+  return new THREE.LatheGeometry(pts, seg);
+}
+// A body shape spun around from a side outline ([height, radius] pairs), smoothed.
+function latheGeo(outline, seg = 24) {
+  const curve = new THREE.SplineCurve(outline.map(([y, r]) => new THREE.Vector2(r, y)));
+  return new THREE.LatheGeometry(curve.getPoints(48), seg);
+}
+// A box with rounded edges.
+function roundBox(w, h, d, r = 0.015) {
+  r = Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001);
+  const s = new THREE.Shape(), W = w / 2 - r, H = h / 2 - r;
+  s.moveTo(-W, -H); s.lineTo(W, -H); s.lineTo(W, H); s.lineTo(-W, H); s.lineTo(-W, -H);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.001, d - 2 * r), bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 3, curveSegments: 4 });
+  geo.center();
+  return geo;
+}
+const DOWN = new THREE.Vector3(0, -1, 0);
+// The bright sky reflects strongly in shiny things; this keeps them from looking washed out.
+function dimReflections(obj, amount = 0.4) {
+  obj.traverse((o) => { if (o.material && !(o.material.emissive && o.material.emissive.getHex())) o.material.envMapIntensity = amount; });
+}
+
+// The suit cloth: a fine woven pattern with small color changes, so it looks like real fabric.
+let suitTextures = null;
+function getSuitTextures() {
+  if (suitTextures) return suitTextures;
+  const weave = (u, v) => {
+    return fbm(u * 8, v * 8, 4, 8) * 0.8 + fbm(u * 32, v * 32, 2, 32) * 0.2;
+  };
+  const map = noiseTexture(256, (u, v) => { const n = weave(u, v), c = 178 + n * 34 + (fbm(u * 3 + 5, v * 3, 3, 3) - 0.5) * 26; return [c, c * 0.98, c * 0.94]; }, 2);
+  map.encoding = THREE.sRGBEncoding;
+  const bump = noiseTexture(256, (u, v) => { const n = weave(u, v) * 255; return [n, n, n]; }, 2);
+  return (suitTextures = { map, bump });
+}
+
+// The player: a space ranger in a cloth suit with hard white armor plates and blue trim,
+// a helmet with a gold mirrored visor, a life-support backpack, and a gun held in both hands.
 function makeRanger() {
-  const suit = MAT.suit(), accent = MAT.accent(), dark = MAT.dark(), glow = MAT.glow(0x5ff2ff);
+  const tx = getSuitTextures();
+  const cloth = new THREE.MeshStandardMaterial({ color: 0xffffff, map: tx.map, roughness: 0.92, metalness: 0 });
+  const armor = new THREE.MeshPhysicalMaterial({ color: 0xdedbd3, roughness: 0.42, metalness: 0.05, clearcoat: 0.35, clearcoatRoughness: 0.35 });
+  const trim = new THREE.MeshPhysicalMaterial({ color: 0x1d78aa, roughness: 0.4, metalness: 0.15, clearcoat: 0.5 });
+  const rubber = new THREE.MeshStandardMaterial({ color: 0x24262b, roughness: 0.92, metalness: 0 });
+  const metal = MAT.dark(), glow = MAT.glow(0x5ff2ff);
+  const visorMat = new THREE.MeshPhysicalMaterial({ color: 0xc8963a, roughness: 0.06, metalness: 1, clearcoat: 1, clearcoatRoughness: 0.02 });
   const root = new THREE.Group(), body = joint(0, 0, 0, root);
-  const hips = joint(0, 0.98, 0, body);
-  part(new THREE.CapsuleGeometry(0.17, 0.12, 4, 12), suit, 0, 0, 0, hips).scale.set(1.25, 1, 0.9);
+
+  // Hips and legs.
+  const torsoShape = [[0, 0.001], [0.03, 0.12], [0.09, 0.165], [0.2, 0.152], [0.3, 0.143], [0.42, 0.165], [0.52, 0.186], [0.6, 0.19], [0.66, 0.168], [0.7, 0.115], [0.72, 0.06], [0.73, 0.001]];
+  const hips = joint(0, 0.92, 0, body);
+  const pelvis = part(latheGeo(torsoShape.filter(([y]) => y <= 0.3).concat([[0.32, 0.001]])), cloth, 0, -0.06, 0, hips);
+  pelvis.scale.set(1.3, 1, 0.8);
+  const belt = part(new THREE.TorusGeometry(0.15, 0.022, 8, 32), rubber, 0, 0.15, 0, hips);
+  belt.rotation.x = Math.PI / 2; belt.scale.set(1.34, 0.84, 1);
+  part(roundBox(0.08, 0.06, 0.03, 0.008), metal, 0, 0.15, -0.125, hips);                 // buckle
+  for (const side of [-1, 1]) part(roundBox(0.08, 0.09, 0.06, 0.012), rubber, side * 0.17, 0.1, -0.02, hips);   // pouches
   const legs = [], knees = [];
   for (const side of [-1, 1]) {
-    const hip = joint(side * 0.12, -0.05, 0, hips);
-    part(new THREE.CapsuleGeometry(0.085, 0.3, 4, 10), suit, 0, -0.22, 0, hip);
-    part(new THREE.BoxGeometry(0.13, 0.12, 0.05), accent, 0, -0.2, -0.085, hip);     // knee pad
+    const hip = joint(side * 0.1, 0, 0, hips);
+    part(limbGeo(0.095, 0.066, 0.46), cloth, 0, 0.02, 0, hip);
+    part(roundBox(0.06, 0.1, 0.1, 0.015), rubber, side * 0.085, -0.2, 0, hip);             // thigh pocket
+    part(roundBox(0.13, 0.14, 0.06, 0.02), armor, 0, -0.18, -0.07, hip).rotation.x = 0.05; // thigh plate
     const knee = joint(0, -0.43, 0, hip);
-    part(new THREE.CapsuleGeometry(0.075, 0.3, 4, 10), suit, 0, -0.2, 0, knee);
-    part(new THREE.BoxGeometry(0.15, 0.12, 0.27), dark, 0, -0.45, -0.04, knee);       // boot
+    part(roundBox(0.11, 0.11, 0.05, 0.02), trim, 0, 0, -0.06, knee);                      // knee pad
+    part(limbGeo(0.068, 0.05, 0.42), cloth, 0, 0.02, 0, knee);
+    part(roundBox(0.1, 0.24, 0.05, 0.02), armor, 0, -0.18, -0.045, knee);                 // shin guard
+    const ankle = joint(0, -0.39, 0, knee);
+    part(new THREE.CylinderGeometry(0.06, 0.065, 0.08, 16), rubber, 0, 0, 0, ankle);       // boot cuff
+    part(roundBox(0.12, 0.09, 0.26, 0.035), armor, 0, -0.03, -0.04, ankle);               // boot
+    part(roundBox(0.125, 0.03, 0.27, 0.01), rubber, 0, -0.075, -0.04, ankle);             // sole
     legs.push(hip); knees.push(knee);
   }
-  const chest = joint(0, 1.36, 0, body);
-  part(new THREE.CapsuleGeometry(0.21, 0.25, 4, 14), suit, 0, 0, 0, chest).scale.set(1.2, 1, 0.85);
-  part(new THREE.BoxGeometry(0.34, 0.22, 0.06), accent, 0, 0.05, -0.17, chest);       // chest plate
-  part(new THREE.BoxGeometry(0.1, 0.03, 0.02), glow, 0, 0.12, -0.205, chest);
-  part(new THREE.BoxGeometry(0.36, 0.42, 0.18), dark, 0, 0.02, 0.24, chest);         // backpack
-  for (const side of [-1, 1]) part(new THREE.BoxGeometry(0.05, 0.28, 0.02), glow, side * 0.11, 0.02, 0.335, chest);
-  const neck = joint(0, 0.3, 0, chest);
-  const head = joint(0, 0.08, 0, neck);
-  part(new THREE.SphereGeometry(0.2, 24, 16), suit, 0, 0.1, 0, head);
-  const visor = part(new THREE.SphereGeometry(0.205, 24, 16, Math.PI * 0.15, Math.PI * 0.7, Math.PI * 0.28, Math.PI * 0.4), MAT.visor(), 0, 0.1, 0, head);
-  visor.rotation.y = Math.PI;
-  part(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 6), dark, 0.13, 0.3, 0.04, head);   // antenna
+
+  // Upper body (it bends at the waist to aim up and down).
+  const chest = joint(0, 1.12, 0, body);
+  const torso = part(latheGeo(torsoShape.filter(([y]) => y >= 0.2)), cloth, 0, -0.26, 0, chest);
+  torso.scale.set(1.3, 1, 0.8);
+  part(roundBox(0.34, 0.24, 0.08, 0.03), armor, 0, 0.21, -0.13, chest).rotation.x = -0.12;       // chest plate
+  part(roundBox(0.3, 0.035, 0.02, 0.008), trim, 0, 0.28, -0.178, chest).rotation.x = -0.12;
+  part(roundBox(0.05, 0.02, 0.01, 0.004), glow, 0.09, 0.17, -0.18, chest);                        // status light
+  for (let i = 0; i < 2; i++) for (const side of [-1, 1])
+    part(roundBox(0.09, 0.06, 0.03, 0.012), armor, side * 0.055, 0.02 - i * 0.07, -0.115, chest); // stomach plates
+  const collar = part(new THREE.TorusGeometry(0.085, 0.025, 10, 28), metal, 0, 0.45, 0, chest);
+  collar.rotation.x = Math.PI / 2;
+  // Life-support backpack with two air tanks and glowing vents.
+  part(roundBox(0.34, 0.42, 0.14, 0.035), armor, 0, 0.22, 0.2, chest);
+  part(roundBox(0.3, 0.06, 0.02, 0.01), trim, 0, 0.36, 0.275, chest);
+  for (const side of [-1, 1]) {
+    part(new THREE.CylinderGeometry(0.05, 0.05, 0.34, 16), metal, side * 0.1, 0.2, 0.3, chest);
+    part(new THREE.SphereGeometry(0.05, 16, 8), metal, side * 0.1, 0.37, 0.3, chest);
+    part(roundBox(0.025, 0.2, 0.01, 0.005), glow, side * 0.04, 0.18, 0.276, chest);
+  }
+  // Helmet.
+  const neck = joint(0, 0.47, 0, chest);
+  part(new THREE.CylinderGeometry(0.055, 0.065, 0.08, 16), rubber, 0, 0.02, 0, neck);
+  const head = joint(0, 0.06, 0, neck);
+  const shell = part(new THREE.SphereGeometry(0.15, 32, 24), armor, 0, 0.12, 0.005, head);
+  shell.scale.set(0.97, 1.05, 1.06);
+  const visor = part(new THREE.SphereGeometry(0.153, 32, 16, Math.PI * 1.17, Math.PI * 0.66, Math.PI * 0.27, Math.PI * 0.36), visorMat, 0, 0.12, 0.005, head);
+  visor.scale.set(0.97, 1.05, 1.06);
+  part(roundBox(0.04, 0.05, 0.2, 0.015), trim, 0, 0.27, 0.02, head);                     // crest on top
+  for (const side of [-1, 1]) {
+    const ear = part(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 20), metal, side * 0.145, 0.11, 0.01, head);
+    ear.rotation.z = Math.PI / 2;
+  }
+  part(new THREE.CylinderGeometry(0.018, 0.018, 0.035, 10), glow, 0.16, 0.16, -0.02, head).rotation.z = Math.PI / 2;   // helmet lamp
+  part(new THREE.CylinderGeometry(0.005, 0.005, 0.16, 6), metal, -0.14, 0.24, 0.05, head);  // antenna
+
+  // Shoulders and arms. The hands hold the gun (the arms bend to reach it every frame).
   const arms = [];
   for (const side of [-1, 1]) {
-    const shoulder = joint(side * 0.29, 0.14, 0, chest);
-    part(new THREE.SphereGeometry(0.1, 14, 10), accent, 0, 0, 0, shoulder);
-    part(new THREE.CapsuleGeometry(0.07, 0.24, 4, 10), suit, 0, -0.17, 0, shoulder);
-    const elbow = joint(0, -0.33, 0, shoulder);
-    part(new THREE.CapsuleGeometry(0.065, 0.22, 4, 10), suit, 0, -0.15, 0, elbow);
-    part(new THREE.SphereGeometry(0.07, 10, 8), dark, 0, -0.3, 0, elbow);              // glove
-    arms.push({ shoulder, elbow });
+    const pad = part(new THREE.SphereGeometry(0.095, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), armor, side * 0.21, 0.37, 0, chest);
+    pad.scale.set(1, 0.8, 1.05); pad.rotation.z = -side * 0.35;
+    part(new THREE.TorusGeometry(0.083, 0.01, 6, 24), trim, side * 0.205, 0.345, 0, chest).rotation.set(Math.PI / 2, side * 0.35, 0);
+    const shoulder = joint(side * 0.2, 0.355, 0, chest);
+    part(limbGeo(0.068, 0.055, 0.3), cloth, 0, 0.02, 0, shoulder);
+    const elbow = joint(0, -0.29, 0, shoulder);
+    part(new THREE.SphereGeometry(0.05, 14, 10), trim, 0, 0, 0.025, elbow);                // elbow pad
+    part(limbGeo(0.057, 0.045, 0.26), cloth, 0, 0.01, 0, elbow);
+    part(roundBox(0.085, 0.14, 0.085, 0.025), armor, 0, -0.15, 0, elbow);                  // bracer
+    part(roundBox(0.04, 0.05, 0.01, 0.004), glow, side * 0.044, -0.15, 0, elbow).rotation.y = Math.PI / 2;   // wrist screen
+    const hand = joint(0, -0.255, 0, elbow);
+    part(roundBox(0.075, 0.08, 0.035, 0.014), rubber, 0, -0.035, 0, hand);                 // glove palm
+    part(roundBox(0.07, 0.06, 0.032, 0.013), rubber, 0, -0.08, -0.012, hand).rotation.x = 0.7;   // fingers
+    part(roundBox(0.022, 0.05, 0.022, 0.009), rubber, -side * 0.035, -0.04, -0.02, hand).rotation.z = side * 0.5;  // thumb
+    arms.push({ shoulder, elbow, hand, l1: 0.29, l2: 0.3, side });
   }
-  // The rifle, held in both hands in front.
-  const gun = joint(0.16, -0.12, -0.32, chest);
-  const metal = MAT.gunmetal();
-  part(new THREE.BoxGeometry(0.08, 0.13, 0.62), metal, 0, 0, 0, gun);
-  part(new THREE.BoxGeometry(0.06, 0.06, 0.3), dark, 0, 0.02, -0.43, gun);
-  part(new THREE.BoxGeometry(0.02, 0.025, 0.5), glow, 0.042, 0.03, -0.05, gun);
-  part(new THREE.BoxGeometry(0.06, 0.16, 0.08), dark, 0, -0.12, 0.08, gun);           // grip
-  part(new THREE.BoxGeometry(0.05, 0.07, 0.14), metal, 0, 0.1, 0.05, gun);           // sight
-  const muzzle = joint(0, 0.02, -0.6, gun);
-  // Arms reach to the rifle.
-  arms[1].shoulder.rotation.set(1.05, 0, -0.12); arms[1].elbow.rotation.set(0.55, 0, 0);
-  arms[0].shoulder.rotation.set(1.2, 0, 0.6); arms[0].elbow.rotation.set(0.75, 0, 0);
-  return { root, body, hips, chest, legs, knees, arms, head, gun, muzzle };
+
+  const gun = joint(0.11, 0.22, -0.24, chest);
+  const m = { root, body, hips, chest, legs, knees, arms, head, gun, muzzle: null, gunModel: null, kick: 0, type: null };
+  setRangerGun(m, "pulse");
+  dimReflections(root);
+  return m;
 }
+
+// Puts a different gun in the ranger's hands.
+function setRangerGun(m, type) {
+  if (m.type === type) return;
+  if (m.gunModel) m.gun.remove(m.gunModel.group);
+  m.gunModel = makeGun(type);
+  m.gun.add(m.gunModel.group);
+  m.muzzle = m.gunModel.muzzle;
+  m.type = type;
+}
+
+// Bends an arm (shoulder and elbow) so the hand reaches `target`. `pole` is where the elbow points.
+const ik = { v: new THREE.Vector3(), up: new THREE.Vector3(), axis: new THREE.Vector3(), e: new THREE.Vector3(), q: new THREE.Quaternion() };
+function reachArm(arm, target, pole) {
+  const S = arm.shoulder.position, v = ik.v.copy(target).sub(S);
+  const d = Math.max(Math.abs(arm.l1 - arm.l2) + 0.01, Math.min(v.length(), arm.l1 + arm.l2 - 0.002));
+  v.normalize();
+  const a = Math.acos(Math.max(-1, Math.min(1, (arm.l1 * arm.l1 + d * d - arm.l2 * arm.l2) / (2 * arm.l1 * d))));
+  ik.axis.crossVectors(v, pole).normalize();
+  ik.up.copy(v).applyAxisAngle(ik.axis, a);
+  arm.shoulder.quaternion.setFromUnitVectors(DOWN, ik.up);
+  ik.e.copy(S).addScaledVector(ik.up, arm.l1);
+  const low = ik.v.copy(target).sub(ik.e).normalize().applyQuaternion(ik.q.copy(arm.shoulder.quaternion).invert());
+  arm.elbow.quaternion.setFromUnitVectors(DOWN, low);
+}
+const RIGHT_POLE = new THREE.Vector3(1, -1.2, 0.3).normalize(), LEFT_POLE = new THREE.Vector3(-1, -1.4, 0).normalize();
+const _t = new THREE.Vector3();
+
 // Walking, running and jumping. `run` is how fast it's moving (0 to 1), `air` is true in a jump.
 function animateRanger(m, t, run, air, aimPitch) {
-  const swing = air ? 0 : Math.sin(t * (7 + run * 5)) * 0.7 * run;
-  m.legs[0].rotation.x = air ? -0.6 : swing;
-  m.legs[1].rotation.x = air ? 0.3 : -swing;
-  m.knees[0].rotation.x = air ? 0.9 : Math.max(0, -Math.sin(t * (7 + run * 5) + 1.2)) * 1.1 * run;
-  m.knees[1].rotation.x = air ? 0.4 : Math.max(0, Math.sin(t * (7 + run * 5) + 1.2)) * 1.1 * run;
-  m.body.position.y = air ? 0 : Math.abs(Math.sin(t * (7 + run * 5))) * 0.05 * run;
-  m.chest.rotation.x = aimPitch * 0.5 - run * 0.08;            // leans to aim up and down
-  m.head.rotation.x = aimPitch * 0.4;
+  const ph = t * (7 + run * 5), swing = air ? 0 : Math.sin(ph) * 0.75 * run;
+  m.legs[0].rotation.x = air ? 0.7 : swing;
+  m.legs[1].rotation.x = air ? 0.15 : -swing;
+  m.knees[0].rotation.x = air ? -1.1 : -Math.max(0, Math.sin(ph + 1.4)) * 1.2 * run - 0.05;
+  m.knees[1].rotation.x = air ? -0.5 : -Math.max(0, -Math.sin(ph + 1.4)) * 1.2 * run - 0.05;
+  m.body.position.y = air ? 0 : (Math.abs(Math.cos(ph)) - 0.6) * 0.06 * run - 0.02 * run;
+  m.hips.rotation.y = swing * 0.12;
+  const breathe = Math.sin(t * 1.6) * 0.012 * (1 - run);
+  m.chest.rotation.set(aimPitch * 0.55 - run * 0.12 + breathe, -swing * 0.1, Math.sin(ph) * 0.02 * run);
+  m.head.rotation.x = aimPitch * 0.35;
+  // The gun points where you aim, and kicks back when it fires.
+  m.kick = Math.max(0, m.kick - 0.12);
+  m.gun.position.z = -0.24 + m.kick * 0.07;
+  m.gun.rotation.x = aimPitch * 0.4 + m.kick * 0.12;
+  const g = m.gunModel;
+  reachArm(m.arms[1], _t.copy(g.grip).applyEuler(m.gun.rotation).add(m.gun.position), RIGHT_POLE);
+  reachArm(m.arms[0], _t.copy(g.fore).applyEuler(m.gun.rotation).add(m.gun.position), LEFT_POLE);
+}
+
+// ---- The guns ----
+// Each gun is built around where the right hand holds it; `fore` is where the left hand goes.
+function makeGun(type) {
+  const def = CFG.guns[type];
+  const metal = MAT.gunmetal(), dark = MAT.dark(), glow = MAT.glow(def.color);
+  const paint = new THREE.MeshStandardMaterial({ color: new THREE.Color(def.color).multiplyScalar(0.3), roughness: 0.45, metalness: 0.3 });
+  const group = new THREE.Group(), P = (geo, mat, x, y, z) => part(geo, mat, x, y, z, group);
+  const tube = (r, len, mat, x, y, z) => { const c = P(new THREE.CylinderGeometry(r, r, len, 16), mat, x, y, z); c.rotation.x = Math.PI / 2; return c; };
+  let muzzleZ, grip = new THREE.Vector3(0, -0.06, 0.07), fore;
+  if (type === "pulse") {
+    P(roundBox(0.065, 0.11, 0.5, 0.015), metal, 0, 0, -0.08);
+    P(roundBox(0.07, 0.06, 0.24, 0.012), paint, 0, 0.005, -0.25);
+    tube(0.018, 0.22, dark, 0, 0.02, -0.44);
+    P(roundBox(0.05, 0.1, 0.22, 0.02), paint, 0, -0.01, 0.27);                       // stock
+    P(roundBox(0.04, 0.13, 0.06, 0.01), dark, 0, -0.1, -0.12).rotation.x = 0.2;     // magazine
+    P(roundBox(0.04, 0.1, 0.05, 0.01), dark, 0, -0.08, 0.07).rotation.x = -0.25;    // grip
+    tube(0.022, 0.12, dark, 0, 0.09, 0.0);                                           // scope
+    P(roundBox(0.012, 0.02, 0.36, 0.004), glow, 0.035, 0.02, -0.12);
+    muzzleZ = -0.56; fore = new THREE.Vector3(0, -0.05, -0.25);
+  } else if (type === "storm") {
+    P(roundBox(0.065, 0.11, 0.34, 0.015), paint, 0, 0, -0.07);
+    tube(0.03, 0.14, metal, 0, 0.015, -0.3);
+    tube(0.015, 0.06, dark, 0, 0.015, -0.4);
+    P(roundBox(0.035, 0.2, 0.05, 0.01), dark, 0, -0.14, -0.08).rotation.x = 0.1;    // long magazine
+    P(roundBox(0.04, 0.1, 0.05, 0.01), dark, 0, -0.08, 0.07).rotation.x = -0.25;
+    P(roundBox(0.02, 0.05, 0.18, 0.006), metal, 0, -0.01, 0.2);                     // thin stock
+    P(roundBox(0.02, 0.07, 0.03, 0.006), metal, 0, -0.02, 0.29);
+    P(roundBox(0.012, 0.018, 0.22, 0.004), glow, 0.034, 0.025, -0.08);
+    muzzleZ = -0.43; fore = new THREE.Vector3(0, -0.05, -0.2);
+  } else if (type === "scatter") {
+    P(roundBox(0.09, 0.12, 0.36, 0.02), metal, 0, 0, -0.05);
+    for (const s of [-1, 1]) tube(0.026, 0.42, dark, s * 0.024, 0.03, -0.38);
+    P(roundBox(0.1, 0.07, 0.18, 0.02), paint, 0, -0.03, -0.32);                      // pump
+    P(roundBox(0.055, 0.11, 0.24, 0.02), paint, 0, -0.03, 0.26);                     // stock
+    P(roundBox(0.045, 0.1, 0.05, 0.01), dark, 0, -0.08, 0.07).rotation.x = -0.25;
+    for (let i = 0; i < 4; i++) tube(0.012, 0.05, glow, 0.05, -0.02, -0.12 + i * 0.05);   // shells
+    muzzleZ = -0.6; fore = new THREE.Vector3(0, -0.07, -0.32);
+  } else if (type === "rail") {
+    P(roundBox(0.065, 0.11, 0.6, 0.015), paint, 0, 0, -0.12);
+    for (const s of [-1, 1]) P(roundBox(0.014, 0.03, 0.5, 0.005), metal, s * 0.025, 0.02, -0.62);   // the rails
+    for (let i = 0; i < 4; i++) { const c = P(new THREE.TorusGeometry(0.04, 0.008, 6, 20), glow, 0, 0.02, -0.45 - i * 0.12); }
+    tube(0.03, 0.26, dark, 0, 0.1, -0.08);                                           // long scope
+    tube(0.034, 0.02, glow, 0, 0.1, -0.215);
+    P(roundBox(0.05, 0.12, 0.26, 0.02), paint, 0, -0.02, 0.3);
+    P(roundBox(0.04, 0.1, 0.05, 0.01), dark, 0, -0.08, 0.07).rotation.x = -0.25;
+    P(roundBox(0.04, 0.08, 0.07, 0.01), dark, 0, -0.09, -0.12);
+    muzzleZ = -0.88; fore = new THREE.Vector3(0, -0.05, -0.3);
+  } else {   // nova
+    tube(0.075, 0.82, paint, 0, 0.05, -0.12);
+    const mouth = P(new THREE.CylinderGeometry(0.09, 0.075, 0.1, 20, 1, true), metal, 0, 0.05, -0.56);
+    mouth.rotation.x = Math.PI / 2; mouth.material.side = THREE.DoubleSide;
+    P(new THREE.TorusGeometry(0.085, 0.012, 8, 24), glow, 0, 0.05, -0.6);
+    P(new THREE.TorusGeometry(0.078, 0.01, 8, 24), glow, 0, 0.05, 0.29);
+    P(roundBox(0.04, 0.1, 0.05, 0.01), dark, 0, -0.06, 0.07).rotation.x = -0.25;
+    P(roundBox(0.04, 0.09, 0.05, 0.01), dark, 0, -0.05, -0.25).rotation.x = -0.2;
+    P(roundBox(0.06, 0.06, 0.12, 0.015), dark, -0.09, 0.08, -0.05);                // sight box
+    muzzleZ = -0.6; fore = new THREE.Vector3(0, -0.07, -0.25);
+  }
+  const muzzle = joint(0, type === "nova" ? 0.05 : 0.02, muzzleZ, group);
+  glow.emissiveIntensity = 1.3;
+  dimReflections(group);
+  return { group, muzzle, grip, fore };
 }
 
 // A walking robot: a heavy body on two bent-back legs, a head with one red eye, a blaster arm,
@@ -161,4 +350,86 @@ function animateDrone(m, t) {
   m.ring.rotation.y = t * 18;
   m.body.position.y = Math.sin(t * 2.2) * 0.15;
   m.body.rotation.z = Math.sin(t * 1.3) * 0.08;
+}
+
+// The spaceship: a sleek white hull with a dark glass cockpit, swept wings with a laser at each tip,
+// two tail fins, two engines with flames, and landing legs that fold away in flight.
+function makeShip() {
+  const hull = new THREE.MeshStandardMaterial({ color: 0xc9ccd1, roughness: 0.32, metalness: 0.6 });
+  const panel = new THREE.MeshStandardMaterial({ color: 0x4a4f58, roughness: 0.45, metalness: 0.7 });
+  const stripe = new THREE.MeshStandardMaterial({ color: 0xe2621b, roughness: 0.4, metalness: 0.3 });
+  const dark = MAT.dark(), glow = MAT.glow(0x6fe8ff), laserGlow = MAT.glow(CFG.ship.color);
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0b1a26, roughness: 0.04, metalness: 0.3, clearcoat: 1, transparent: true, opacity: 0.8 });
+  const root = new THREE.Group();
+  root.rotation.order = "YXZ";
+  const P = (geo, mat, x, y, z, parent = root) => part(geo, mat, x, y, z, parent);
+
+  const body = latheGeo([[-3.4, 0.001], [-3.3, 0.55], [-2.6, 0.75], [-1.2, 0.92], [0, 0.95], [1.4, 0.8], [2.6, 0.5], [3.3, 0.18], [3.5, 0.001]], 32);
+  body.rotateX(-Math.PI / 2);
+  P(body, hull, 0, 0, 0).scale.set(1.1, 0.62, 1);
+  P(roundBox(0.32, 0.16, 2.6, 0.06), panel, 0, 0.5, 0.9);                          // spine
+  for (const s of [-1, 1]) P(roundBox(0.05, 0.16, 2.8, 0.02), stripe, s * 1.02, 0.02, 0.1);
+  const canopy = P(new THREE.SphereGeometry(0.6, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), glass, 0, 0.3, -1.3);
+  canopy.scale.set(0.85, 0.75, 2.0);
+  // The pilot (you), seen through the glass while flying.
+  const pilot = new THREE.Group();
+  pilot.position.set(0, 0.42, -1.05);
+  root.add(pilot);
+  P(new THREE.SphereGeometry(0.19, 20, 14), new THREE.MeshStandardMaterial({ color: 0xdedbd3, roughness: 0.4 }), 0, 0.05, 0, pilot);
+  P(new THREE.SphereGeometry(0.195, 20, 10, Math.PI * 1.2, Math.PI * 0.6, Math.PI * 0.3, Math.PI * 0.35),
+    new THREE.MeshStandardMaterial({ color: 0xc8963a, metalness: 1, roughness: 0.1 }), 0, 0.05, 0, pilot);
+  pilot.visible = false;
+
+  const muzzles = [];
+  for (const s of [-1, 1]) {
+    // A swept wing.
+    const shape = new THREE.Shape();
+    shape.moveTo(0, -0.8); shape.lineTo(s * 3.4, 0.9); shape.lineTo(s * 3.6, 1.7); shape.lineTo(0, 2.0); shape.lineTo(0, -0.8);
+    const wingGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2 });
+    wingGeo.rotateX(Math.PI / 2);
+    const wing = P(wingGeo, hull, 0, 0.0, 0);
+    wing.rotation.z = s * 0.06;
+    const tipStripe = P(roundBox(0.9, 0.03, 0.5, 0.01), stripe, s * 2.7, 0.03, 1.15);
+    tipStripe.rotation.y = -s * 0.46;
+    // The laser cannon on the wing tip.
+    const gun = P(new THREE.CylinderGeometry(0.09, 0.11, 2.0, 14), panel, s * 3.5, 0.12, 0.85);
+    gun.rotation.x = Math.PI / 2;
+    const tip = P(new THREE.CylinderGeometry(0.06, 0.06, 0.15, 12), laserGlow, s * 3.5, 0.12, -0.18);
+    tip.rotation.x = Math.PI / 2;
+    muzzles.push(joint(s * 3.5, 0.12, -0.3, root));
+    // A tail fin.
+    const fin = new THREE.Shape();
+    fin.moveTo(0, 0); fin.lineTo(1.3, 0); fin.lineTo(1.6, 1.25); fin.lineTo(1.05, 1.25); fin.lineTo(0, 0);
+    const finGeo = new THREE.ExtrudeGeometry(fin, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2 });
+    finGeo.rotateY(-Math.PI / 2);
+    const f = P(finGeo, hull, s * 0.5, 0.25, 1.3);
+    f.rotation.z = -s * 0.4;
+    P(roundBox(0.03, 0.3, 0.5, 0.01), stripe, s * 0.85, 1.0, 2.5).rotation.z = -s * 0.4;
+    // An engine.
+    const eng = P(new THREE.CylinderGeometry(0.38, 0.42, 1.9, 20), panel, s * 0.85, -0.05, 2.35);
+    eng.rotation.x = Math.PI / 2;
+    P(new THREE.TorusGeometry(0.36, 0.05, 8, 24), glow, s * 0.85, -0.05, 3.3);
+    P(new THREE.CircleGeometry(0.33, 20), glow, s * 0.85, -0.05, 3.28).rotation.y = Math.PI;
+  }
+  // Engine flames (they grow with speed).
+  const flameMat = new THREE.MeshBasicMaterial({ color: 0x59c8ff, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false });
+  const coreMat = new THREE.MeshBasicMaterial({ color: 0xe8fbff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+  const flameGeo = new THREE.ConeGeometry(0.32, 2.4, 16, 1, true); flameGeo.translate(0, 1.2, 0); flameGeo.rotateX(Math.PI / 2);
+  const coreGeo = new THREE.ConeGeometry(0.16, 1.3, 12, 1, true); coreGeo.translate(0, 0.65, 0); coreGeo.rotateX(Math.PI / 2);
+  const flames = [];
+  for (const s of [-1, 1]) {
+    const f = joint(s * 0.85, -0.05, 3.3, root);
+    f.add(new THREE.Mesh(flameGeo, flameMat), new THREE.Mesh(coreGeo, coreMat));
+    flames.push(f);
+  }
+  // Landing legs.
+  const legs = [];
+  for (const [x, z] of [[0, -1.9], [-0.95, 1.5], [0.95, 1.5]]) {
+    const leg = joint(x, -0.5, z, root);
+    P(new THREE.CylinderGeometry(0.06, 0.06, 0.9, 10), dark, 0, -0.45, 0, leg);
+    P(new THREE.CylinderGeometry(0.22, 0.25, 0.08, 16), dark, 0, -0.92, 0, leg);
+    legs.push(leg);
+  }
+  dimReflections(root, 0.6);
+  return { root, flames, legs, muzzles, pilot };
 }

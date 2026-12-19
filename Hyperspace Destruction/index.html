@@ -49,6 +49,21 @@
   #shieldFill { background: linear-gradient(180deg, #8fd8ff, #2a86ff); box-shadow: 0 0 12px #2a86ff; }
   #healthFill { background: linear-gradient(180deg, #9dff9a, #22c04a); box-shadow: 0 0 12px #22c04a; }
   .bar span { position: absolute; left: 10px; top: 1px; font-weight: 800; font-size: 15px; transform: skewX(12deg); text-shadow: 0 1px 2px #000; }
+  #slots { position: absolute; right: 30px; bottom: 82px; display: flex; gap: 8px; }
+  .slot { position: relative; width: 118px; height: 58px; border-radius: 8px; background: rgba(0,0,0,0.45); border: 2px solid rgba(255,255,255,0.15);
+          display: flex; flex-direction: column; justify-content: flex-end; padding: 6px 8px; box-sizing: border-box; text-shadow: 0 1px 2px #000; }
+  .slot b { font-size: 13px; color: var(--c); }
+  .slot span { font-size: 12px; opacity: 0.8; }
+  .slot i { position: absolute; left: 7px; top: 4px; font-style: normal; font-size: 12px; opacity: 0.6; }
+  .slot.on { border-color: var(--c); box-shadow: 0 0 14px var(--c); background: rgba(0,0,0,0.6); transform: translateY(-6px); }
+  .slot.empty { opacity: 0.5; }
+  #prompt { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); font-size: 20px; font-weight: 800; background: rgba(0,0,0,0.55);
+            padding: 8px 18px; border-radius: 8px; text-shadow: 0 1px 2px #000; }
+  #hud.flying #prompt { top: auto; bottom: 22px; font-size: 14px; padding: 6px 14px; opacity: 0.85; }
+  #prompt b { display: inline-block; background: #fff; color: #111; border-radius: 4px; padding: 0 8px; margin-right: 6px; text-shadow: none; }
+  #shipFill { background: linear-gradient(180deg, #ffd27a, #ff8a1a); box-shadow: 0 0 12px #ff8a1a; }
+  .shipbar, #hud.flying #slots { display: none; }
+  #hud.flying .shipbar { display: block; }
   #ammo { position: absolute; right: 30px; bottom: 30px; font-size: 34px; font-weight: 900; text-shadow: 0 2px 4px #000; }
   #ammo.low { color: #ff8a5a; }
   .top { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 26px; font-weight: 800; font-size: 18px;
@@ -75,14 +90,17 @@
   <div id="hurt"></div>
   <div id="numbers"></div>
   <div class="top"><div id="wave">WAVE 1</div><div id="left">ROBOTS LEFT: 0</div><div id="score">SCORE 0</div></div>
-  <div class="help">P = pause</div>
+  <div class="help">Esc = pause</div>
   <div id="cross"></div>
   <div id="hitmark"></div>
   <div id="banner"></div>
   <div class="bars">
     <div class="bar"><div class="fill" id="shieldFill"></div><span>SHIELD <b id="shieldNum">0</b></span></div>
     <div class="bar"><div class="fill" id="healthFill"></div><span>HEALTH <b id="healthNum">100</b></span></div>
+    <div class="bar shipbar"><div class="fill" id="shipFill"></div><span>SHIP <b id="shipNum">400</b></span></div>
   </div>
+  <div id="slots"></div>
+  <div id="prompt" class="hidden"></div>
   <div id="ammo">30 / 30</div>
 </div>
 
@@ -98,7 +116,10 @@
     <b>Left click</b><span>shoot</span>
     <b>Right click</b><span>aim</span>
     <b>R</b><span>reload</span>
-    <b>P / Esc</b><span>pause</span>
+    <b>P</b><span>pick up a gun</span>
+    <b>1 2 3 / wheel</b><span>switch guns</span>
+    <b>E</b><span>get in / out of the spaceship</span>
+    <b>Esc</b><span>pause</span>
   </div>
   <button id="soundBtn" class="small">SOUND: ON</button>
 </div>

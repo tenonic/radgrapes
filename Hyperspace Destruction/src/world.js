@@ -152,7 +152,7 @@ function createWorld(scene, renderer) {
   }
   geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   const tex = groundTextures();
-  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.color, bumpMap: tex.bump, bumpScale: 0.12, roughness: 0.97, metalness: 0 }));
+  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.color, bumpMap: tex.bump, bumpScale: 0.02, roughness: 0.97, metalness: 0 }));
   ground.receiveShadow = true;
   scene.add(ground);
   world.ground = ground;

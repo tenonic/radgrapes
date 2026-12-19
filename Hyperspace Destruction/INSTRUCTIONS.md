@@ -11,3 +11,6 @@ Instructions for the game, recorded in the order they were given.
   - Controls: W A S D move, Shift sprint, Space jump, mouse to look, left click shoot, right click aim, R reload, P or Esc pause.
   - Robots come in waves (walkers first, flying drones from wave 2). Head hits do double damage.
   - You have a shield and health. Broken robots sometimes drop green health or blue shield pickups.
+- Make the player look more realistic. Done: a cloth suit with armor plates, a helmet with a gold visor, a backpack with air tanks, and arms that really hold the gun.
+- New guns to pick up from robots, with P. Broken robots sometimes drop a gun: Pulse Rifle, Storm SMG, Scatter Blaster, Rail Lance or Nova Launcher. You can carry 3 (switch with 1, 2, 3 or the mouse wheel). Pause is now Esc.
+- A spaceship you can get into and fly around, shooting robots. Press E near it to get in and E again to get out.

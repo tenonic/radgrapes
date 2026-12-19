@@ -2,10 +2,10 @@
 // `hooks` tell the screen and the sound what happened (see main.js).
 
 function createGame(scene, camera, world, hooks) {
-  const P = CFG.player, B = CFG.blaster, C = CFG.camera;
+  const P = CFG.player, C = CFG.camera, GUNS = CFG.guns;
   const g = {
     state: "menu", time: 0, wave: 0, score: 0, waveTimer: 3, kills: 0,
-    robots: [], bolts: [], pieces: [], drops: [], tracers: [], blasts: [],
+    robots: [], bolts: [], pieces: [], drops: [], guns: [], rockets: [], tracers: [], blasts: [],
     input: { keys: {}, fire: false, aim: false }
   };
   const rand = Math.random;
@@ -16,7 +16,8 @@ function createGame(scene, camera, world, hooks) {
   scene.add(ranger.root);
   const player = g.player = {
     pos: new THREE.Vector3(0, heightAt(0, 0), 0), vel: new THREE.Vector3(), yaw: 0, pitch: -0.08,
-    health: P.health, shield: P.startShield, onGround: true, ammo: B.magazine, reloading: 0, fireTimer: 0,
+    health: P.health, shield: P.startShield, onGround: true, reloading: 0, fireTimer: 0, triggerUsed: false,
+    slots: [{ type: "pulse", ammo: GUNS.pulse.magazine }, null, null], current: 0,
     model: ranger, aimT: 0, walk: 0
   };
 
@@ -185,7 +186,13 @@ function createGame(scene, camera, world, hooks) {
       g.pieces.push({ m, v: away.multiplyScalar(4 + rand() * 6).add(new THREE.Vector3(0, 4 + rand() * 5, 0)), spin: new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(12), life: 2.5 + rand() * 1.5 });
     }
     scene.remove(r.model.root);
-    if (rand() < CFG.drops.chance) dropPickup(r.pos.clone(), rand() < 0.5 ? "health" : "shield");
+    if (rand() < CFG.drops.gunChance) {
+      const kinds = ["storm", "scatter", "rail", "nova", "pulse"], weights = [3, 3, 2, 1.5, 1];
+      let pick = rand() * weights.reduce((a, b) => a + b), k = 0;
+      while ((pick -= weights[k]) > 0) k++;
+      dropGun(r.pos, kinds[k]);
+      if (rand() < CFG.drops.chance) dropPickup(r.pos.clone().add(new THREE.Vector3(1.5, 0, 0)), rand() < 0.5 ? "health" : "shield");
+    } else if (rand() < CFG.drops.chance) dropPickup(r.pos.clone(), rand() < 0.5 ? "health" : "shield");
     if (!g.robots.length && g.toSpawn === 0) { g.waveTimer = CFG.waves.gap; hooks.banner("WAVE " + g.wave + " CLEARED!"); hooks.sound("clear"); }
   }
 
@@ -199,18 +206,82 @@ function createGame(scene, camera, world, hooks) {
     g.drops.push({ m, kind, life: CFG.drops.lasts, base: m.position.y });
   }
 
-  // ---- The player's blaster ----
+  // ---- Guns lying on the ground (dropped by robots). Press P near one to pick it up. ----
+  const beamGeo = new THREE.CylinderGeometry(0.02, 0.07, 3, 10, 1, true);
+  const ringGeo = new THREE.RingGeometry(0.55, 0.7, 32);
+  function dropGun(at, type, ammo) {
+    const def = GUNS[type], group = new THREE.Group();
+    const model = makeGun(type).group;
+    model.scale.setScalar(1.4);
+    model.position.y = 0.6;
+    group.add(model);
+    const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
+    beam.position.y = 2.6;           // a thin light above the gun, so it's easy to spot
+    group.add(beam);
+    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.05;
+    group.add(ring);
+    group.position.set(at.x, heightAt(at.x, at.z), at.z);
+    scene.add(group);
+    g.guns.push({ group, model, type, ammo: ammo == null ? def.magazine : ammo, life: CFG.drops.gunLasts });
+  }
+  g.dropGun = dropGun;                // (for testing)
+  function nearestGun() {
+    let best = null, bestD = CFG.drops.pickupRange;
+    for (const d of g.guns) {
+      const dist = Math.hypot(d.group.position.x - player.pos.x, d.group.position.z - player.pos.z);
+      if (dist < bestD) { best = d; bestD = dist; }
+    }
+    return best;
+  }
+  function removeGun(d) { scene.remove(d.group); g.guns.splice(g.guns.indexOf(d), 1); }
+  g.pickUp = () => {
+    const d = nearestGun();
+    if (!d || g.state !== "playing") return;
+    const same = player.slots.findIndex((s) => s && s.type === d.type);
+    const empty = player.slots.indexOf(null);
+    if (same >= 0) {                                   // the same gun: take its ammo
+      player.slots[same].ammo = GUNS[d.type].magazine;
+      switchTo(same);
+    } else if (empty >= 0) {                           // a free slot
+      player.slots[empty] = { type: d.type, ammo: d.ammo };
+      switchTo(empty);
+    } else {                                           // swap with the gun in your hands
+      const old = player.slots[player.current];
+      dropGun(player.pos, old.type, old.ammo);
+      player.slots[player.current] = { type: d.type, ammo: d.ammo };
+      switchTo(player.current, true);
+    }
+    removeGun(d);
+    hooks.banner(GUNS[d.type].name.toUpperCase(), d.type);
+    hooks.sound("pickupGun");
+  };
+  function switchTo(i, force) {
+    if (!player.slots[i] || (i === player.current && !force && player.model.type === player.slots[i].type)) return;
+    player.current = i;
+    player.reloading = 0;
+    player.fireTimer = Math.max(player.fireTimer, 0.25);
+    setRangerGun(player.model, player.slots[i].type);
+    hooks.sound("swap");
+  }
+  g.switchTo = (i) => { if (g.state === "playing") switchTo(i); };
+  g.switchNext = (dir) => {
+    if (g.state !== "playing") return;
+    for (let k = 1; k < player.slots.length; k++) {
+      const i = (player.current + dir * k + player.slots.length * 2) % player.slots.length;
+      if (player.slots[i]) { switchTo(i); return; }
+    }
+  };
+  g.gun = () => player.slots[player.current];
+
+  // ---- Shooting ----
   const ray = new THREE.Raycaster();
-  function fire() {
-    player.fireTimer = B.every;
-    player.ammo--;
-    const spread = THREE.MathUtils.lerp(B.spread, B.aimSpread, player.aimT) * (player.onGround ? 1 : 2.5);
-    const dir = camera.getWorldDirection(new THREE.Vector3());
-    dir.add(new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(spread * 2)).normalize();
-    const origin = camera.position.clone();
+  // Follows one shot from `origin` along `dir` and finds what it hits first: a robot, a rock or the ground.
+  function castShot(origin, dir, range) {
     ray.set(origin, dir);
     ray.near = camera.position.distanceTo(player.pos) * 0.7;        // not the rocks behind the player
-    ray.far = B.range;
+    ray.far = range;
     for (const r of g.robots) r.model.root.updateMatrixWorld(true);   // where they are right now
     const hits = ray.intersectObjects([...g.robots.map((r) => r.model.root), ...world.solids], true);
     let point = null, robot = null, crit = false;
@@ -222,27 +293,88 @@ function createGame(scene, camera, world, hooks) {
       robot = o ? o.userData.robot : null;
     }
     // The ground: step along the shot until it goes under the ground.
-    const far = point ? origin.distanceTo(point) : B.range;
+    const far = point ? origin.distanceTo(point) : range;
     for (let t = ray.near; t < far; t += 0.8) {
       tmp.copy(origin).addScaledVector(dir, t);
-      if (tmp.y < heightAt(tmp.x, tmp.z)) { point = tmp.clone(); robot = null; break; }
+      if (tmp.y < heightAt(tmp.x, tmp.z)) { point = tmp.clone(); robot = null; crit = false; break; }
     }
-    const end = point || origin.clone().addScaledVector(dir, B.range);
+    return { end: point || origin.clone().addScaledVector(dir, range), hit: !!point, robot, crit };
+  }
+  function fire() {
+    const slot = g.gun(), gun = GUNS[slot.type];
+    player.fireTimer = gun.every;
+    player.triggerUsed = true;
+    slot.ammo--;
+    player.model.kick = gun.pellets || gun.rocket ? 1.6 : gun.damage > 50 ? 2 : 0.7;
+    const spread = THREE.MathUtils.lerp(gun.spread, gun.aimSpread, player.aimT) * (player.onGround ? 1 : 2);
+    const aimDir = camera.getWorldDirection(new THREE.Vector3()), origin = camera.position.clone();
     const from = worldPoint(player.model.muzzle);
-    tracer(from, end, 0x6ff8ff);
     muzzleFlash.position.copy(from);
     muzzleFlash.visible = true;
-    muzzleFlash.scale.setScalar(0.8 + rand() * 0.8);
+    muzzleFlash.material.color.set(gun.color).lerp(new THREE.Color(0xffffff), 0.6);
+    muzzleFlash.scale.setScalar((0.8 + rand() * 0.8) * (gun.pellets || gun.rocket ? 1.8 : 1));
     flashLight.position.copy(from);
-    flashLight.intensity = 3;
-    hooks.sound("shoot");
-    if (robot) { hurtRobot(robot, B.damage * (crit ? B.critical : 1), crit, end); burst(end, 12, 0x9ffcff, 5, 1); }
-    else if (point) burst(end, 10, 0xffc080, 3, 2);
-    if (player.ammo <= 0) reload();
+    flashLight.color.set(gun.color);
+    flashLight.intensity = gun.pellets || gun.rocket ? 6 : 3;
+    hooks.sound("shoot_" + slot.type);
+    if (gun.rocket) {                                    // the Nova Launcher fires a rocket toward the crosshair
+      const aimAt = castShot(origin, aimDir, gun.range).end;
+      launchRocket(from, aimAt.sub(from).normalize().multiplyScalar(gun.rocket.speed), gun);
+    } else {
+      const hurt = new Map();                            // add up every pellet that hits the same robot
+      for (let i = 0; i < (gun.pellets || 1); i++) {
+        const dir = aimDir.clone().add(new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(spread * 2)).normalize();
+        const shot = castShot(origin, dir, gun.range);
+        tracer(from, shot.end, gun.color, gun.damage > 50 ? 0.06 : gun.pellets ? 0.018 : 0.025);
+        if (shot.robot) {
+          const h = hurt.get(shot.robot) || { damage: 0, crit: false, at: shot.end };
+          h.damage += gun.damage * (shot.crit ? gun.critical : 1);
+          h.crit = h.crit || shot.crit;
+          hurt.set(shot.robot, h);
+          burst(shot.end, gun.pellets ? 4 : 12, new THREE.Color(gun.color).lerp(new THREE.Color(0xffffff), 0.5), 5, 1);
+        } else if (shot.hit) burst(shot.end, gun.pellets ? 3 : 10, 0xffc080, 3, 2);
+      }
+      for (const [r, h] of hurt) if (g.robots.includes(r)) hurtRobot(r, h.damage, h.crit, h.at);
+    }
+    if (slot.ammo <= 0) reload();
+  }
+  // Rockets fly in a straight line and blow up when they touch anything, hurting every robot nearby.
+  const rocketGeo = new THREE.CapsuleGeometry(0.07, 0.35, 4, 10);
+  rocketGeo.rotateX(Math.PI / 2);
+  function launchRocket(from, v, gun) {
+    const m = new THREE.Mesh(rocketGeo, new THREE.MeshStandardMaterial({ color: 0x3a3f48, metalness: 0.8, roughness: 0.4, emissive: gun.color, emissiveIntensity: 0.4 }));
+    m.position.copy(from);
+    m.lookAt(tmp.copy(from).add(v));
+    scene.add(m);
+    g.rockets.push({ m, v, gun, life: 6 });
+  }
+  function blowUp(rk) {
+    const at = rk.m.position.clone(), R = rk.gun.rocket.radius;
+    explosion(at, 1.3);
+    hooks.sound("explode");
+    for (const r of [...g.robots]) {
+      const c = r.pos.clone().setY(r.pos.y + (r.kind === "drone" ? 0 : 1.4)), d = c.distanceTo(at);
+      if (d < R + r.def.radius) hurtRobot(r, rk.gun.damage * (1 - Math.min(1, d / (R + r.def.radius)) * 0.6), false, c);
+    }
+    scene.remove(rk.m);
+    g.rockets.splice(g.rockets.indexOf(rk), 1);
+  }
+  function updateRockets(dt) {
+    for (const rk of [...g.rockets]) {
+      rk.life -= dt;
+      const p = rk.m.position;
+      p.addScaledVector(rk.v, dt);
+      burst(p.clone(), 2, 0xffb070, 1.2, 0.5);                       // smoke trail
+      const touch = rk.life <= 0 || p.y < heightAt(p.x, p.z) ||
+        world.obstacles.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r * 0.9 && p.y < o.top) ||
+        g.robots.some((r) => tmp.copy(r.pos).setY(r.pos.y + (r.kind === "drone" ? 0 : 1.4)).distanceTo(p) < r.def.radius + 0.5);
+      if (touch) blowUp(rk);
+    }
   }
   function reload() {
-    if (player.reloading > 0 || player.ammo === B.magazine) return;
-    player.reloading = B.reload;
+    const slot = g.gun();
+    if (player.reloading > 0 || slot.ammo === GUNS[slot.type].magazine) return;
+    player.reloading = GUNS[slot.type].reload;
     hooks.sound("reload");
   }
   g.reload = reload;
@@ -263,6 +395,136 @@ function createGame(scene, camera, world, hooks) {
     }
   }
 
+  // ---- The spaceship ----
+  const SH = CFG.ship;
+  const pad = (() => {                                // a clear landing spot near the start
+    for (let i = 0; i < 200; i++) {
+      const a = 0.9 + i * 0.7, d = 16 + i * 0.3, x = Math.cos(a) * d, z = -Math.abs(Math.sin(a) * d);
+      if (world.obstacles.every((o) => Math.hypot(o.x - x, o.z - z) > o.r + 6)) return new THREE.Vector3(x, heightAt(x, z) + SH.landHeight, z);
+    }
+    return new THREE.Vector3(16, heightAt(16, -10) + SH.landHeight, -10);
+  })();
+  const ship = g.ship = {
+    model: makeShip(), pos: pad.clone(), vel: new THREE.Vector3(), yaw: 0.5, pitch: 0, roll: 0,
+    health: SH.health, broken: 0, landed: true, gear: 1, throttle: 0, side: 0, fireTimer: 0
+  };
+  scene.add(ship.model.root);
+  function placeShip() {
+    const m = ship.model;
+    m.root.position.copy(ship.pos);
+    m.root.rotation.set(ship.pitch, ship.yaw, ship.roll);
+    for (const l of m.legs) { l.scale.y = Math.max(0.01, ship.gear); l.visible = ship.gear > 0.03; }
+    for (const f of m.flames) { f.scale.set(0.6 + ship.throttle * 0.5, 0.6 + ship.throttle * 0.5, 0.15 + ship.throttle * 1.1 + Math.random() * 0.12 * ship.throttle); f.visible = player.inShip; }
+    m.pilot.visible = player.inShip;
+  }
+  placeShip();
+  const nearShip = () => !ship.broken && !player.inShip && Math.hypot(ship.pos.x - player.pos.x, ship.pos.z - player.pos.z) < SH.enterRange && Math.abs(ship.pos.y - player.pos.y) < 5;
+  g.useShip = () => {
+    if (g.state !== "playing" || player.health <= 0) return;
+    if (player.inShip) {                                // get out: you hop out beside the ship, and it lands by itself
+      player.inShip = false;
+      const right = new THREE.Vector3(Math.cos(ship.yaw), 0, -Math.sin(ship.yaw));
+      player.pos.copy(ship.pos).addScaledVector(right, 3.2);
+      player.pos.y = Math.max(player.pos.y, heightAt(player.pos.x, player.pos.z));
+      pushOut(player.pos, P.radius);
+      player.vel.set(0, 0, 0);
+      player.model.root.visible = true;
+      ship.landed = false;
+      hooks.sound("shipExit");
+    } else if (nearShip()) {                            // get in
+      player.inShip = true;
+      player.model.root.visible = false;
+      player.reloading = 0;
+      ship.landed = false;
+      ship.vel.set(0, 6, 0);
+      player.yaw = ship.yaw; player.pitch = -0.05;
+      hooks.banner("SPACESHIP");
+      hooks.sound("shipEnter");
+    }
+  };
+  function updateShip(dt) {                            // flying, with you inside
+    const k = g.input.keys;
+    const f = (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0), s = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0), u = (k.Space ? 1 : 0) - (k.KeyC || k.ControlLeft ? 1 : 0);
+    const cp = Math.cos(player.pitch);
+    const look = new THREE.Vector3(-Math.sin(player.yaw) * cp, Math.sin(player.pitch), -Math.cos(player.yaw) * cp);
+    const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+    const boost = (k.ShiftLeft || k.ShiftRight) && f > 0;
+    const want = look.multiplyScalar(f * (f > 0 ? (boost ? SH.boost : SH.speed) : SH.speed * 0.5))
+      .addScaledVector(right, s * SH.speed * 0.6).add(new THREE.Vector3(0, u * SH.climb, 0));
+    ship.vel.lerp(want, Math.min(1, dt * 2.2));
+    ship.pos.addScaledVector(ship.vel, dt);
+    const floor = heightAt(ship.pos.x, ship.pos.z) + SH.minHeight;
+    if (ship.pos.y < floor) { ship.pos.y = floor; if (ship.vel.y < 0) ship.vel.y = 0; }
+    if (ship.pos.y > SH.maxHeight) { ship.pos.y = SH.maxHeight; if (ship.vel.y > 0) ship.vel.y = 0; }
+    pushOut(ship.pos, SH.radius * 0.8);
+    // The ship turns to where you look, and leans into turns.
+    let turn = player.yaw - ship.yaw;
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    ship.yaw += turn * Math.min(1, dt * 4);
+    ship.pitch += (player.pitch * 0.8 - ship.pitch) * Math.min(1, dt * 4);
+    ship.roll += ((-turn * 1.2 - s * 0.35) - ship.roll) * Math.min(1, dt * 5);
+    ship.roll = Math.max(-0.9, Math.min(0.9, ship.roll));
+    ship.gear = Math.max(0, ship.gear - dt * 2);
+    ship.throttle = Math.min(1.4, ship.vel.length() / SH.speed);
+    player.pos.copy(ship.pos);                         // robots aim at you in the ship
+    world.follow(ship.pos);
+    // Its two lasers fire one after the other.
+    ship.fireTimer -= dt;
+    if (g.input.fire && ship.fireTimer <= 0) {
+      ship.fireTimer = SH.every;
+      ship.model.root.updateMatrixWorld(true);
+      const from = worldPoint(ship.model.muzzles[ship.side ^= 1]);
+      const dir = camera.getWorldDirection(new THREE.Vector3()).add(new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(SH.spread * 2)).normalize();
+      const shot = castShot(camera.position.clone(), dir, SH.range);
+      tracer(from, shot.end, SH.color, 0.06);
+      flashLight.position.copy(from); flashLight.color.set(SH.color); flashLight.intensity = 4;
+      hooks.sound("shipLaser");
+      if (shot.robot) { hurtRobot(shot.robot, SH.damage * (shot.crit ? SH.critical : 1), shot.crit, shot.end); burst(shot.end, 14, 0xffd080, 6, 1); }
+      else if (shot.hit) burst(shot.end, 12, 0xffc080, 4, 2);
+    }
+    placeShip();
+  }
+  function updateEmptyShip(dt) {                       // without you: it lands, or waits to be rebuilt
+    if (ship.broken > 0) {
+      if ((ship.broken -= dt) <= 0) {
+        ship.broken = 0; ship.health = SH.health; ship.pos.copy(pad); ship.vel.set(0, 0, 0);
+        ship.pitch = ship.roll = 0; ship.gear = 1; ship.landed = true;
+        ship.model.root.visible = true;
+        hooks.banner("NEW SHIP READY AT THE PAD");
+        placeShip();
+      }
+      return;
+    }
+    if (ship.landed) return;
+    const ground = heightAt(ship.pos.x, ship.pos.z) + SH.landHeight;
+    ship.vel.multiplyScalar(Math.max(0, 1 - dt * 2.5));
+    ship.pos.addScaledVector(ship.vel, dt);
+    ship.pos.y += (ground - ship.pos.y) * Math.min(1, dt * 1.6);
+    ship.pitch *= Math.max(0, 1 - dt * 3); ship.roll *= Math.max(0, 1 - dt * 3);
+    ship.gear = Math.min(1, ship.gear + dt * 1.5);
+    ship.throttle = 0;
+    if (Math.abs(ship.pos.y - ground) < 0.03 && ship.vel.length() < 0.3) { ship.pos.y = ground; ship.landed = true; }
+    placeShip();
+  }
+  function hurtShip(damage) {
+    ship.health -= damage;
+    hooks.hurt("shield");
+    hooks.sound("shieldHit");
+    if (ship.health > 0) return;
+    // The ship breaks! You fall out.
+    explosion(ship.pos.clone(), 2.5);
+    explosion(ship.pos.clone().add(new THREE.Vector3(1.5, 0.5, 1)), 1.5);
+    hooks.sound("explode");
+    ship.model.root.visible = false;
+    ship.broken = SH.respawn;
+    player.inShip = false;
+    player.model.root.visible = true;
+    player.vel.set(0, 5, 0);
+    player.onGround = false;
+    hooks.banner("SHIP DESTROYED!");
+  }
+  g.hurtShip = hurtShip;              // (for testing)
+
   // ---- Looking around and the camera ----
   g.look = (dx, dy) => {
     const s = C.sensitivity * (1 - player.aimT * 0.45);
@@ -277,12 +539,14 @@ function createGame(scene, camera, world, hooks) {
       return;
     }
     player.aimT += ((g.input.aim && g.state === "playing" ? 1 : 0) - player.aimT) * Math.min(1, dt * 12);
-    const dist = THREE.MathUtils.lerp(C.distance, C.aimDistance, player.aimT);
-    camera.fov = THREE.MathUtils.lerp(C.fov, C.aimFov, player.aimT);
+    const fly = player.inShip;
+    const dist = fly ? THREE.MathUtils.lerp(SH.camDistance, SH.aimDistance, player.aimT) : THREE.MathUtils.lerp(C.distance, C.aimDistance, player.aimT);
+    camera.fov = THREE.MathUtils.lerp(C.fov, fly ? SH.aimFov : GUNS[g.gun().type].aimFov || C.aimFov, player.aimT) + (fly ? ship.throttle * 6 : 0);
     camera.updateProjectionMatrix();
     const cp = Math.cos(player.pitch), dir = tmp.set(-Math.sin(player.yaw) * cp, Math.sin(player.pitch), -Math.cos(player.yaw) * cp);
     const right = tmp2.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
-    const pivot = player.pos.clone().add(new THREE.Vector3(0, C.height, 0)).addScaledVector(right, C.side * (1 - player.aimT * 0.3));
+    const pivot = fly ? ship.pos.clone().add(new THREE.Vector3(0, 2.6, 0))
+      : player.pos.clone().add(new THREE.Vector3(0, C.height, 0)).addScaledVector(right, C.side * (1 - player.aimT * 0.3));
     camera.position.copy(pivot).addScaledVector(dir, -dist);
     const floor = heightAt(camera.position.x, camera.position.z) + 0.35;
     if (camera.position.y < floor) camera.position.y = floor;
@@ -291,6 +555,7 @@ function createGame(scene, camera, world, hooks) {
 
   // ---- One step of time ----
   function updatePlayer(dt) {
+    if (player.inShip) { updateShip(dt); hooks.prompt("flying"); return; }
     const k = g.input.keys, f = (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0), s = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0);
     const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)), right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
     const wish = fwd.multiplyScalar(f).addScaledVector(right, s);
@@ -314,10 +579,15 @@ function createGame(scene, camera, world, hooks) {
     player.walk += dt * (0.4 + run);
     animateRanger(m, player.walk * 1.4, run, !player.onGround, player.pitch);
     world.follow(player.pos);
-    // The blaster.
+    // The gun in your hands.
+    const slot = g.gun(), gun = GUNS[slot.type];
     player.fireTimer -= dt;
-    if (player.reloading > 0 && (player.reloading -= dt) <= 0) player.ammo = B.magazine;
-    if (g.input.fire && player.fireTimer <= 0 && player.ammo > 0 && player.reloading <= 0) fire();
+    if (player.reloading > 0 && (player.reloading -= dt) <= 0) slot.ammo = gun.magazine;
+    if (!g.input.fire) player.triggerUsed = false;
+    if (g.input.fire && (gun.auto || !player.triggerUsed) && player.fireTimer <= 0 && slot.ammo > 0 && player.reloading <= 0) fire();
+    // Guns on the ground nearby.
+    const near = nearestGun();
+    hooks.prompt(near ? near.type : nearShip() ? "ship" : null);
     // Pickups.
     for (const d of [...g.drops]) {
       if (d.m.position.distanceTo(tmp.copy(player.pos).setY(player.pos.y + 0.8)) < 1.7) {
@@ -395,9 +665,17 @@ function createGame(scene, camera, world, hooks) {
       const p = b.m.position, body = tmp.copy(player.pos);
       const hitY = Math.min(Math.max(p.y, body.y + 0.2), body.y + 1.7);
       let gone = b.life <= 0;
-      if (player.health > 0 && Math.hypot(p.x - body.x, p.y - hitY, p.z - body.z) < 0.55) { hurtPlayer(b.damage); gone = true; }
+      if (player.inShip && p.distanceTo(ship.pos) < SH.radius) { hurtShip(b.damage); gone = true; }
+      else if (!player.inShip && player.health > 0 && Math.hypot(p.x - body.x, p.y - hitY, p.z - body.z) < 0.55) { hurtPlayer(b.damage); gone = true; }
       else if (p.y < heightAt(p.x, p.z) || world.obstacles.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r * 0.9 && p.y < o.top)) { burst(p.clone(), 8, 0xff6040, 3, 1); gone = true; }
       if (gone) { scene.remove(b.m); g.bolts.splice(g.bolts.indexOf(b), 1); }
+    }
+    updateRockets(dt);
+    for (const d of [...g.guns]) {
+      d.life -= dt;
+      d.model.rotation.y += dt * 1.5;
+      d.model.position.y = 0.6 + Math.sin(g.time * 2.5) * 0.1;
+      if (d.life <= 0) removeGun(d);
     }
     for (const d of [...g.drops]) {
       d.life -= dt;
@@ -411,6 +689,7 @@ function createGame(scene, camera, world, hooks) {
     g.time += dt;
     if (g.state === "playing") {
       updatePlayer(dt);
+      if (!player.inShip) updateEmptyShip(dt);
       updateWaves(dt);
       for (const r of [...g.robots]) updateRobot(r, dt);
     } else if (g.state === "over") {
@@ -421,6 +700,7 @@ function createGame(scene, camera, world, hooks) {
   };
   g.start = () => { g.state = "playing"; hooks.banner("GET READY"); };
   g.hurtPlayer = hurtPlayer;          // (for testing)
+  g.camera = camera;
   g.spawnRobot = spawnRobot;
   g.toSpawn = 0;
   return g;

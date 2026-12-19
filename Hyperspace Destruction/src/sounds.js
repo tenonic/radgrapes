@@ -45,7 +45,16 @@ const Sound = (() => {
   }
 
   const kinds = {
-    shoot() { tone("sawtooth", 1300, 180, 0.09, 0.12); noise(0.06, 0.15, "highpass", 3000, 1200); },
+    shoot_pulse() { tone("sawtooth", 1300, 180, 0.09, 0.12); noise(0.06, 0.15, "highpass", 3000, 1200); },
+    shoot_storm() { tone("square", 1700, 400, 0.05, 0.07); noise(0.04, 0.12, "highpass", 4000, 2000); },
+    shoot_scatter() { noise(0.35, 0.55, "lowpass", 4000, 200); tone("sawtooth", 300, 50, 0.25, 0.25); tone("square", 2200, 1800, 0.05, 0.05, 0.5); },
+    shoot_rail() { tone("sawtooth", 200, 3200, 0.12, 0.12); tone("sine", 3000, 300, 0.6, 0.18, 0.05); noise(0.4, 0.2, "bandpass", 6000, 800, 0.05); },
+    shoot_nova() { noise(0.6, 0.35, "bandpass", 300, 2400); tone("sine", 90, 50, 0.3, 0.3); },
+    pickupGun() { tone("square", 400, 400, 0.05, 0.08); tone("square", 600, 600, 0.05, 0.08, 0.06); tone("triangle", 1200, 1200, 0.18, 0.12, 0.12); },
+    shipLaser() { tone("square", 1100, 260, 0.1, 0.06); tone("sawtooth", 2200, 600, 0.08, 0.04); },
+    shipEnter() { tone("sawtooth", 80, 320, 0.8, 0.12); noise(0.8, 0.15, "bandpass", 300, 1500); },
+    shipExit() { tone("sawtooth", 320, 90, 0.6, 0.1); noise(0.3, 0.1, "bandpass", 1200, 400); },
+    swap() { noise(0.08, 0.15, "bandpass", 1500, 800); tone("square", 500, 500, 0.03, 0.05, 0.08); },
     enemyShot() { tone("square", 520, 140, 0.18, 0.05); },
     hit() { tone("triangle", 1800, 1500, 0.05, 0.1); },
     crit() { tone("triangle", 2400, 2200, 0.06, 0.13); tone("triangle", 3200, 3000, 0.08, 0.1, 0.04); },
@@ -61,6 +70,26 @@ const Sound = (() => {
     over() { [392, 330, 262, 196].forEach((f, i) => tone("sawtooth", f, f * 0.98, 0.4, 0.1, i * 0.25)); }
   };
 
+  // The engine hum while flying: `level` 0 is silent.
+  let engine = null;
+  S.engine = (level) => {
+    if (!ctx) return;
+    if (!S.on) level = 0;
+    if (!engine) {
+      if (level <= 0) return;
+      const o = ctx.createOscillator(), o2 = ctx.createOscillator(), src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = "sawtooth"; o2.type = "sine"; src.buffer = noiseBuf; src.loop = true;
+      f.type = "lowpass"; f.frequency.value = 400; g.gain.value = 0;
+      o.connect(f); o2.connect(f); src.connect(f); f.connect(g).connect(master);
+      o.start(); o2.start(); src.start();
+      engine = { o, o2, f, g };
+    }
+    const t = ctx.currentTime;
+    engine.g.gain.setTargetAtTime(level * 0.09, t, 0.1);
+    engine.o.frequency.setTargetAtTime(45 + level * 55, t, 0.2);
+    engine.o2.frequency.setTargetAtTime(90 + level * 110, t, 0.2);
+    engine.f.frequency.setTargetAtTime(250 + level * 900, t, 0.2);
+  };
   S.start = start;
   S.play = (name) => { if (!S.on || !ctx || !kinds[name]) return; try { kinds[name](); } catch (e) { /* ignore */ } };
   return S;
