@@ -57,6 +57,10 @@
   .slot i { position: absolute; left: 7px; top: 4px; font-style: normal; font-size: 12px; opacity: 0.6; }
   .slot.on { border-color: var(--c); box-shadow: 0 0 14px var(--c); background: rgba(0,0,0,0.6); transform: translateY(-6px); }
   .slot.empty { opacity: 0.5; }
+  #bossbar { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); width: min(560px, 70vw); text-align: center; }
+  #bossbar .name { font-weight: 900; font-size: 16px; letter-spacing: 0.12em; color: #ff6a4a; text-shadow: 0 0 10px #ff2a1a, 0 1px 2px #000; margin-bottom: 4px; }
+  #bossbar .track { height: 14px; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,120,90,0.5); border-radius: 4px; overflow: hidden; }
+  #bossFill { height: 100%; width: 100%; background: linear-gradient(180deg, #ff8a5a, #d11a0a); box-shadow: 0 0 12px #ff3a1a; transition: width 0.15s; }
   #prompt { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); font-size: 20px; font-weight: 800; background: rgba(0,0,0,0.55);
             padding: 8px 18px; border-radius: 8px; text-shadow: 0 1px 2px #000; }
   #hud.flying #prompt { top: auto; bottom: 22px; font-size: 14px; padding: 6px 14px; opacity: 0.85; }
@@ -99,6 +103,7 @@
     <div class="bar"><div class="fill" id="healthFill"></div><span>HEALTH <b id="healthNum">100</b></span></div>
     <div class="bar shipbar"><div class="fill" id="shipFill"></div><span>SHIP <b id="shipNum">400</b></span></div>
   </div>
+  <div id="bossbar" class="hidden"><div class="name" id="bossName">BOSS</div><div class="track"><div id="bossFill"></div></div></div>
   <div id="slots"></div>
   <div id="prompt" class="hidden"></div>
   <div id="ammo">30 / 30</div>

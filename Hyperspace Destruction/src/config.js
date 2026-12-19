@@ -40,11 +40,15 @@ const CFG = {
     // A walking robot with a blaster arm.
     walker: { health: 130, speed: 3.6, range: 24, sight: 80, shootEvery: 1.5, boltDamage: 8, boltSpeed: 34, radius: 0.9, score: 100 },
     // A flying drone: weaker, but faster.
+    // The boss ship: comes every 5th wave, flies around you and fires many lasers at once.
+    boss:   { name: "ROBOT DREADNOUGHT", health: 3000, more: 1500, speed: 11, hover: 24, orbit: 36, sight: 9999, range: 9999,
+              shootEvery: 2.6, angryEvery: 1.6, boltDamage: 9, boltSpeed: 36, radius: 5.5, centerY: 0, score: 2500 },
     drone:  { health: 60,  speed: 6.5, range: 28, sight: 90, shootEvery: 1.1, boltDamage: 5, boltSpeed: 40, radius: 0.7, score: 75, hover: 3.2 }
   },
   waves: {
     first: 3, more: 2,                 // wave 1 has 3 robots, then 2 more each wave
     dronesFrom: 2,                     // drones come from wave 2
+    bossEvery: 5,                      // the boss ship comes every 5th wave
     gap: 5,                            // seconds between waves
     near: 55, far: 85                  // how far from the player robots appear
   },

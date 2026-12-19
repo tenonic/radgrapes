@@ -14,3 +14,4 @@ Instructions for the game, recorded in the order they were given.
 - Make the player look more realistic. Done: a cloth suit with armor plates, a helmet with a gold visor, a backpack with air tanks, and arms that really hold the gun.
 - New guns to pick up from robots, with P. Broken robots sometimes drop a gun: Pulse Rifle, Storm SMG, Scatter Blaster, Rail Lance or Nova Launcher. You can carry 3 (switch with 1, 2, 3 or the mouse wheel). Pause is now Esc.
 - A spaceship you can get into and fly around, shooting robots. Press E near it to get in and E again to get out.
+- A boss robot spaceship (the Robot Dreadnought) that flies and shoots many lasers at once. It comes every 5th wave (5, 10, 15...), with a health bar at the top. Its glowing red core underneath is its weak spot. Each boss is tougher than the last, and it drops prizes when destroyed.

@@ -23,7 +23,7 @@
   // ---- What the game tells the screen ----
   const hooks = {
     sound(name, at) {
-      if (at && at.distanceTo(game.player.pos) > 70) return;        // too far away to hear
+      if (at && at.distanceTo(game.player.pos) > (name.startsWith("boss") ? 200 : 70)) return;        // too far away to hear
       Sound.play(name);
     },
     number(at, text, kind) {
@@ -174,6 +174,9 @@
     $("wave").textContent = "WAVE " + Math.max(1, game.wave);
     $("left").textContent = "ROBOTS LEFT: " + (game.robots.length + (game.toSpawn || 0));
     $("score").textContent = "SCORE " + game.score;
+    const boss = game.robots.find((r) => r.kind === "boss");
+    $("bossbar").classList.toggle("hidden", !boss);
+    if (boss) { $("bossName").textContent = boss.def.name; $("bossFill").style.width = Math.max(0, boss.health / boss.maxHealth * 100) + "%"; }
     $("cross").className = p.aimT > 0.5 ? "aim" : "";
     if ((bannerTimer -= dt) <= 0) $("banner").classList.remove("show");
     if ((hitTimer -= dt) <= 0) $("hitmark").className = "";

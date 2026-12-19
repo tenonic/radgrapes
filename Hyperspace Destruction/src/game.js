@@ -78,18 +78,86 @@ function createGame(scene, camera, world, hooks) {
       x = player.pos.x + Math.cos(a) * d; z = player.pos.z + Math.sin(a) * d;
       tries++;
     } while ((Math.hypot(x, z) > CFG.world.edge - 15 || world.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 2)) && tries < 40);
-    const model = kind === "drone" ? makeDrone() : makeWalker();
+    const model = kind === "boss" ? makeBoss() : kind === "drone" ? makeDrone() : makeWalker();
     const r = {
       kind, def, model, pos: new THREE.Vector3(x, heightAt(x, z) + (def.hover || 0), z), yaw: 0,
       health: def.health, shootTimer: 1 + rand() * def.shootEvery, seed: rand() * 100, alert: false, flash: 0,
       wander: new THREE.Vector3(x + (rand() - 0.5) * 40, 0, z + (rand() - 0.5) * 40), step: 0
     };
+    if (kind === "boss") {
+      g.bosses = (g.bosses || 0) + 1;
+      r.health = r.maxHealth = def.health + def.more * (g.bosses - 1);    // each boss is tougher
+      r.orbit = rand() * Math.PI * 2; r.alert = true; r.pending = []; r.attack = 0; r.shootTimer = 3;
+      hooks.banner("WARNING: " + def.name + "!");
+      hooks.sound("bossAlarm");
+    }
     model.root.userData.robot = r;
     model.root.position.copy(r.pos);
     scene.add(model.root);
     g.robots.push(r);
     burst(r.pos.clone().setY(r.pos.y + 1), 25, 0xff4030, 5, 3);       // they teleport in
   }
+  // ---- The boss ship ----
+  // It circles around you high up, turns to face you, and fires many lasers at once.
+  // Its glowing red core underneath is its weak spot.
+  function updateBoss(r, dt) {
+    const def = r.def, angry = r.health < r.maxHealth / 2;
+    r.orbit += dt * (angry ? 0.32 : 0.22);
+    const goal = new THREE.Vector3(player.pos.x + Math.cos(r.orbit) * def.orbit, 0, player.pos.z + Math.sin(r.orbit) * def.orbit);
+    goal.y = Math.max(heightAt(goal.x, goal.z), heightAt(r.pos.x, r.pos.z)) + def.hover + Math.sin(g.time * 0.7) * 3;
+    if (player.inShip) goal.y = Math.max(goal.y, player.pos.y + 6);
+    const step = goal.sub(r.pos), len = step.length();
+    if (len > 0.01) r.pos.addScaledVector(step, Math.min(1, def.speed * dt / len));
+    const d = Math.hypot(r.pos.x, r.pos.z), edge = CFG.world.edge;
+    if (d > edge) { r.pos.x *= edge / d; r.pos.z *= edge / d; }
+    const dx = player.pos.x - r.pos.x, dz = player.pos.z - r.pos.z;
+    let turn = Math.atan2(-dx, -dz) - r.yaw;
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    r.yaw += turn * Math.min(1, dt * 1.5);
+    r.model.root.position.copy(r.pos);
+    r.model.root.rotation.set(0, r.yaw, -turn * 0.3);
+    animateBoss(r.model, g.time, Math.max(0, 1 - r.shootTimer / 0.8));
+    // Attacks.
+    for (const p of [...r.pending]) if (g.time >= p.at) { r.pending.splice(r.pending.indexOf(p), 1); p.fn(); }
+    if (player.health > 0 && (r.shootTimer -= dt) <= 0) {
+      r.shootTimer = angry ? def.angryEvery : def.shootEvery;
+      bossAttack(r, angry);
+    }
+    if (r.flash > 0) r.flash -= dt;
+    const glow = Math.max(0, r.flash) * 4;
+    for (const m of r.model.mats) m.emissive.setRGB(glow, glow * 0.9, glow * 0.8);
+  }
+  const target = () => player.pos.clone().setY(player.pos.y + (player.inShip ? 0 : 1.1));
+  function bossShot(from, at, r, size = 1.6) {
+    fireBolt(from, at.clone().sub(from).normalize().multiplyScalar(r.def.boltSpeed), r.def.boltDamage, size);
+  }
+  function bossAttack(r, angry) {
+    r.model.root.updateMatrixWorld(true);
+    const guns = r.model.muzzles.map(worldPoint), kind = r.attack++ % 4;
+    hooks.sound("bossShot", r.pos);
+    if (kind === 0 || kind === 2) {
+      // A fan: every cannon fires at once, spread out sideways so you have to move.
+      const aim = target(), side = new THREE.Vector3(-(aim.z - r.pos.z), 0, aim.x - r.pos.x).normalize();
+      guns.forEach((from, i) => bossShot(from, aim.clone().addScaledVector(side, (i - (guns.length - 1) / 2) * 2.4), r));
+    } else if (kind === 1) {
+      // A barrage: 3 quick rounds from all cannons, straight at you.
+      for (let k = 0; k < (angry ? 4 : 3); k++) r.pending.push({ at: g.time + k * 0.3, fn: () => {
+        r.model.root.updateMatrixWorld(true);
+        r.model.muzzles.forEach((m) => bossShot(worldPoint(m), target().add(new THREE.Vector3((rand() - 0.5) * 3, (rand() - 0.5) * 1.5, (rand() - 0.5) * 3)), r, 1.3));
+        hooks.sound("bossShot", r.pos);
+      } });
+    } else {
+      // A ring: lasers spray out all around from the core, aimed down at the ground.
+      const core = worldPoint(r.model.core), n = angry ? 28 : 20;
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2 + rand() * 0.1, dir = new THREE.Vector3(Math.cos(a), -0.55, Math.sin(a)).normalize();
+        fireBolt(core, dir.multiplyScalar(r.def.boltSpeed * 0.8), r.def.boltDamage, 2);
+      }
+      // ...and one aimed right at you.
+      bossShot(core, target(), r, 2.2);
+    }
+  }
+
   function pushOut(pos, radius) {
     for (const o of world.obstacles) {
       const dx = pos.x - o.x, dz = pos.z - o.z, d = Math.hypot(dx, dz), min = o.r + radius;
@@ -99,6 +167,7 @@ function createGame(scene, camera, world, hooks) {
     if (d > edge) { pos.x *= edge / d; pos.z *= edge / d; }
   }
   function updateRobot(r, dt) {
+    if (r.kind === "boss") return updateBoss(r, dt);
     const def = r.def, dx = player.pos.x - r.pos.x, dz = player.pos.z - r.pos.z, dist = Math.hypot(dx, dz);
     if (dist < def.sight || r.health < def.health) r.alert = true;
     const move = new THREE.Vector3();
@@ -152,9 +221,10 @@ function createGame(scene, camera, world, hooks) {
   const haloGeo = new THREE.CapsuleGeometry(0.16, 0.6, 4, 8);
   haloGeo.rotateX(Math.PI / 2);
   const haloMat = new THREE.MeshBasicMaterial({ color: 0xff2010, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
-  function fireBolt(from, v, damage) {
+  function fireBolt(from, v, damage, size = 1) {
     const m = new THREE.Mesh(boltGeo, boltMat);
     m.add(new THREE.Mesh(haloGeo, haloMat));
+    m.scale.setScalar(size);
     m.position.copy(from);
     m.lookAt(tmp.copy(from).add(v));
     scene.add(m);
@@ -173,9 +243,17 @@ function createGame(scene, camera, world, hooks) {
     g.robots.splice(g.robots.indexOf(r), 1);
     g.score += r.def.score;
     g.kills++;
-    const center = r.pos.clone().setY(r.pos.y + (r.kind === "drone" ? 0 : 1.5));
-    explosion(center, r.kind === "drone" ? 0.7 : 1);
+    const center = r.pos.clone().setY(r.pos.y + (r.def.centerY ?? 1.5));
+    explosion(center, r.kind === "boss" ? 3 : r.kind === "drone" ? 0.7 : 1);
     hooks.sound("explode");
+    if (r.kind === "boss") {                       // a huge blast, and lots of prizes
+      for (let i = 0; i < 4; i++) explosion(center.clone().add(new THREE.Vector3((rand() - 0.5) * 9, (rand() - 0.5) * 3, (rand() - 0.5) * 9)), 1.6);
+      hooks.banner(r.def.name + " DESTROYED!");
+      hooks.sound("bossDown");
+      for (const [type, dx] of [["rail", -3], ["nova", 3]]) dropGun(r.pos.clone().add(new THREE.Vector3(dx, 0, 0)), type);
+      dropPickup(r.pos.clone().add(new THREE.Vector3(0, 0, 2.5)), "health");
+      dropPickup(r.pos.clone().add(new THREE.Vector3(0, 0, -2.5)), "shield");
+    }
     // It breaks into its parts, which fly apart and bounce on the ground.
     r.model.root.updateMatrixWorld(true);
     const parts = [];
@@ -186,7 +264,8 @@ function createGame(scene, camera, world, hooks) {
       g.pieces.push({ m, v: away.multiplyScalar(4 + rand() * 6).add(new THREE.Vector3(0, 4 + rand() * 5, 0)), spin: new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(12), life: 2.5 + rand() * 1.5 });
     }
     scene.remove(r.model.root);
-    if (rand() < CFG.drops.gunChance) {
+    if (r.kind === "boss") { /* prizes already dropped */ }
+    else if (rand() < CFG.drops.gunChance) {
       const kinds = ["storm", "scatter", "rail", "nova", "pulse"], weights = [3, 3, 2, 1.5, 1];
       let pick = rand() * weights.reduce((a, b) => a + b), k = 0;
       while ((pick -= weights[k]) > 0) k++;
@@ -353,7 +432,7 @@ function createGame(scene, camera, world, hooks) {
     explosion(at, 1.3);
     hooks.sound("explode");
     for (const r of [...g.robots]) {
-      const c = r.pos.clone().setY(r.pos.y + (r.kind === "drone" ? 0 : 1.4)), d = c.distanceTo(at);
+      const c = r.pos.clone().setY(r.pos.y + (r.def.centerY ?? 1.4)), d = c.distanceTo(at);
       if (d < R + r.def.radius) hurtRobot(r, rk.gun.damage * (1 - Math.min(1, d / (R + r.def.radius)) * 0.6), false, c);
     }
     scene.remove(rk.m);
@@ -367,7 +446,7 @@ function createGame(scene, camera, world, hooks) {
       burst(p.clone(), 2, 0xffb070, 1.2, 0.5);                       // smoke trail
       const touch = rk.life <= 0 || p.y < heightAt(p.x, p.z) ||
         world.obstacles.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r * 0.9 && p.y < o.top) ||
-        g.robots.some((r) => tmp.copy(r.pos).setY(r.pos.y + (r.kind === "drone" ? 0 : 1.4)).distanceTo(p) < r.def.radius + 0.5);
+        g.robots.some((r) => tmp.copy(r.pos).setY(r.pos.y + (r.def.centerY ?? 1.4)).distanceTo(p) < r.def.radius + 0.5);
       if (touch) blowUp(rk);
     }
   }
@@ -607,13 +686,15 @@ function createGame(scene, camera, world, hooks) {
         g.spawnTimer = 0.8;
         g.toSpawn--;
         const n = g.spawned++;
-        spawnRobot(g.wave >= CFG.waves.dronesFrom && n % 3 === 2 ? "drone" : "walker");
+        const bossWave = g.wave % CFG.waves.bossEvery === 0;
+        spawnRobot(bossWave && n === 0 ? "boss" : g.wave >= CFG.waves.dronesFrom && n % 3 === 2 ? "drone" : "walker");
       }
       return;
     }
     if ((g.waveTimer -= dt) > 0) return;
     g.wave++;
     g.toSpawn = CFG.waves.first + CFG.waves.more * (g.wave - 1);
+    if (g.wave % CFG.waves.bossEvery === 0) g.toSpawn = Math.ceil(g.toSpawn / 2) + 1;   // the boss, with fewer helpers
     g.spawned = 0;
     g.spawnTimer = 0;
     hooks.banner("WAVE " + g.wave);

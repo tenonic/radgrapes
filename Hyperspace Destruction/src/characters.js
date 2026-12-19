@@ -433,3 +433,58 @@ function makeShip() {
   dimReflections(root, 0.6);
   return { root, flames, legs, muzzles, pilot };
 }
+
+// The boss: a huge robot battleship. A wide armored saucer with orange hazard bands, a command tower
+// with a red eye, four cannon pods (two barrels each), red engines, and a glowing red core underneath (its weak spot).
+function makeBoss() {
+  const metal = MAT.gunmetal(), dark = MAT.dark(), hazard = MAT.hazard(), red = MAT.glow(0xff2a1a), core = MAT.glow(0xff3a1a);
+  const root = new THREE.Group(), P = (geo, mat, x, y, z, parent = root) => part(geo, mat, x, y, z, parent);
+  P(latheGeo([[-0.9, 0.001], [-0.8, 2.4], [-0.35, 4.1], [0, 4.5], [0.3, 4.1], [0.8, 2.6], [1.3, 0.001]], 40), metal, 0, 0, 0).scale.set(1, 1, 1.25);
+  const band = P(new THREE.TorusGeometry(4.45, 0.18, 10, 48), hazard, 0, 0, 0);
+  band.rotation.x = Math.PI / 2; band.scale.set(1, 1.25, 1);
+  for (let i = 0; i < 12; i++) {                                // armor plates around the top
+    const a = i / 12 * Math.PI * 2, plate = P(roundBox(1.4, 0.25, 0.9, 0.08), dark, Math.cos(a) * 2.6, 0.62, Math.sin(a) * 2.6 * 1.25);
+    plate.rotation.y = -a;
+  }
+  // Command tower with a red eye.
+  const tower = P(latheGeo([[0, 1.7], [0.5, 1.5], [1.2, 1.0], [1.5, 0.001]], 24), metal, 0, 1.1, 0.6);
+  const eye = P(roundBox(1.6, 0.22, 0.2, 0.06), red, 0, 1.75, -0.65);
+  eye.rotation.x = -0.35;
+  P(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 8), dark, 0.5, 3.0, 0.9);
+  P(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 8), dark, -0.5, 2.8, 1.0);
+  // The core underneath: hit it for extra damage.
+  const coreJoint = joint(0, -1.25, 0, root);
+  const coreBall = P(new THREE.SphereGeometry(0.95, 24, 16), core, 0, 0, 0, coreJoint);
+  coreBall.name = "head";
+  const cage = P(new THREE.TorusGeometry(1.05, 0.12, 8, 32), dark, 0, 0.1, 0, coreJoint);
+  cage.rotation.x = Math.PI / 2;
+  // Four cannon pods with two barrels each.
+  const muzzles = [];
+  for (const [x, z] of [[-4.6, -1.6], [4.6, -1.6], [-3.4, 3.4], [3.4, 3.4]]) {
+    P(roundBox(1.3, 0.9, 2.4, 0.2), dark, x, -0.2, z);
+    P(roundBox(1.35, 0.15, 2.0, 0.05), hazard, x, 0.2, z);
+    for (const s of [-1, 1]) {
+      const barrel = P(new THREE.CylinderGeometry(0.13, 0.16, 1.8, 12), metal, x + s * 0.32, -0.3, z - 1.9);
+      barrel.rotation.x = Math.PI / 2;
+      P(new THREE.CylinderGeometry(0.1, 0.1, 0.1, 12), red, x + s * 0.32, -0.3, z - 2.82).rotation.x = Math.PI / 2;
+      muzzles.push(joint(x + s * 0.32, -0.3, z - 2.95, root));
+    }
+  }
+  // Engines at the back.
+  for (const x of [-1.6, 0, 1.6]) {
+    const e = P(new THREE.CylinderGeometry(0.55, 0.65, 1.2, 18), dark, x, 0, 5.4);
+    e.rotation.x = Math.PI / 2;
+    P(new THREE.CircleGeometry(0.5, 18), red, x, 0, 6.01);
+  }
+  // A ring of red lights underneath that spins.
+  const lights = joint(0, -0.75, 0, root);
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; P(new THREE.SphereGeometry(0.14, 8, 6), red, Math.cos(a) * 3.2, 0, Math.sin(a) * 3.2 * 1.25, lights); }
+  return { root, muzzles, core: coreJoint, coreMat: core, eyeMat: red, lights, mats: [metal, dark, hazard] };
+}
+// `charge` (0 to 1) makes the core glow brighter just before it attacks.
+function animateBoss(m, t, charge) {
+  m.lights.rotation.y = t * 0.8;
+  m.core.rotation.y = t * 2;
+  m.coreMat.emissiveIntensity = 1.6 + Math.sin(t * 6) * 0.3 + charge * 4;
+  m.core.scale.setScalar(1 + charge * 0.15);
+}
