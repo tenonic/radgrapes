@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hyperspace Destruction</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: "Avenir Next", "Segoe UI", Arial, sans-serif; color: #fff; user-select: none; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .hidden { display: none !important; }
+
+  /* Menus */
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+            background: radial-gradient(ellipse at center, rgba(10,8,30,0.25), rgba(5,3,15,0.75)); text-align: center; }
+  .title { font-size: clamp(38px, 7vw, 92px); font-weight: 900; letter-spacing: 0.06em; line-height: 0.95; font-style: italic;
+           background: linear-gradient(180deg, #fff 0%, #9ff3ff 45%, #3a7dff 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+           filter: drop-shadow(0 0 18px rgba(80,180,255,0.6)) drop-shadow(0 4px 0 rgba(0,0,0,0.5)); }
+  .title span { display: block; font-size: 0.62em; background: linear-gradient(180deg, #ffe7a0, #ff8a2a 60%, #ff3d2a); -webkit-background-clip: text; background-clip: text; }
+  .sub { font-size: 18px; color: #cfe8ff; opacity: 0.9; max-width: 620px; }
+  button { font: inherit; font-weight: 800; font-size: 22px; letter-spacing: 0.08em; padding: 14px 46px; border: none; border-radius: 10px; cursor: pointer;
+           color: #10203a; background: linear-gradient(180deg, #ffe680, #ffb020); box-shadow: 0 5px 0 #a86a00, 0 0 24px rgba(255,190,60,0.5); }
+  button:hover { filter: brightness(1.1); }
+  button:active { transform: translateY(3px); box-shadow: 0 2px 0 #a86a00; }
+  button.small { font-size: 14px; padding: 8px 20px; color: #fff; background: rgba(255,255,255,0.14); box-shadow: none; }
+  .keys { display: grid; grid-template-columns: auto auto; gap: 4px 18px; font-size: 15px; color: #dfefff; background: rgba(0,0,0,0.35); padding: 14px 22px; border-radius: 10px; text-align: left; }
+  .keys b { color: #ffd257; }
+  .stats { font-size: 22px; line-height: 1.6; }
+  .stats b { color: #ffd257; }
+
+  /* HUD */
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #cross { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; transform: translate(-50%, -50%); transition: width 0.1s, height 0.1s; }
+  #cross::before, #cross::after { content: ""; position: absolute; background: #fff; box-shadow: 0 0 3px #000; }
+  #cross::before { left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px;
+                   -webkit-mask: linear-gradient(#000 0 35%, transparent 35% 65%, #000 65%); mask: linear-gradient(#000 0 35%, transparent 35% 65%, #000 65%); }
+  #cross::after { top: 50%; left: 0; right: 0; height: 2px; margin-top: -1px;
+                  -webkit-mask: linear-gradient(90deg, #000 0 35%, transparent 35% 65%, #000 65%); mask: linear-gradient(90deg, #000 0 35%, transparent 35% 65%, #000 65%); }
+  #cross.aim { width: 16px; height: 16px; }
+  #hitmark { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; transform: translate(-50%, -50%) rotate(45deg); opacity: 0; }
+  #hitmark::before, #hitmark::after { content: ""; position: absolute; background: #fff; }
+  #hitmark::before { left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; -webkit-mask: linear-gradient(#000 0 30%, transparent 30% 70%, #000 70%); mask: linear-gradient(#000 0 30%, transparent 30% 70%, #000 70%); }
+  #hitmark::after { top: 50%; left: 0; right: 0; height: 2px; margin-top: -1px; -webkit-mask: linear-gradient(90deg, #000 0 30%, transparent 30% 70%, #000 70%); mask: linear-gradient(90deg, #000 0 30%, transparent 30% 70%, #000 70%); }
+  #hitmark.show { opacity: 1; }
+  #hitmark.crit::before, #hitmark.crit::after { background: #ffd23a; }
+
+  .bars { position: absolute; left: 28px; bottom: 28px; width: 300px; display: flex; flex-direction: column; gap: 8px; }
+  .bar { position: relative; height: 22px; background: rgba(0,0,0,0.45); border-radius: 4px; overflow: hidden; transform: skewX(-12deg); border: 1px solid rgba(255,255,255,0.15); }
+  .fill { position: absolute; inset: 0 auto 0 0; transition: width 0.15s; }
+  #shieldFill { background: linear-gradient(180deg, #8fd8ff, #2a86ff); box-shadow: 0 0 12px #2a86ff; }
+  #healthFill { background: linear-gradient(180deg, #9dff9a, #22c04a); box-shadow: 0 0 12px #22c04a; }
+  .bar span { position: absolute; left: 10px; top: 1px; font-weight: 800; font-size: 15px; transform: skewX(12deg); text-shadow: 0 1px 2px #000; }
+  #ammo { position: absolute; right: 30px; bottom: 30px; font-size: 34px; font-weight: 900; text-shadow: 0 2px 4px #000; }
+  #ammo.low { color: #ff8a5a; }
+  .top { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 26px; font-weight: 800; font-size: 18px;
+         background: rgba(0,0,0,0.35); padding: 8px 20px; border-radius: 8px; text-shadow: 0 1px 2px #000; }
+  #wave { color: #ffd257; }
+  #banner { position: absolute; top: 24%; left: 0; right: 0; text-align: center; font-size: 56px; font-weight: 900; font-style: italic; letter-spacing: 0.06em;
+            color: #fff; text-shadow: 0 0 20px #3a9dff, 0 4px 0 #000; opacity: 0; transform: scale(0.8); transition: opacity 0.25s, transform 0.25s; }
+  #banner.show { opacity: 1; transform: scale(1); }
+  #hurt { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 140px 30px rgba(255,30,20,0.85); }
+  #hurt.shield { box-shadow: inset 0 0 140px 30px rgba(40,140,255,0.8); }
+  #numbers { position: absolute; inset: 0; }
+  .num { position: absolute; transform: translate(-50%, -50%); font-weight: 900; font-size: 22px; text-shadow: 0 2px 2px #000; animation: rise 0.9s ease-out forwards; }
+  .num.crit { color: #ffd23a; font-size: 28px; }
+  .num.health { color: #6dff8a; }
+  .num.shield { color: #6dc4ff; }
+  @keyframes rise { from { opacity: 1; margin-top: 0; } to { opacity: 0; margin-top: -50px; } }
+  .help { position: absolute; right: 30px; top: 20px; font-size: 13px; opacity: 0.7; text-align: right; text-shadow: 0 1px 2px #000; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="hurt"></div>
+  <div id="numbers"></div>
+  <div class="top"><div id="wave">WAVE 1</div><div id="left">ROBOTS LEFT: 0</div><div id="score">SCORE 0</div></div>
+  <div class="help">P = pause</div>
+  <div id="cross"></div>
+  <div id="hitmark"></div>
+  <div id="banner"></div>
+  <div class="bars">
+    <div class="bar"><div class="fill" id="shieldFill"></div><span>SHIELD <b id="shieldNum">0</b></span></div>
+    <div class="bar"><div class="fill" id="healthFill"></div><span>HEALTH <b id="healthNum">100</b></span></div>
+  </div>
+  <div id="ammo">30 / 30</div>
+</div>
+
+<div id="menu" class="screen">
+  <div class="title">HYPERSPACE<span>DESTRUCTION</span></div>
+  <div class="sub">You land on the alien planet Kessara-9. Robot invaders are coming in waves. Stop them!</div>
+  <button id="playBtn">PLAY</button>
+  <div class="keys">
+    <b>W A S D</b><span>move</span>
+    <b>Shift</b><span>sprint</span>
+    <b>Space</b><span>jump</span>
+    <b>Mouse</b><span>look around</span>
+    <b>Left click</b><span>shoot</span>
+    <b>Right click</b><span>aim</span>
+    <b>R</b><span>reload</span>
+    <b>P / Esc</b><span>pause</span>
+  </div>
+  <button id="soundBtn" class="small">SOUND: ON</button>
+</div>
+
+<div id="pause" class="screen hidden">
+  <div class="title" style="font-size:64px">PAUSED</div>
+  <button id="resumeBtn">RESUME</button>
+</div>
+
+<div id="over" class="screen hidden">
+  <div class="title" style="font-size:72px">YOU'RE OUT!</div>
+  <div class="stats">Wave reached: <b id="overWave">1</b><br>Robots broken: <b id="overKills">0</b><br>Score: <b id="overScore">0</b></div>
+  <button id="againBtn">PLAY AGAIN</button>
+</div>
+
+<script src="lib/three.min.js"></script>
+<script src="src/config.js"></script>
+<script src="src/world.js"></script>
+<script src="src/characters.js"></script>
+<script src="src/sounds.js"></script>
+<script src="src/game.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
