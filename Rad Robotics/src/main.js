@@ -56,6 +56,8 @@ function saveShooters() {
 // Back from last time.
 for (const k of saved.owned) if (SHOOTERS[k] && !OWNED.includes(k)) OWNED.push(k);
 if (saved.team.length) SHOOTER_ORDER.splice(0, SHOOTER_ORDER.length, ...saved.team.filter((k) => OWNED.includes(k)));
+// Empty spots in the team (like after the RADGRAPES shooters are gone) fill up again with shooters the player has.
+for (const k of OWNED) if (SHOOTER_ORDER.length < TEAM_SIZE && !SHOOTER_ORDER.includes(k)) SHOOTER_ORDER.push(k);
 bestWave = saved.bestWave || 0;
 
 // ---- The campaign: levels open one by one ----

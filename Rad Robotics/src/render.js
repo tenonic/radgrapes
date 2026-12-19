@@ -636,7 +636,30 @@ function createRenderer(canvas) {
     c.restore();
   }
 
-  function flash(amount) { if (amount > 0) c.filter = "brightness(1.6)"; }
+  // Draws a character with a color washed over it: lighter when it's hit, grayer when it can't shoot.
+  // (Canvas filters did this before, but they were very slow: the game lagged and could go black.)
+  // It's drawn on a small canvas of its own first, so the color only covers the character.
+  let TINT_HALF = 0;
+  const tintCanvas = document.createElement("canvas"), tc = tintCanvas.getContext("2d");
+  function tinted(color, draw) {
+    if (!color) return draw(c);
+    const m = c.getTransform(), need = Math.ceil(260 * Math.hypot(m.a, m.b));    // big enough for the biggest boss
+    if (need > TINT_HALF) { TINT_HALF = need; tintCanvas.width = tintCanvas.height = need * 2; }
+    tc.setTransform(1, 0, 0, 1, 0, 0);
+    tc.globalCompositeOperation = "source-over";
+    tc.clearRect(0, 0, TINT_HALF * 2, TINT_HALF * 2);
+    tc.setTransform(m.a, m.b, m.c, m.d, TINT_HALF, TINT_HALF);
+    draw(tc);
+    tc.setTransform(1, 0, 0, 1, 0, 0);
+    tc.globalCompositeOperation = "source-atop";       // only where the character is
+    tc.fillStyle = color;
+    tc.fillRect(0, 0, TINT_HALF * 2, TINT_HALF * 2);
+    c.save();
+    c.setTransform(1, 0, 0, 1, m.e - TINT_HALF, m.f - TINT_HALF);
+    c.drawImage(tintCanvas, 0, 0);
+    c.restore();
+  }
+  const HIT = "rgba(255,255,255,0.4)", STUNNED = "rgba(110,115,130,0.55)";
 
   function drawBoard(game, ui) {
     const k = CELL / 100;
@@ -695,10 +718,7 @@ function createRenderer(canvas) {
         const grow = Math.min(1, 0.6 + s.age * 3);
         const blocked = s.kind === "boxer" && game.shooters.some((o) => o.row === row && o.col > s.col && o.col + 0.5 < s.col + 0.5 + s.reachTo);
         at(s.col + 0.5, row + 0.5, k * 0.95 * grow, () => {
-          flash(s.hurt);
-          if (s.stun > 0) c.filter = "grayscale(0.8)";
-          drawShooter(c, s.kind, s, blocked);
-          c.filter = "none";
+          tinted(s.stun > 0 ? STUNNED : s.hurt > 0 ? HIT : null, (ctx) => drawShooter(ctx, s.kind, s, blocked));
           if (s.stun > 0) ({ web: drawWebbed, ice: drawIced, ink: drawInked, bubble: drawBubbled, lag: drawLag, pudding: drawPuddinged, void: drawVoided }[s.stunLook] || drawDizzy)(c, ui.time);
         });
         const left = s.health / SHOOTERS[s.kind].health;
@@ -714,7 +734,7 @@ function createRenderer(canvas) {
         if (r.kind === "jumper") high += 0.1;                                // standing on its springs
         // Bigger and smaller robots keep their feet on the ground. The newer ones are drawn as a basic or tough robot of the arena.
         at(r.x, row + 0.53 - high - (size - 1) * 0.42, k * 0.95 * size, () => {
-          flash(r.hurt); (ROBOT_ART[r.look || game.arena.look] || drawRobot)(c, r.def.base || r.kind, r); c.filter = "none";
+          tinted(r.hurt > 0 ? HIT : null, (ctx) => (ROBOT_ART[r.look || game.arena.look] || drawRobot)(ctx, r.def.base || r.kind, r));
           drawRobotExtras(c, r, ui.time);
           if (r.stuck > 0) { c.scale(0.8, 0.8); drawWebbed(c); }
         });
@@ -729,7 +749,7 @@ function createRenderer(canvas) {
       at(m.x + shake, y, k, () => {
         if (blowsUp) c.rotate((2 - b.dying) * 0.12);
         if (vanish < 1) { c.globalAlpha = vanish; c.scale(vanish * vanish, 1 + (1 - vanish) * 0.6); }
-        flash(b.hurt); BOSS_ART[b.def.kind](c, b);
+        tinted(b.hurt > 0 ? HIT : null, (ctx) => BOSS_ART[b.def.kind](ctx, b));
         c.globalAlpha = 1;
       });
     }

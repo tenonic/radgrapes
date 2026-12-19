@@ -194,5 +194,7 @@ Instructions for the game, recorded in the order they were given.
 - On the Robot Factory win screen, after 6 seconds, "CODE: SUPERNOVA" glitches (scrambles, splits into colors, with a glitchy sound) into "CODE: GASTER".
 - Typing "RADGRAPES" as the secret code opens every level and every boss (in Play, Boss Fight and Endless). It isn't saved: reloading the page (like Cmd-Shift-R) locks them again. Gaster stays secret (only his own code brings him).
 - RADGRAPES also gives every shooter. They aren't saved: reloading the page (Cmd-Shift-R) takes the cheat shooters away. Shooters really won are still saved (and winning one that the cheat gave makes it really won).
+- Fix: when the star boss attacked (its flash), the game lagged and could go black. The gray look of stunned shooters and the white flash of hit characters were drawn with slow canvas filters; now they're drawn a fast way.
+- Fix: after the RADGRAPES shooters were gone, the team could have empty spots (Lid, Basic and Double missing). Empty team spots now fill up again with shooters the player has.
 - Boss music: "Full Power", an original song, 190 BPM. It plays higher and with faster drums when the boss is angry.
 - Music (`src/music.js`): "Bolts and Bounces", an original song. D minor, 168 BPM, fast, bouncy and goofy: oom-pah tuba, marimba, a toy-like lead, robot bleeps and slide whistles. It starts again with each level, waits while paused, stops on a win or loss, and gets extra drums during the big wave. M turns music and sounds off.
