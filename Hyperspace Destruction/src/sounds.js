@@ -61,6 +61,8 @@ const Sound = (() => {
     treeCrash() { noise(0.35, 0.25, "bandpass", 2200, 500); tone("triangle", 180, 70, 0.25, 0.12); },
     coin() { tone("square", 988, 988, 0.06, 0.06); tone("square", 1319, 1319, 0.18, 0.06, 0.06); },
     buy() { [523, 659, 784, 1046].forEach((f, i) => tone("triangle", f, f, 0.15, 0.12, i * 0.07)); },
+    alienShot() { tone("sine", 1400, 500, 0.12, 0.07); tone("triangle", 2100, 900, 0.1, 0.04, 0.02); },
+    alienWarp() { tone("sine", 300, 2400, 0.35, 0.15); tone("triangle", 600, 3600, 0.3, 0.06, 0.05); noise(0.3, 0.08, "highpass", 3000, 8000); },
     swap() { noise(0.08, 0.15, "bandpass", 1500, 800); tone("square", 500, 500, 0.03, 0.05, 0.08); },
     enemyShot() { tone("square", 520, 140, 0.18, 0.05); },
     hit() { tone("triangle", 1800, 1500, 0.05, 0.1); },

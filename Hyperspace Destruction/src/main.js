@@ -275,7 +275,7 @@
   function finishHud(dt) {
     const p = game.player;
     $("wave").textContent = "WAVE " + Math.max(1, game.wave);
-    $("left").textContent = "ROBOTS LEFT: " + (game.robots.length + (game.toSpawn || 0));
+    $("left").textContent = PLANET.enemyWord + " LEFT: " + (game.robots.length + (game.toSpawn || 0));
     $("score").textContent = "SCORE " + game.score;
     const boss = game.robots.find((r) => r.isBoss);
     $("coins").textContent = "COINS " + save.coins;

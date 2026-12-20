@@ -18,7 +18,7 @@ const CFG = {
       sand: 0xc07a4e, dust: 0xd9a074, rock: 0x5e4036, grain: [1, 0.97, 0.94], rockColor: 0xd8b8a8, rockTint: [1.05, 0.86, 0.76],
       crystals: [0x4ff2e6, 0xb46bff, 0x7dffb0], crystalCount: 60, crystalSize: 1, stalk: 0x3d5a3a, bulbs: [0xff6ad5, 0xffb347, 0x6affd2],
       giant: { bands: [150, 110, 90], shade: [90, 70, 60], ring: true }, moons: [[-900, 300, -700, 28, 0xcfc8c0], [-300, 650, -1200, 16, 0xb8c8d8]],
-      snow: false, aurora: false
+      snow: false, aurora: false, enemyWord: "ROBOTS"
     },
     glacius: {
       name: "Glacius-7", about: "Frozen hills, ice spires, snow and an aurora",
@@ -28,7 +28,8 @@ const CFG = {
       sand: 0xdfe8f2, dust: 0xf4f8ff, rock: 0x4a586c, grain: [0.96, 0.98, 1], rockColor: 0xb8c8dc, rockTint: [0.8, 0.9, 1.05],
       crystals: [0x7fe0ff, 0xa8f0ff, 0x6aa8ff], crystalCount: 110, crystalSize: 2.2, stalk: 0x2c4a5a, bulbs: [0x8affff, 0xc8a8ff, 0x6affd2],
       giant: { bands: [120, 150, 190], shade: [70, 80, 60], ring: false }, moons: [[900, 380, -900, 40, 0xe6eef8], [-700, 520, -1100, 20, 0xc8d4e8]],
-      snow: true, aurora: true
+      snow: true, aurora: true,
+      enemies: { walker: "alien", drone: "ufo" }, enemyWord: "ALIENS"     // aliens instead of robots here
     }
   },
   player: {
@@ -56,7 +57,7 @@ const CFG = {
   slots: 3,
 
   // The shop. Coins come from breaking robots (and are saved). Prices are in coins.
-  coins: { walker: 20, drone: 15, boss: 400 },
+  coins: { walker: 20, drone: 15, alien: 20, ufo: 15, boss: 400 },
   shopGuns: { storm: 150, scatter: 250, rail: 400, ion: 550, nova: 650, arc: 900 },   // bought guns can go in your starting 3
   // Skins: colors for the suit cloth, armor plates, trim, visor and lights.
   skins: {
@@ -87,6 +88,10 @@ const CFG = {
     // The wave 20 boss is a giant flying tree that shoots mini trees.
     tree:   { name: "THE ELDER TREE", health: 16000, more: 0, speed: 8, hover: 20, orbit: 34, sight: 9999, range: 9999,
               shootEvery: 2.4, angryEvery: 1.5, boltDamage: 14, boltSpeed: 26, radius: 8, centerY: 6, score: 6000 },
+    // Glacius-7's aliens: the same speed and aim as the robots, just a different look (and blue shots).
+    alien:  { health: 130, speed: 3.6, range: 24, sight: 80, shootEvery: 1.5, boltDamage: 8, boltSpeed: 34, radius: 0.9, score: 100, alien: true, centerY: 1.4 },
+    // An alien flying a UFO (like the drone).
+    ufo:    { health: 60, speed: 6.5, range: 28, sight: 90, shootEvery: 1.1, boltDamage: 5, boltSpeed: 40, radius: 1.2, score: 75, hover: 3.2, alien: true, centerY: 0 },
     drone:  { health: 60,  speed: 6.5, range: 28, sight: 90, shootEvery: 1.1, boltDamage: 5, boltSpeed: 40, radius: 0.7, score: 75, hover: 3.2 }
   },
   waves: {

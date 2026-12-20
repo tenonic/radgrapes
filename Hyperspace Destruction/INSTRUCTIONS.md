@@ -23,3 +23,4 @@ Instructions for the game, recorded in the order they were given.
   - Changed: never more than 10 robots in a wave.
 - A new map to explore, picked in the main menu: Glacius-7, an ice planet (snowy hills, a frozen lake you can walk on, ice spires, falling snow, an aurora). Kessara-9 is still there.
 - Main menu text: "You are exploring exoplanets, and robots and aliens are coming at you in waves!" (instead of "You land on the alien planet Kessara-9...").
+- On Glacius-7, blue aliens come instead of robots. They are just as slow and aim just as well as the robots (the user first asked for "smarter" aliens, then changed it). The flying ones are aliens in UFOs. Defeated aliens warp away in a blue flash instead of breaking apart. Bosses are the same on both planets.

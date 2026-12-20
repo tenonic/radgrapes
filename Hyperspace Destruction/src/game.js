@@ -5,7 +5,7 @@ function createGame(scene, camera, world, hooks) {
   const P = CFG.player, C = CFG.camera, GUNS = CFG.guns;
   const g = {
     state: "menu", time: 0, wave: 0, score: 0, waveTimer: 3, kills: 0,
-    robots: [], bolts: [], pieces: [], drops: [], guns: [], rockets: [], tracers: [], blasts: [],
+    robots: [], bolts: [], pieces: [], warps: [], drops: [], guns: [], rockets: [], tracers: [], blasts: [],
     input: { keys: {}, fire: false, aim: false }
   };
   const rand = Math.random;
@@ -83,6 +83,7 @@ function createGame(scene, camera, world, hooks) {
 
   // ---- Robots ----
   function spawnRobot(kind) {
+    kind = (PLANET.enemies && PLANET.enemies[kind]) || kind;       // aliens instead of robots on Glacius-7
     const def = CFG.robots[kind], W = CFG.waves;
     let x, z, tries = 0;
     do {
@@ -90,11 +91,13 @@ function createGame(scene, camera, world, hooks) {
       x = player.pos.x + Math.cos(a) * d; z = player.pos.z + Math.sin(a) * d;
       tries++;
     } while ((Math.hypot(x, z) > CFG.world.edge - 15 || world.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 2)) && tries < 40);
-    const model = kind === "tree" ? makeTree() : kind === "boss" ? makeBoss() : kind === "drone" ? makeDrone() : makeWalker();
+    const model = kind === "tree" ? makeTree() : kind === "boss" ? makeBoss() : kind === "drone" ? makeDrone()
+      : kind === "alien" ? makeAlien() : kind === "ufo" ? makeUfo() : makeWalker();
     const r = {
       kind, def, model, pos: new THREE.Vector3(x, heightAt(x, z) + (def.hover || 0), z), yaw: 0,
       health: def.health, shootTimer: 1 + rand() * def.shootEvery, seed: rand() * 100, alert: false, flash: 0,
-      wander: new THREE.Vector3(x + (rand() - 0.5) * 40, 0, z + (rand() - 0.5) * 40), step: 0
+      wander: new THREE.Vector3(x + (rand() - 0.5) * 40, 0, z + (rand() - 0.5) * 40), step: 0,
+      pending: []
     };
     if (kind === "boss" || kind === "tree") {
       r.isBoss = true;
@@ -108,7 +111,7 @@ function createGame(scene, camera, world, hooks) {
     model.root.position.copy(r.pos);
     scene.add(model.root);
     g.robots.push(r);
-    burst(r.pos.clone().setY(r.pos.y + 1), 25, 0xff4030, 5, 3);       // they teleport in
+    burst(r.pos.clone().setY(r.pos.y + 1), 25, def.alien ? 0x5ad8ff : 0xff4030, 5, 3);       // they teleport in
   }
   // ---- The boss ship ----
   // It circles around you high up, turns to face you, and fires many lasers at once.
@@ -245,7 +248,8 @@ function createGame(scene, camera, world, hooks) {
     r.model.root.position.copy(r.pos);
     r.model.root.rotation.y = r.yaw;
     r.step += dt;
-    if (r.kind === "drone") animateDrone(r.model, g.time + r.seed);
+    if (r.model.anim) r.model.anim(r.model, r.step, Math.min(1, move.length() / dt / def.speed), g.time + r.seed);
+    else if (r.kind === "drone") animateDrone(r.model, g.time + r.seed);
     else animateWalker(r.model, r.step, Math.min(1, move.length() / dt / def.speed));
     // Shoots glowing bolts at the player.
     if (r.alert && dist < def.range * 1.5 && player.health > 0 && (r.shootTimer -= dt) <= 0) {
@@ -253,8 +257,8 @@ function createGame(scene, camera, world, hooks) {
       const from = worldPoint(r.model.muzzle);
       const aim = tmp.copy(player.pos).setY(player.pos.y + 1.1).add(new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(dist * 0.06));
       const v = aim.sub(from).normalize().multiplyScalar(def.boltSpeed);
-      fireBolt(from, v, def.boltDamage);
-      hooks.sound("enemyShot", from);
+      fireBolt(from, v, def.boltDamage, 1, { blue: def.alien });
+      hooks.sound(def.alien ? "alienShot" : "enemyShot", from);
     }
     // Flashes when hit.
     if (r.flash > 0) r.flash -= dt;
@@ -268,9 +272,11 @@ function createGame(scene, camera, world, hooks) {
   haloGeo.rotateX(Math.PI / 2);
   const haloMat = new THREE.MeshBasicMaterial({ color: 0xff2010, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
   // `opts` can give it a different look (mesh), a bigger hit size (radius), make it fall (gravity) or tumble (spin).
+  const blueBoltMat = new THREE.MeshBasicMaterial({ color: 0x6ae8ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const blueHaloMat = new THREE.MeshBasicMaterial({ color: 0x2a8cff, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false });
   function fireBolt(from, v, damage, size = 1, opts = {}) {
     let m = opts.mesh;
-    if (!m) { m = new THREE.Mesh(boltGeo, boltMat); m.add(new THREE.Mesh(haloGeo, haloMat)); }
+    if (!m) { m = new THREE.Mesh(boltGeo, opts.blue ? blueBoltMat : boltMat); m.add(new THREE.Mesh(haloGeo, opts.blue ? blueHaloMat : haloMat)); }
     m.scale.setScalar(size);
     m.position.copy(from);
     m.lookAt(tmp.copy(from).add(v));
@@ -291,9 +297,10 @@ function createGame(scene, camera, world, hooks) {
     g.score += r.def.score;
     g.kills++;
     const center = r.pos.clone().setY(r.pos.y + (r.def.centerY ?? 1.5));
-    explosion(center, r.isBoss ? 3 : r.kind === "drone" ? 0.7 : 1);
+    if (r.def.alien) { burst(center, 50, 0x6ae8ff, 6, 3); burst(center, 20, 0xffffff, 3, 2); }
+    else explosion(center, r.isBoss ? 3 : r.kind === "drone" ? 0.7 : 1);
     hooks.coins(r.isBoss ? CFG.coins.boss * (r.kind === "tree" ? 3 : 1) : CFG.coins[r.kind]);
-    hooks.sound("explode");
+    hooks.sound(r.def.alien ? "alienWarp" : "explode");
     if (r.isBoss) {                                // a huge blast, and lots of prizes
       for (let i = 0; i < 4; i++) explosion(center.clone().add(new THREE.Vector3((rand() - 0.5) * 9, (rand() - 0.5) * 3, (rand() - 0.5) * 9)), 1.6);
       hooks.banner(r.def.name + " DESTROYED!");
@@ -302,7 +309,9 @@ function createGame(scene, camera, world, hooks) {
       dropPickup(r.pos.clone().add(new THREE.Vector3(0, 0, 2.5)), "health");
       dropPickup(r.pos.clone().add(new THREE.Vector3(0, 0, -2.5)), "shield");
     }
-    // It breaks into its parts, which fly apart and bounce on the ground.
+    // Aliens shrink away in a flash (they warp home). Robots break into their parts, which fly apart and bounce.
+    if (r.def.alien) { g.warps.push({ m: r.model.root, t: 0 }); }
+    else {
     r.model.root.updateMatrixWorld(true);
     const parts = [];
     r.model.root.traverse((o) => { if (o.isMesh) parts.push(o); });
@@ -312,6 +321,7 @@ function createGame(scene, camera, world, hooks) {
       g.pieces.push({ m, v: away.multiplyScalar(4 + rand() * 6).add(new THREE.Vector3(0, 4 + rand() * 5, 0)), spin: new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(12), life: 2.5 + rand() * 1.5 });
     }
     scene.remove(r.model.root);
+    }
     if (r.isBoss) { /* prizes already dropped */ }
     else if (rand() < CFG.drops.gunChance) {
       const kinds = ["storm", "scatter", "rail", "nova", "pulse"], weights = [3, 3, 2, 1.5, 1];
@@ -839,6 +849,12 @@ function createGame(scene, camera, world, hooks) {
       if (gone) { scene.remove(b.m); g.bolts.splice(g.bolts.indexOf(b), 1); }
     }
     updateRockets(dt);
+    for (const w of [...g.warps]) {                       // aliens warping away
+      w.t += dt;
+      w.m.scale.set(Math.max(0.01, 1 - w.t * 2.5), 1 + w.t * 3, Math.max(0.01, 1 - w.t * 2.5));
+      w.m.rotation.y += dt * 12;
+      if (w.t > 0.4) { scene.remove(w.m); g.warps.splice(g.warps.indexOf(w), 1); }
+    }
     for (const d of [...g.guns]) {
       d.life -= dt;
       d.model.rotation.y += dt * 1.5;

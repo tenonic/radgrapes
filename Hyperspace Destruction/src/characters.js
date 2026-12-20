@@ -652,3 +652,131 @@ function makeMiniTree() {
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   return g;
 }
+
+// ---- The aliens of Glacius-7 ----
+// Blue skin with darker spots, made in code.
+let alienSkinTexture = null;
+function getAlienSkin() {
+  if (alienSkinTexture) return alienSkinTexture;
+  alienSkinTexture = noiseTexture(256, (u, v) => {
+    const n = fbm(u * 8, v * 8, 4, 8), spot = fbm(u * 16 + 3, v * 16, 3, 16) > 0.62 ? 0.6 : 1;
+    const c = (165 + n * 70) * spot;
+    return [c * 0.42, c * 0.72, c * 1.0];
+  }, 1);
+  alienSkinTexture.encoding = THREE.sRGBEncoding;
+  return alienSkinTexture;
+}
+function alienMaterials() {
+  return {
+    skin: new THREE.MeshPhysicalMaterial({ color: 0x7ab4ff, map: getAlienSkin(), roughness: 0.5, clearcoat: 0.15, clearcoatRoughness: 0.5, envMapIntensity: 0.3 }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x2a2440, roughness: 0.5, metalness: 0.35 }),
+    glow: MAT.glow(0x5ad8ff), eye: MAT.glow(0xb8fff4)
+  };
+}
+// A tall alien on two backward-bending legs, with a long head, three glowing eyes,
+// glowing stripes on its body, and a plasma rifle held in both hands.
+function makeAlien() {
+  const M = alienMaterials();
+  const root = new THREE.Group(), body = joint(0, 0, 0, root);
+  const hips = joint(0, 1.0, 0, body);
+  part(new THREE.SphereGeometry(0.16, 18, 12), M.skin, 0, 0, 0, hips).scale.set(1.3, 0.8, 0.9);
+  const legs = [], knees = [];
+  for (const side of [-1, 1]) {
+    const hip = joint(side * 0.12, 0, 0, hips);
+    hip.rotation.x = 0.45;
+    part(limbGeo(0.085, 0.06, 0.44), M.skin, 0, 0.02, 0, hip);
+    const knee = joint(0, -0.42, 0, hip);
+    knee.rotation.x = -1.1;
+    part(limbGeo(0.06, 0.045, 0.4), M.skin, 0, 0.01, 0, knee);
+    part(roundBox(0.07, 0.16, 0.05, 0.02), M.dark, 0, -0.14, 0.05, knee);           // shin guard
+    const ankle = joint(0, -0.38, 0, knee);
+    ankle.rotation.x = 0.8;
+    part(limbGeo(0.045, 0.035, 0.3), M.skin, 0, 0.01, 0, ankle);
+    for (const t of [-1, 0, 1]) {                                                    // three toes
+      const toe = part(new THREE.ConeGeometry(0.02, 0.12, 6), M.dark, t * 0.03, -0.3, -0.04, ankle);
+      toe.rotation.x = -Math.PI / 2 - 0.6;
+    }
+    legs.push(hip); knees.push(knee);
+  }
+  const chest = joint(0, 1.06, 0, body);
+  part(latheGeo([[0, 0.001], [0.05, 0.13], [0.25, 0.12], [0.45, 0.16], [0.6, 0.15], [0.68, 0.08], [0.7, 0.001]], 18), M.skin, 0, -0.04, 0, chest).scale.set(1.2, 1, 0.75);
+  part(roundBox(0.24, 0.2, 0.06, 0.03), M.dark, 0, 0.42, -0.1, chest).rotation.x = -0.1;   // chest plate
+  for (const side of [-1, 1]) part(roundBox(0.015, 0.42, 0.015, 0.006), M.glow, side * 0.16, 0.3, -0.04, chest).rotation.z = side * 0.12;   // glowing stripes
+  const neck = joint(0, 0.64, 0.02, chest);
+  part(new THREE.CylinderGeometry(0.045, 0.06, 0.2, 12), M.skin, 0, 0.08, 0, neck);
+  const head = joint(0, 0.2, 0, neck);
+  const skull = part(new THREE.SphereGeometry(0.17, 24, 16), M.skin, 0, 0.06, 0.08, head);
+  skull.scale.set(0.85, 0.9, 1.55); skull.rotation.x = -0.45; skull.name = "head";
+  part(roundBox(0.02, 0.02, 0.3, 0.008), M.glow, 0, 0.2, 0.14, head).rotation.x = -0.45;   // glowing crest
+  for (const [x, y, z, s] of [[-0.065, 0.06, -0.12, 1], [0, 0.1, -0.14, 1.15], [0.065, 0.06, -0.12, 1]]) {
+    part(new THREE.SphereGeometry(0.028 * s, 12, 8), M.eye, x, y, z, head).name = "head";   // three eyes
+  }
+  for (const side of [-1, 1]) {                                                      // little jaw parts
+    const jaw = part(new THREE.ConeGeometry(0.025, 0.12, 6), M.dark, side * 0.05, -0.04, -0.1, head);
+    jaw.rotation.x = -Math.PI / 2 - 0.4;
+  }
+  const arms = [];
+  for (const side of [-1, 1]) {
+    const shoulder = joint(side * 0.2, 0.56, 0, chest);
+    part(new THREE.SphereGeometry(0.06, 12, 8), M.dark, 0, 0, 0, shoulder);
+    part(limbGeo(0.05, 0.04, 0.32), M.skin, 0, 0.01, 0, shoulder);
+    const elbow = joint(0, -0.31, 0, shoulder);
+    part(limbGeo(0.04, 0.032, 0.3), M.skin, 0, 0.01, 0, elbow);
+    for (const f of [-1, 0, 1]) part(new THREE.CylinderGeometry(0.008, 0.006, 0.08, 5), M.skin, f * 0.018, -0.33, -0.01, elbow);   // fingers
+    arms.push({ shoulder, elbow, l1: 0.31, l2: 0.33, side });
+  }
+  // The plasma rifle.
+  const gun = joint(0.1, 0.36, -0.26, chest);
+  part(roundBox(0.07, 0.11, 0.46, 0.03), M.dark, 0, 0, -0.08, gun);
+  part(new THREE.SphereGeometry(0.05, 14, 10), M.glow, 0, 0.05, -0.06, gun);       // glowing power core
+  const barrel = part(new THREE.CylinderGeometry(0.025, 0.035, 0.3, 10), M.dark, 0, 0.01, -0.42, gun);
+  barrel.rotation.x = Math.PI / 2;
+  for (let i = 0; i < 2; i++) part(new THREE.TorusGeometry(0.04, 0.008, 6, 16), M.glow, 0, 0.01, -0.38 - i * 0.1, gun);
+  const muzzle = joint(0, 0.01, -0.6, gun);
+  dimReflections(root, 0.3);
+  return { root, body, hips, chest, legs, knees, head, arms, gun, muzzle, grip: new THREE.Vector3(0, -0.05, 0.06), fore: new THREE.Vector3(0, -0.05, -0.28),
+           mats: [M.skin, M.dark], anim: animateAlien };
+}
+function animateAlien(m, t, moving) {
+  const s = Math.sin(t * 7) * 0.45 * moving;
+  m.legs[0].rotation.x = 0.45 + s; m.legs[1].rotation.x = 0.45 - s;
+  m.body.position.y = Math.abs(Math.cos(t * 7)) * 0.05 * moving;
+  m.chest.rotation.z = Math.sin(t * 7) * 0.04 * moving;
+  m.head.rotation.y = Math.sin(t * 1.3) * 0.25;                 // it looks around
+  reachArm(m.arms[1], _t.copy(m.grip).add(m.gun.position), RIGHT_POLE);
+  reachArm(m.arms[0], _t.copy(m.fore).add(m.gun.position), LEFT_POLE);
+}
+// An alien flying a UFO: a shiny silver saucer with a ring of colored lights, a glass dome
+// with a little blue alien inside, and a blaster underneath.
+function makeUfo() {
+  const M = alienMaterials();
+  const hull = new THREE.MeshStandardMaterial({ color: 0xb8c0cc, roughness: 0.25, metalness: 0.85 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x9fe8ff, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.35, clearcoat: 1 });
+  const root = new THREE.Group(), body = joint(0, 0, 0, root);
+  part(latheGeo([[-0.28, 0.001], [-0.22, 0.6], [-0.05, 1.15], [0, 1.2], [0.06, 1.1], [0.16, 0.55], [0.2, 0.001]], 36), hull, 0, 0, 0, body);
+  part(new THREE.CylinderGeometry(0.35, 0.45, 0.12, 24), M.dark, 0, -0.3, 0, body);
+  part(new THREE.CircleGeometry(0.3, 20), M.glow, 0, -0.37, 0, body).rotation.x = Math.PI / 2;   // glowing bottom
+  const lights = joint(0, 0, 0, body), colors = [0x5ad8ff, 0x9dff6a, 0xff6ad5];
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2;
+    part(new THREE.SphereGeometry(0.06, 8, 6), MAT.glow(colors[i % 3]), Math.cos(a) * 1.05, 0.02, Math.sin(a) * 1.05, lights);
+  }
+  // The alien pilot.
+  const pilot = joint(0, 0.2, 0, body);
+  part(new THREE.CylinderGeometry(0.1, 0.14, 0.25, 12), M.skin, 0, 0.08, 0, pilot);
+  const head = part(new THREE.SphereGeometry(0.15, 18, 12), M.skin, 0, 0.32, 0.03, pilot);
+  head.scale.set(0.85, 0.9, 1.4); head.rotation.x = -0.45; head.name = "head";
+  for (const [x, y, z, s] of [[-0.055, 0.32, -0.1, 1], [0, 0.36, -0.12, 1.15], [0.055, 0.32, -0.1, 1]]) part(new THREE.SphereGeometry(0.025 * s, 10, 8), M.eye, x, y, z, pilot).name = "head";
+  part(new THREE.SphereGeometry(0.42, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), glass, 0, 0.18, 0, body);   // glass dome
+  // The blaster underneath.
+  part(new THREE.CylinderGeometry(0.05, 0.05, 0.45, 10), M.dark, 0, -0.38, -0.25, body).rotation.x = Math.PI / 2;
+  const muzzle = joint(0, -0.38, -0.5, body);
+  dimReflections(root, 0.5);
+  return { root, body, lights, head: pilot, muzzle, mats: [hull, M.dark], anim: animateUfo };
+}
+function animateUfo(m, t, moving, time) {
+  m.lights.rotation.y = time * 2;
+  m.body.position.y = Math.sin(time * 2) * 0.12;
+  m.body.rotation.z = Math.sin(time * 1.3) * 0.08;
+  m.body.rotation.x = Math.sin(time * 0.9) * 0.05;
+}
