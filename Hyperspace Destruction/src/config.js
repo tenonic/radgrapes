@@ -8,6 +8,29 @@ const CFG = {
     edge: 360,          // the player can't go further than this from the middle
     rocks: 260, crystals: 60, plants: 170
   },
+  // The planets you can explore (pick one in the main menu). Colors are normal screen colors.
+  maps: {
+    kessara: {
+      name: "Kessara-9", about: "Red desert, dust and a ringed giant planet",
+      seed: 7, offset: 10, hills: 46, ridges: 7, lake: null,
+      sky: { horizon: [0.86, 0.52, 0.34], mid: [0.42, 0.30, 0.42], top: [0.07, 0.07, 0.20], glow: [1.0, 0.75, 0.5] },
+      sunDir: [-0.45, 0.42, -0.78], sun: 0xffe2c0, sunPower: 2.6, hemiSky: 0xf0c8a8, hemiGround: 0x4a2c22, fog: 0xc98f6a, fogDensity: 0.0026,
+      sand: 0xc07a4e, dust: 0xd9a074, rock: 0x5e4036, grain: [1, 0.97, 0.94], rockColor: 0xd8b8a8, rockTint: [1.05, 0.86, 0.76],
+      crystals: [0x4ff2e6, 0xb46bff, 0x7dffb0], crystalCount: 60, crystalSize: 1, stalk: 0x3d5a3a, bulbs: [0xff6ad5, 0xffb347, 0x6affd2],
+      giant: { bands: [150, 110, 90], shade: [90, 70, 60], ring: true }, moons: [[-900, 300, -700, 28, 0xcfc8c0], [-300, 650, -1200, 16, 0xb8c8d8]],
+      snow: false, aurora: false
+    },
+    glacius: {
+      name: "Glacius-7", about: "Frozen hills, ice spires, snow and an aurora",
+      seed: 21, offset: 77, hills: 58, ridges: 12, lake: -4,
+      sky: { horizon: [0.74, 0.84, 0.93], mid: [0.42, 0.58, 0.82], top: [0.05, 0.10, 0.28], glow: [0.85, 0.92, 1.0] },
+      sunDir: [0.55, 0.3, -0.75], sun: 0xe8f2ff, sunPower: 2.2, hemiSky: 0xd8ecff, hemiGround: 0x3a4a62, fog: 0xb4c8dc, fogDensity: 0.003,
+      sand: 0xdfe8f2, dust: 0xf4f8ff, rock: 0x4a586c, grain: [0.96, 0.98, 1], rockColor: 0xb8c8dc, rockTint: [0.8, 0.9, 1.05],
+      crystals: [0x7fe0ff, 0xa8f0ff, 0x6aa8ff], crystalCount: 110, crystalSize: 2.2, stalk: 0x2c4a5a, bulbs: [0x8affff, 0xc8a8ff, 0x6affd2],
+      giant: { bands: [120, 150, 190], shade: [70, 80, 60], ring: false }, moons: [[900, 380, -900, 40, 0xe6eef8], [-700, 520, -1100, 20, 0xc8d4e8]],
+      snow: true, aurora: true
+    }
+  },
   player: {
     walk: 7, sprint: 11, jump: 8.5, gravity: 24,
     health: 100, shield: 100, startShield: 50,

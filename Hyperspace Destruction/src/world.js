@@ -22,15 +22,20 @@ function fbm(x, y, octaves = 5, period = 0) {
 }
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+// The planet being played (picked in the main menu).
+let PLANET = CFG.maps.kessara;
+function setPlanet(id) { PLANET = CFG.maps[id] || CFG.maps.kessara; }
+
 // How high the ground is at a spot. Flat-ish in the middle, hills around, mountains at the edge.
+// On a planet with a frozen lake, you walk on the ice over the low places.
 function heightAt(x, z) {
-  const d = Math.hypot(x, z);
-  let h = (fbm(x * 0.0045 + 10, z * 0.0045 + 10, 5) - 0.45) * 46;
-  h += (1 - Math.abs(noise2(x * 0.012, z * 0.012) * 2 - 1)) * 7;       // sharp ridges
+  const P = PLANET, o = P.offset, d = Math.hypot(x, z);
+  let h = (fbm(x * 0.0045 + o, z * 0.0045 + o, 5) - 0.45) * P.hills;
+  h += (1 - Math.abs(noise2(x * 0.012 + o, z * 0.012) * 2 - 1)) * P.ridges;   // sharp ridges
   h += fbm(x * 0.06, z * 0.06, 3) * 1.4;                              // small bumps
   h *= 0.35 + 0.65 * smooth(20, 90, d);                                // the start is flatter
   h += smooth(CFG.world.edge - 20, CFG.world.edge + 80, d) * (70 + fbm(x * 0.01, z * 0.01, 4) * 60);               // mountains all around the edge
-  return h;
+  return P.lake != null ? Math.max(h, P.lake) : h;
 }
 
 // ---- Textures, drawn in code (no picture files). They repeat without seams. ----
@@ -50,19 +55,19 @@ function noiseTexture(size, paint, repeat) {
   return tex;
 }
 // Grainy sand and pebbles (gray, so the ground's own colors show through).
-function groundTextures() {
+function groundTextures(tint = [1, 0.97, 0.94]) {
   const P = 8, grain = (u, v) => fbm(u * P, v * P, 6, P) * 0.7 + hash2(Math.floor(u * 512), Math.floor(v * 512)) * 0.3;
-  const color = noiseTexture(512, (u, v) => { const n = grain(u, v), c = 150 + n * 105; return [c, c * 0.97, c * 0.94]; }, 110);
+  const color = noiseTexture(512, (u, v) => { const n = grain(u, v), c = 150 + n * 105; return [c * tint[0], c * tint[1], c * tint[2]]; }, 110);
   color.encoding = THREE.sRGBEncoding;
   const bump = noiseTexture(512, (u, v) => { const n = grain(u, v) * 255; return [n, n, n]; }, 110);
   return { color, bump };
 }
-function rockTexture() {
+function rockTexture(tint = [1.05, 0.86, 0.76]) {
   const P = 4;
   const tex = noiseTexture(256, (u, v) => {
     const n = fbm(u * P, v * P, 6, P), streak = noise2(u * 2, v * 24, 0) * 0.25;
     const c = 120 + (n + streak) * 110;
-    return [c * 1.05, c * 0.86, c * 0.76];
+    return [c * tint[0], c * tint[1], c * tint[2]];
   }, 1);
   tex.encoding = THREE.sRGBEncoding;
   return tex;
@@ -70,11 +75,12 @@ function rockTexture() {
 
 // ---- The world ----
 function createWorld(scene, renderer) {
-  const W = CFG.world, rand = mulberry(7);
+  const W = CFG.world, P = PLANET, rand = mulberry(P.seed);
+  const v3 = (a) => `vec3(${a.map((n) => n.toFixed(3)).join(",")})`;
   const world = { obstacles: [], solids: [], heightAt };
 
   // The sky: dusty orange at the horizon, deep blue-violet above, and a glow around the sun.
-  const sunDir = new THREE.Vector3(-0.45, 0.42, -0.78).normalize();
+  const sunDir = new THREE.Vector3(...P.sunDir).normalize();
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { sunDir: { value: sunDir } },
@@ -82,11 +88,11 @@ function createWorld(scene, renderer) {
     fragmentShader: `varying vec3 vDir; uniform vec3 sunDir;
       void main(){
         float h = clamp(vDir.y, -0.2, 1.0);
-        vec3 horizon = vec3(0.86, 0.52, 0.34), mid = vec3(0.42, 0.30, 0.42), top = vec3(0.07, 0.07, 0.20);
+        vec3 horizon = ${v3(P.sky.horizon)}, mid = ${v3(P.sky.mid)}, top = ${v3(P.sky.top)};
         vec3 col = mix(horizon, mid, smoothstep(0.0, 0.25, h));
         col = mix(col, top, smoothstep(0.25, 0.9, h));
         float s = max(dot(normalize(vDir), sunDir), 0.0);
-        col += vec3(1.0, 0.75, 0.5) * (pow(s, 8.0) * 0.35 + pow(s, 300.0) * 3.0);
+        col += ${v3(P.sky.glow)} * (pow(s, 8.0) * 0.35 + pow(s, 300.0) * 3.0);
         gl_FragColor = vec4(col, 1.0);
       }`
   });
@@ -94,7 +100,7 @@ function createWorld(scene, renderer) {
   scene.add(sky);
 
   // A ringed planet and two moons hanging in the sky.
-  const bands = noiseTexture(256, (u, v) => { const n = noise2(0, v * 18) * 0.6 + noise2(u * 6, v * 60, 6) * 0.15; return [150 + n * 90, 110 + n * 70, 90 + n * 60]; }, 1);
+  const bands = noiseTexture(256, (u, v) => { const n = noise2(0, v * 18) * 0.6 + noise2(u * 6, v * 60, 6) * 0.15; const B = P.giant.bands, S = P.giant.shade; return [B[0] + n * S[0], B[1] + n * S[1], B[2] + n * S[2]]; }, 1);
   bands.encoding = THREE.sRGBEncoding;
   const giant = new THREE.Mesh(new THREE.SphereGeometry(170, 48, 32), new THREE.MeshStandardMaterial({ map: bands, roughness: 1, fog: false }));
   giant.position.set(700, 520, -1100);
@@ -107,18 +113,18 @@ function createWorld(scene, renderer) {
   for (let i = 0; i < pos.count; i++) uv.setXY(i, (Math.hypot(pos.getX(i), pos.getY(i)) - 220) / 140, 0.5);
   ring.position.copy(giant.position);
   ring.rotation.set(-1.25, 0.2, 0.35);
-  scene.add(ring);
-  for (const [x, y, z, r, c] of [[-900, 300, -700, 28, 0xcfc8c0], [-300, 650, -1200, 16, 0xb8c8d8]]) {
+  if (P.giant.ring) scene.add(ring);
+  for (const [x, y, z, r, c] of P.moons) {
     const moon = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 16), new THREE.MeshStandardMaterial({ color: c, roughness: 1, fog: false }));
     moon.position.set(x, y, z);
     scene.add(moon);
   }
 
   // Light: warm low sun with soft shadows, plus light from the sky.
-  scene.fog = new THREE.FogExp2(0xc98f6a, 0.0026);
-  const hemi = new THREE.HemisphereLight(0xf0c8a8, 0x4a2c22, 0.55);
+  scene.fog = new THREE.FogExp2(P.fog, P.fogDensity);
+  const hemi = new THREE.HemisphereLight(P.hemiSky, P.hemiGround, 0.55);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffe2c0, 2.6);
+  const sun = new THREE.DirectionalLight(P.sun, P.sunPower);
   sun.position.copy(sunDir).multiplyScalar(120);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -142,7 +148,7 @@ function createWorld(scene, renderer) {
   for (let i = 0; i < gp.count; i++) gp.setY(i, heightAt(gp.getX(i), gp.getZ(i)));
   geo.computeVertexNormals();
   const colors = new Float32Array(gp.count * 3), gn = geo.attributes.normal;
-  const sand = new THREE.Color(0xc07a4e), dust = new THREE.Color(0xd9a074), rock = new THREE.Color(0x5e4036), c = new THREE.Color();
+  const sand = new THREE.Color(P.sand), dust = new THREE.Color(P.dust), rock = new THREE.Color(P.rock), c = new THREE.Color();
   for (let i = 0; i < gp.count; i++) {
     const x = gp.getX(i), z = gp.getZ(i), y = gp.getY(i), slope = 1 - gn.getY(i);
     c.copy(sand).lerp(dust, fbm(x * 0.02, z * 0.02, 3));
@@ -151,14 +157,14 @@ function createWorld(scene, renderer) {
     colors.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  const tex = groundTextures();
+  const tex = groundTextures(P.grain);
   const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.color, bumpMap: tex.bump, bumpScale: 0.02, roughness: 0.97, metalness: 0 }));
   ground.receiveShadow = true;
   scene.add(ground);
   world.ground = ground;
 
   // Boulders: lumpy rocks of a few shapes, scattered around. Robots and the player can't walk through them.
-  const rockMat = new THREE.MeshStandardMaterial({ map: rockTexture(), roughness: 0.9, metalness: 0.02, color: 0xd8b8a8 });
+  const rockMat = new THREE.MeshStandardMaterial({ map: rockTexture(P.rockTint), roughness: 0.9, metalness: 0.02, color: P.rockColor });
   const shapes = [];
   for (let k = 0; k < 6; k++) {
     const g = new THREE.SphereGeometry(1, 28, 18), p = g.attributes.position;
@@ -189,16 +195,16 @@ function createWorld(scene, renderer) {
   }
 
   // Clusters of glowing crystals.
-  const crystalMats = [0x4ff2e6, 0xb46bff, 0x7dffb0].map((col) => new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.55, roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.88 }));
+  const crystalMats = P.crystals.map((col) => new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.55, roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.88 }));
   const crystalGeo = new THREE.CylinderGeometry(0, 0.32, 2.2, 6, 1);
   crystalGeo.translate(0, 1.1, 0);
-  for (let i = 0; i < W.crystals; i++) {
+  for (let i = 0; i < P.crystalCount; i++) {
     const x = (rand() - 0.5) * W.edge * 1.9, z = (rand() - 0.5) * W.edge * 1.9;
     if (!free(x, z, 1.5)) continue;
     const mat = crystalMats[i % crystalMats.length], group = new THREE.Group();
     for (let k = 0, n = 3 + Math.floor(rand() * 5); k < n; k++) {
       const m = new THREE.Mesh(crystalGeo, mat);
-      const s = 0.5 + rand() * 1.1;
+      const s = (0.5 + rand() * 1.1) * P.crystalSize;
       m.scale.set(s, s * (0.8 + rand()), s);
       m.position.set((rand() - 0.5) * 1.4, 0, (rand() - 0.5) * 1.4);
       m.rotation.set((rand() - 0.5) * 0.9, rand() * 3, (rand() - 0.5) * 0.9);
@@ -207,12 +213,12 @@ function createWorld(scene, renderer) {
     }
     group.position.set(x, heightAt(x, z) - 0.2, z);
     scene.add(group);
-    world.obstacles.push({ x, z, r: 1.2, top: group.position.y + 2 });
+    world.obstacles.push({ x, z, r: 1.2 * P.crystalSize, top: group.position.y + 2 * P.crystalSize });
   }
 
   // Alien plants: tall bendy stalks with glowing bulbs.
-  const stalkMat = new THREE.MeshStandardMaterial({ color: 0x3d5a3a, roughness: 0.7 });
-  const bulbMats = [0xff6ad5, 0xffb347, 0x6affd2].map((col) => new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.9, roughness: 0.4 }));
+  const stalkMat = new THREE.MeshStandardMaterial({ color: P.stalk, roughness: 0.7 });
+  const bulbMats = P.bulbs.map((col) => new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.9, roughness: 0.4 }));
   for (let i = 0; i < W.plants; i++) {
     const x = (rand() - 0.5) * W.edge * 1.9, z = (rand() - 0.5) * W.edge * 1.9;
     if (Math.hypot(x, z) < 10) continue;
@@ -229,6 +235,66 @@ function createWorld(scene, renderer) {
     stalk.castShadow = true;
     scene.add(plant);
   }
+
+  // A frozen lake: smooth shiny ice over the low places.
+  if (P.lake != null) {
+    const ice = new THREE.Mesh(new THREE.PlaneGeometry(W.size, W.size), new THREE.MeshStandardMaterial({ color: 0x9cc8e8, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.92 }));
+    ice.rotation.x = -Math.PI / 2;
+    ice.position.y = P.lake + 0.02;
+    ice.receiveShadow = true;
+    scene.add(ice);
+  }
+  // An aurora: glowing green and blue curtains high in the sky.
+  if (P.aurora) {
+    const auroraMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+      uniforms: { time: { value: 0 } },
+      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+      fragmentShader: `varying vec2 vUv; uniform float time;
+        void main(){
+          float wave = sin(vUv.x * 40.0 + time * 0.6) * 0.5 + sin(vUv.x * 17.0 - time * 0.4) * 0.5;
+          float rays = 0.6 + 0.4 * sin(vUv.x * 160.0 + wave * 3.0);
+          float fade = smoothstep(0.0, 0.25, vUv.y) * (1.0 - smoothstep(0.5, 1.0, vUv.y)) * smoothstep(0.0, 0.1, vUv.x) * (1.0 - smoothstep(0.9, 1.0, vUv.x));
+          vec3 col = mix(vec3(0.15, 1.0, 0.55), vec3(0.3, 0.5, 1.0), vUv.y);
+          gl_FragColor = vec4(col * rays * fade * 0.55, 1.0);
+        }`
+    });
+    world.auroraMat = auroraMat;
+    for (const [rad, a0, h] of [[1300, -2.4, 380], [1250, -1.2, 300]]) {
+      const geo = new THREE.CylinderGeometry(rad, rad, h, 96, 1, true, a0, 1.6), p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + Math.sin(p.getZ(i) * 0.004) * 120);    // wavy
+      const m = new THREE.Mesh(geo, auroraMat);
+      m.position.y = 520;
+      scene.add(m);
+    }
+  }
+  // Falling snow around you.
+  if (P.snow) {
+    const N = 2500, pos = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) pos.set([(rand() - 0.5) * 80, rand() * 40, (rand() - 0.5) * 80], i * 3);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    world.snow = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.12, transparent: true, opacity: 0.85, depthWrite: false }));
+    world.snow.frustumCulled = false;
+    scene.add(world.snow);
+  }
+  // Moves the snow (and the aurora) along. Called every frame with where the camera is.
+  let t = 0;
+  world.tick = (dt, cam) => {
+    t += dt;
+    if (world.auroraMat) world.auroraMat.uniforms.time.value = t;
+    if (!world.snow) return;
+    const p = world.snow.geometry.attributes.position, a = p.array;
+    for (let i = 0; i < a.length; i += 3) {                    // each flake falls; flakes too far away wrap around to your other side
+      a[i + 1] -= dt * (1.5 + (i % 7) * 0.15);
+      a[i] += Math.sin(t + i) * dt * 0.3;
+      if (a[i + 1] < cam.y - 15) a[i + 1] += 40;
+      if (a[i + 1] > cam.y + 25) a[i + 1] -= 40;
+      if (a[i] < cam.x - 40) a[i] += 80; else if (a[i] > cam.x + 40) a[i] -= 80;
+      if (a[i + 2] < cam.z - 40) a[i + 2] += 80; else if (a[i + 2] > cam.z + 40) a[i + 2] -= 80;
+    }
+    p.needsUpdate = true;
+  };
 
   // Moves the sun's shadow area along with the player, so shadows are sharp where you are.
   world.follow = (p) => {

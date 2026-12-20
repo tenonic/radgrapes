@@ -21,3 +21,5 @@ Instructions for the game, recorded in the order they were given.
 - The Elder Tree's song: "IT'S TV TIME!" (DELTARUNE metal cover by RichaadEB), from SoundCloud: https://soundcloud.com/vgam3rzbro/its-tv-time-deltarune-metal-cover-by-richaadeb
 - Fewer robots per wave: wave 1 has 3, then only 1 more each wave, never more than 10 (boss waves have about half, plus the boss).
   - Changed: never more than 10 robots in a wave.
+- A new map to explore, picked in the main menu: Glacius-7, an ice planet (snowy hills, a frozen lake you can walk on, ice spires, falling snow, an aurora). Kessara-9 is still there.
+- Main menu text: "You are exploring exoplanets, and robots and aliens are coming at you in waves!" (instead of "You land on the alien planet Kessara-9...").

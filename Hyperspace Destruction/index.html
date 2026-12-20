@@ -10,9 +10,9 @@
   .hidden { display: none !important; }
 
   /* Menus */
-  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
             background: radial-gradient(ellipse at center, rgba(10,8,30,0.25), rgba(5,3,15,0.75)); text-align: center; }
-  .title { font-size: clamp(38px, 7vw, 92px); font-weight: 900; letter-spacing: 0.06em; line-height: 0.95; font-style: italic;
+  .title { font-size: clamp(34px, min(7vw, 11vh), 92px); font-weight: 900; letter-spacing: 0.06em; line-height: 0.95; font-style: italic;
            background: linear-gradient(180deg, #fff 0%, #9ff3ff 45%, #3a7dff 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
            filter: drop-shadow(0 0 18px rgba(80,180,255,0.6)) drop-shadow(0 4px 0 rgba(0,0,0,0.5)); }
   .title span { display: block; font-size: 0.62em; background: linear-gradient(180deg, #ffe7a0, #ff8a2a 60%, #ff3d2a); -webkit-background-clip: text; background-clip: text; }
@@ -22,7 +22,7 @@
   button:hover { filter: brightness(1.1); }
   button:active { transform: translateY(3px); box-shadow: 0 2px 0 #a86a00; }
   button.small { font-size: 14px; padding: 8px 20px; color: #fff; background: rgba(255,255,255,0.14); box-shadow: none; }
-  .keys { display: grid; grid-template-columns: auto auto; gap: 4px 18px; font-size: 15px; color: #dfefff; background: rgba(0,0,0,0.35); padding: 14px 22px; border-radius: 10px; text-align: left; }
+  .keys { display: grid; grid-template-columns: auto auto auto auto; gap: 3px 16px; font-size: 14px; color: #dfefff; background: rgba(0,0,0,0.35); padding: 14px 22px; border-radius: 10px; text-align: left; }
   .keys b { color: #ffd257; }
   .stats { font-size: 22px; line-height: 1.6; }
   .stats b { color: #ffd257; }
@@ -52,6 +52,14 @@
   .tag { font-size: 12px; font-weight: 800; color: #7dff8a; text-align: center; padding: 6px 0; }
   #shopBack { align-self: flex-start; }
   #coins { color: #ffd257; }
+
+  .maplabel { font-size: 13px; font-weight: 800; letter-spacing: 0.15em; opacity: 0.8; margin-bottom: -10px; }
+  #maps { display: flex; gap: 10px; }
+  button.map { display: flex; flex-direction: column; gap: 2px; width: 220px; padding: 10px 14px; text-align: left; font-size: 16px; letter-spacing: 0.03em;
+               color: #fff; background: rgba(0,0,0,0.45); border: 2px solid rgba(255,255,255,0.2); box-shadow: none; }
+  button.map small { font-size: 11px; font-weight: 600; opacity: 0.75; letter-spacing: 0; }
+  button.map.on { border-color: #ffd257; background: rgba(60,40,0,0.55); box-shadow: 0 0 14px rgba(255,210,87,0.45); }
+  button.map.on b { color: #ffd257; }
 
   /* HUD */
   #hud { position: fixed; inset: 0; pointer-events: none; }
@@ -137,7 +145,9 @@
 
 <div id="menu" class="screen">
   <div class="title">HYPERSPACE<span>DESTRUCTION</span></div>
-  <div class="sub">You land on the alien planet Kessara-9. Robot invaders are coming in waves. Stop them!</div>
+  <div class="sub">You are exploring exoplanets, and robots and aliens are coming at you in waves!</div>
+  <div class="maplabel">CHOOSE A PLANET</div>
+  <div id="maps"></div>
   <button id="playBtn">PLAY</button>
   <div class="keys">
     <b>W A S D</b><span>move</span>

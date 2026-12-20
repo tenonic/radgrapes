@@ -13,6 +13,11 @@
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(CFG.camera.fov, 1, 0.1, 3000);
+  // The planet you picked in the main menu (saved), built before anything else.
+  let pickedMap = "kessara";
+  try { pickedMap = JSON.parse(localStorage.getItem("hyperspace-destruction-save") || "{}").map || "kessara"; } catch (e) { /* the first planet */ }
+  if (!CFG.maps[pickedMap]) pickedMap = "kessara";
+  setPlanet(pickedMap);
   const world = createWorld(scene, renderer);
 
   const $ = (id) => document.getElementById(id);
@@ -21,7 +26,7 @@
   const SAVE_KEY = "hyperspace-destruction-save";
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "{}"); } catch (e) { /* start fresh */ }
-  const save = Object.assign({ coins: 0, skins: ["classic"], skin: "classic", guns: ["pulse"], loadout: ["pulse"] }, saved);
+  const save = Object.assign({ coins: 0, skins: ["classic"], skin: "classic", guns: ["pulse"], loadout: ["pulse"], map: "kessara" }, saved);
   const store = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* can't save */ } };
   let runCoins = 0;
   const hud = $("hud"), menu = $("menu"), pause = $("pause"), over = $("over");
@@ -219,6 +224,17 @@
   });
   document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => { shopTab = t.dataset.tab; renderShop(); }));
   $("shopBtn").onclick = () => { Sound.start(); openShop(menu); };
+
+  // ---- Picking a planet in the main menu (the page reloads to build it) ----
+  $("maps").innerHTML = Object.entries(CFG.maps).map(([id, m]) =>
+    `<button class="map${id === pickedMap ? " on" : ""}" data-id="${id}"><b>${m.name}</b><small>${m.about}</small></button>`).join("");
+  $("maps").addEventListener("click", (e) => {
+    const b = e.target.closest(".map");
+    if (!b || b.dataset.id === pickedMap) return;
+    save.map = b.dataset.id;
+    store();
+    location.reload();
+  });
   $("overShopBtn").onclick = () => openShop(over);
   $("shopBack").onclick = closeShop;
   game.save = save;                       // (for testing)
@@ -278,6 +294,7 @@
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     game.update(dt);
+    world.tick(dt, camera.position);
     if (game.state === "playing" || game.state === "over") updateHud(dt);
     const boss = game.robots.find((r) => r.isBoss);   // the boss song loops during the fight
     Sound.bossMusic(game.state === "playing" && !!boss, boss && boss !== lastBoss, boss && boss.kind === "tree" ? "tree" : "boss");
