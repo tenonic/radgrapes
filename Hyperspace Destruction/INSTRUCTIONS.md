@@ -27,3 +27,11 @@ Instructions for the game, recorded in the order they were given.
 - Glacius-7 bosses: wave 5 (and 15, 25…) is the Frost Behemoth, a giant blue flying alien creature that shoots ice shards. Wave 10 (and 20, 30…) is the Mega Station, a huge space station that shoots big sweeping lasers and turret shots, and launches aliens in UFOs.
 - Make the Mega Station extra giant and kind of like the battle station in Star Wars (our own design, not a copy): a moon-sized gray ball with a big laser dish (the giant lasers fire from it), lit windows, turrets, a ring turning around it, and a glowing reactor at the bottom (its weak spot). It blows up bit by bit when beaten.
 - On Kessara-9, the Elder Tree is also the boss on wave 10 (it is still the boss on wave 20 too).
+- 5 more planets to explore, all in the main menu: Pyros-3 (black volcanic rock, lava lakes that burn, falling ash), Verdania (jungle hills, giant glowing plants, shallow lakes, pollen), Nyx-4 (endless night, glowing crystals, fireflies), Toxica (poison swamps, green fog, acid pools, spores) and Luminar-5 (a gray moon with low gravity under a huge blue planet).
+- New bosses and new aliens & robots to match each new planet's environment:
+  - Pyros-3: lava-cracked magma robots and flame drones; boss THE INFERNO TITAN (a flying lava-rock giant: lava rain, fireballs from its fists, fire breath).
+  - Verdania: mossy vine robots with flowers and beetle drones; boss THE HIVE QUEEN (a giant robot wasp: homing stinger swarms, stinger shots, sends out beetle drones).
+  - Nyx-4: dark purple shadow aliens with horns and moth-winged UFOs; boss THE VOID WRAITH (a giant space jellyfish: spirals of orbs, teleporting, a laser from its eye).
+  - Toxica: green gas-mask aliens and spore-pod UFOs; boss THE PLAGUE HYDRA (a three-headed flying serpent: splashing acid globs, acid streams, homing spore clouds).
+  - Luminar-5: white-and-gold moon robots and satellite drones; boss THE LUNAR WARDEN (a giant flying robot: homing missiles, arm cannons, a chest laser).
+  - These new bosses come on waves 5, 15, 25…; on waves 10, 20… the big bosses stay (Mega Station on Pyros-3, Nyx-4 and Luminar-5; Elder Tree on Verdania and Toxica). The new enemies are as fast and aim as well as the old robots.

@@ -32,6 +32,62 @@ const CFG = {
       snow: true, aurora: true,
       enemies: { walker: "alien", drone: "ufo" }, enemyWord: "ALIENS",    // aliens instead of robots here
       bosses: { normal: "behemoth", tens: "station" }         // the Frost Behemoth on wave 5, 15...; the Mega Station on wave 10, 20...
+    },
+    // Optional extras a planet can have: lakeType ("ice", "water", "acid" or "lava": lava burns you),
+    // particles (ash, pollen, fireflies... speed > 0 falls, < 0 rises), gravity (1 = normal), plants, plantSize, giant.size.
+    pyros: {
+      name: "Pyros-3", about: "Black volcanic rock, lava lakes and falling ash",
+      seed: 33, offset: 140, hills: 60, ridges: 16, lake: -3, lakeType: "lava",
+      sky: { horizon: [0.55, 0.22, 0.12], mid: [0.25, 0.10, 0.10], top: [0.05, 0.03, 0.05], glow: [1.0, 0.5, 0.25] },
+      sunDir: [0.3, 0.35, -0.85], sun: 0xffb080, sunPower: 2.2, hemiSky: 0xff9a70, hemiGround: 0x401810, fog: 0x5a2a1e, fogDensity: 0.0035,
+      sand: 0x3a3330, dust: 0x5a4a44, rock: 0x1e1a1a, grain: [1, 0.95, 0.92], rockColor: 0x6a5a58, rockTint: [0.7, 0.62, 0.6],
+      crystals: [0xff6a1a, 0xffb02a, 0xff3a2a], crystalCount: 70, crystalSize: 1.3, stalk: 0x2a1a14, bulbs: [0xff7a2a, 0xffd04a, 0xff4a2a], plants: 50,
+      giant: { bands: [190, 90, 50], shade: [60, 40, 30], ring: false }, moons: [[-800, 350, -900, 30, 0x8a6a60]],
+      particles: { color: 0x9a8a84, size: 0.1, speed: 1.0, count: 2000 },          // falling ash
+      enemies: { walker: "magma", drone: "ember" }, enemyWord: "ROBOTS", bosses: { normal: "titan", tens: "station" }
+    },
+    verdania: {
+      name: "Verdania", about: "Jungle hills, giant glowing plants and warm lakes",
+      seed: 45, offset: 210, hills: 40, ridges: 6, lake: -3, lakeType: "water",
+      sky: { horizon: [0.70, 0.85, 0.80], mid: [0.38, 0.62, 0.78], top: [0.10, 0.25, 0.50], glow: [1.0, 0.95, 0.8] },
+      sunDir: [-0.3, 0.6, -0.7], sun: 0xfff4d8, sunPower: 2.6, hemiSky: 0xcfeedd, hemiGround: 0x2a3a1a, fog: 0x9ec8b0, fogDensity: 0.004,
+      sand: 0x4f7a32, dust: 0x6e8f3a, rock: 0x4a4a3a, grain: [0.95, 1, 0.9], rockColor: 0x8a9478, rockTint: [0.85, 0.95, 0.8],
+      crystals: [0x7dffb0, 0xd0ff6a, 0x6affea], crystalCount: 30, crystalSize: 1, stalk: 0x2f5a22, bulbs: [0xff6ad5, 0xffe04a, 0x6affd2], plants: 520, plantSize: 2.2,
+      giant: { bands: [120, 170, 210], shade: [50, 40, 40], ring: true }, moons: [[900, 420, -800, 22, 0xe8e0d0]],
+      particles: { color: 0xd8ff7a, size: 0.09, speed: -0.3, count: 600, glow: true },   // floating pollen
+      enemies: { walker: "vinebot", drone: "beetle" }, enemyWord: "ROBOTS", bosses: { normal: "hive", tens: "tree" }
+    },
+    nyx: {
+      name: "Nyx-4", about: "Endless night, glowing crystals and fireflies",
+      seed: 58, offset: 300, hills: 50, ridges: 10, lake: null,
+      sky: { horizon: [0.12, 0.10, 0.26], mid: [0.05, 0.04, 0.14], top: [0.01, 0.01, 0.04], glow: [0.6, 0.7, 1.0] },
+      sunDir: [-0.5, 0.45, -0.7], sun: 0xa8b8ff, sunPower: 1.3, hemiSky: 0x8080c8, hemiGround: 0x1a1428, fog: 0x1a1830, fogDensity: 0.004,
+      sand: 0x4a4466, dust: 0x5a5478, rock: 0x24202e, grain: [0.95, 0.95, 1], rockColor: 0x7a74a0, rockTint: [0.8, 0.8, 1],
+      crystals: [0xb46bff, 0x4ff2e6, 0xff6ad5], crystalCount: 200, crystalSize: 1.6, stalk: 0x2a2a4a, bulbs: [0x6affd2, 0xb46bff, 0x4ff2e6], plants: 300,
+      giant: { bands: [110, 100, 170], shade: [40, 40, 60], ring: true }, moons: [[-600, 500, -900, 45, 0xe8e8ff], [500, 300, -1000, 18, 0xd8c8ff]],
+      particles: { color: 0xd8ff6a, size: 0.16, speed: -0.15, count: 700, glow: true },  // fireflies
+      enemies: { walker: "shade", drone: "moth" }, enemyWord: "ALIENS", bosses: { normal: "wraith", tens: "station" }
+    },
+    toxica: {
+      name: "Toxica", about: "Poison swamps, green fog and acid pools",
+      seed: 64, offset: 380, hills: 34, ridges: 5, lake: -2.5, lakeType: "acid",
+      sky: { horizon: [0.62, 0.70, 0.35], mid: [0.35, 0.45, 0.25], top: [0.10, 0.14, 0.10], glow: [0.9, 1.0, 0.6] },
+      sunDir: [0.4, 0.5, -0.75], sun: 0xe8ffb0, sunPower: 2.0, hemiSky: 0xc8e0a0, hemiGround: 0x2a3018, fog: 0x8a9a50, fogDensity: 0.0055,
+      sand: 0x55503a, dust: 0x6a6a40, rock: 0x2e2c22, grain: [1, 1, 0.9], rockColor: 0x8a8a6a, rockTint: [0.9, 0.95, 0.75],
+      crystals: [0x9aff3a, 0xd8ff4a, 0x4aff8a], crystalCount: 60, crystalSize: 1.2, stalk: 0x3a4a1a, bulbs: [0xb0ff3a, 0xffe04a, 0x6affa0], plants: 260, plantSize: 1.4,
+      giant: { bands: [200, 190, 120], shade: [50, 50, 30], ring: false }, moons: [[700, 380, -1000, 26, 0xc8d0a8]],
+      particles: { color: 0xb8ff5a, size: 0.1, speed: -0.4, count: 900, glow: true },    // drifting spores
+      enemies: { walker: "toxic", drone: "spore" }, enemyWord: "ALIENS", bosses: { normal: "hydra", tens: "tree" }
+    },
+    luminar: {
+      name: "Luminar-5", about: "A gray moon with low gravity under a huge blue planet",
+      seed: 81, offset: 460, hills: 30, ridges: 4, lake: null, gravity: 0.4,
+      sky: { horizon: [0.08, 0.08, 0.12], mid: [0.03, 0.03, 0.06], top: [0.0, 0.0, 0.02], glow: [1.0, 1.0, 0.95] },
+      sunDir: [0.6, 0.5, -0.6], sun: 0xffffff, sunPower: 3.0, hemiSky: 0x6a7090, hemiGround: 0x202020, fog: 0x0a0c14, fogDensity: 0.0012,
+      sand: 0x8a8a88, dust: 0xa8a8a4, rock: 0x4a4a4a, grain: [1, 1, 1], rockColor: 0xb0b0ac, rockTint: [0.95, 0.95, 0.95],
+      crystals: [0x8ad8ff, 0xffffff, 0x6aa8ff], crystalCount: 25, crystalSize: 1, stalk: 0x404040, bulbs: [0x8ad8ff], plants: 0,
+      giant: { bands: [70, 130, 210], shade: [40, 50, 50], ring: false, size: 2.2 }, moons: [],
+      enemies: { walker: "moonbot", drone: "satellite" }, enemyWord: "ROBOTS", bosses: { normal: "warden", tens: "station" }
     }
   },
   player: {
@@ -102,7 +158,34 @@ const CFG = {
     alien:  { health: 130, speed: 3.6, range: 24, sight: 80, shootEvery: 1.5, boltDamage: 8, boltSpeed: 34, radius: 0.9, score: 100, alien: true, centerY: 1.4 },
     // An alien flying a UFO (like the drone).
     ufo:    { health: 60, speed: 6.5, range: 28, sight: 90, shootEvery: 1.1, boltDamage: 5, boltSpeed: 40, radius: 1.2, score: 75, hover: 3.2, alien: true, centerY: 0 },
-    drone:  { health: 60,  speed: 6.5, range: 28, sight: 90, shootEvery: 1.1, boltDamage: 5, boltSpeed: 40, radius: 0.7, score: 75, hover: 3.2 }
+    drone:  { health: 60,  speed: 6.5, range: 28, sight: 90, shootEvery: 1.1, boltDamage: 5, boltSpeed: 40, radius: 0.7, score: 75, hover: 3.2 },
+
+    // ---- The newer planets' bosses (on wave 5, 15, 25...) ----
+    // Pyros-3: a flying giant of lava rock. Lava rain, big fireballs from its fists, and fire breath. Its magma core is its weak spot.
+    titan:  { name: "THE INFERNO TITAN", boss: true, health: 3600, more: 1200, speed: 9, hover: 18, orbit: 32, sight: 9999, range: 9999,
+              shootEvery: 2.4, angryEvery: 1.5, boltDamage: 9, boltSpeed: 30, radius: 6, centerY: 0, score: 3000, shot: 0xff7a1a },
+    // Verdania: a giant robot wasp. Swarms of homing stingers, fast stinger shots, and it sends out beetle drones. Its eyes are its weak spot.
+    hive:   { name: "THE HIVE QUEEN", boss: true, health: 3400, more: 1200, speed: 12, hover: 16, orbit: 30, sight: 9999, range: 9999,
+              shootEvery: 2.3, angryEvery: 1.4, boltDamage: 8, boltSpeed: 38, radius: 5, centerY: 0, score: 3000, shot: 0xb8ff4a, maxBugs: 5 },
+    // Nyx-4: a giant space jellyfish. Spirals of purple orbs, teleporting, and a laser from its eye (its weak spot).
+    wraith: { name: "THE VOID WRAITH", boss: true, alien: true, health: 3500, more: 1200, speed: 8, hover: 20, orbit: 32, sight: 9999, range: 9999,
+              shootEvery: 2.5, angryEvery: 1.6, boltDamage: 8, boltSpeed: 30, radius: 5, centerY: 0, score: 3000, shot: 0xd06aff,
+              beam: { damage: 26, width: 1.1, charge: 1.2, lasts: 1.8, sweep: 7, color: 0xc04aff } },
+    // Toxica: a three-headed flying serpent. Acid globs that splash, acid streams, and clouds of homing spores. Its eyes are its weak spot.
+    hydra:  { name: "THE PLAGUE HYDRA", boss: true, alien: true, health: 3600, more: 1200, speed: 10, hover: 18, orbit: 32, sight: 9999, range: 9999,
+              shootEvery: 2.4, angryEvery: 1.5, boltDamage: 9, boltSpeed: 30, radius: 6, centerY: 0, score: 3000, shot: 0x9aff3a },
+    // Luminar-5: a giant flying robot. Homing missiles, arm cannons, and a laser from its chest. Its visor is its weak spot.
+    warden: { name: "THE LUNAR WARDEN", boss: true, health: 3600, more: 1200, speed: 9, hover: 20, orbit: 32, sight: 9999, range: 9999,
+              shootEvery: 2.4, angryEvery: 1.5, boltDamage: 9, boltSpeed: 40, radius: 6, centerY: 0, score: 3000, shot: 0x8ae8ff,
+              beam: { damage: 26, width: 1.2, charge: 1.2, lasts: 1.8, sweep: 6, color: 0x6ad8ff } }
+  },
+  // The newer planets' enemies: the same as the robot, drone, alien and UFO (speed, aim, health), with their own look and shot color.
+  enemyLooks: {
+    magma: { like: "walker", shot: 0xff7a1a }, ember: { like: "drone", shot: 0xff9a2a },
+    vinebot: { like: "walker", shot: 0xb8ff4a }, beetle: { like: "drone", shot: 0xd8ff6a },
+    shade: { like: "alien", shot: 0xd06aff }, moth: { like: "ufo", shot: 0xff6ad5 },
+    toxic: { like: "alien", shot: 0x9aff3a }, spore: { like: "ufo", shot: 0xcaff5a },
+    moonbot: { like: "walker", shot: 0x8ae8ff }, satellite: { like: "drone", shot: 0xbff4ff }
   },
   waves: {
     first: 3, more: 1, most: 10,       // wave 1 has 3 robots, then 1 more each wave, but never more than 10
@@ -115,3 +198,7 @@ const CFG = {
   drops: { chance: 0.35, amount: 25, lasts: 25,     // robots sometimes drop health or shield
            gunChance: 0.3, gunLasts: 45, pickupRange: 2.6 }   // and sometimes a gun
 };
+for (const [kind, L] of Object.entries(CFG.enemyLooks)) {
+  CFG.robots[kind] = Object.assign({}, CFG.robots[L.like], { shot: L.shot });
+  CFG.coins[kind] = CFG.coins[L.like];
+}

@@ -35,7 +35,9 @@ function heightAt(x, z) {
   h += fbm(x * 0.06, z * 0.06, 3) * 1.4;                              // small bumps
   h *= 0.35 + 0.65 * smooth(20, 90, d);                                // the start is flatter
   h += smooth(CFG.world.edge - 20, CFG.world.edge + 80, d) * (70 + fbm(x * 0.01, z * 0.01, 4) * 60);               // mountains all around the edge
-  return P.lake != null ? Math.max(h, P.lake) : h;
+  if (P.lake == null) return h;
+  if (P.lakeType && P.lakeType !== "ice") h = Math.max(h, P.lake + 2.5 - smooth(20, 50, d) * 9 + fbm(x * 0.06, z * 0.06, 3) * 1.4);   // you start on dry land, not in water or lava
+  return Math.max(h, P.lake);
 }
 
 // ---- Textures, drawn in code (no picture files). They repeat without seams. ----
@@ -105,6 +107,7 @@ function createWorld(scene, renderer) {
   const giant = new THREE.Mesh(new THREE.SphereGeometry(170, 48, 32), new THREE.MeshStandardMaterial({ map: bands, roughness: 1, fog: false }));
   giant.position.set(700, 520, -1100);
   giant.rotation.z = 0.35;
+  giant.scale.setScalar(P.giant.size || 1);
   scene.add(giant);
   const ringTex = noiseTexture(256, (u) => { const n = noise2(u * 40, 0) * 0.7 + 0.3; return [210 * n, 180 * n, 150 * n]; }, 1);
   const ring = new THREE.Mesh(new THREE.RingGeometry(220, 360, 96, 1), new THREE.MeshBasicMaterial({ map: ringTex, side: THREE.DoubleSide, transparent: true, opacity: 0.55, fog: false }));
@@ -113,6 +116,7 @@ function createWorld(scene, renderer) {
   for (let i = 0; i < pos.count; i++) uv.setXY(i, (Math.hypot(pos.getX(i), pos.getY(i)) - 220) / 140, 0.5);
   ring.position.copy(giant.position);
   ring.rotation.set(-1.25, 0.2, 0.35);
+  ring.scale.setScalar(P.giant.size || 1);
   if (P.giant.ring) scene.add(ring);
   for (const [x, y, z, r, c] of P.moons) {
     const moon = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 16), new THREE.MeshStandardMaterial({ color: c, roughness: 1, fog: false }));
@@ -158,7 +162,7 @@ function createWorld(scene, renderer) {
   }
   geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   const tex = groundTextures(P.grain);
-  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.color, bumpMap: tex.bump, bumpScale: 0.02, roughness: 0.97, metalness: 0 }));
+  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.color, bumpMap: tex.bump, bumpScale: 0.02, roughness: 0.97, metalness: 0, envMapIntensity: 0.4 }));
   ground.receiveShadow = true;
   scene.add(ground);
   world.ground = ground;
@@ -219,13 +223,14 @@ function createWorld(scene, renderer) {
   // Alien plants: tall bendy stalks with glowing bulbs.
   const stalkMat = new THREE.MeshStandardMaterial({ color: P.stalk, roughness: 0.7 });
   const bulbMats = P.bulbs.map((col) => new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.9, roughness: 0.4 }));
-  for (let i = 0; i < W.plants; i++) {
+  const plantSize = P.plantSize || 1;
+  for (let i = 0; i < (P.plants ?? W.plants); i++) {
     const x = (rand() - 0.5) * W.edge * 1.9, z = (rand() - 0.5) * W.edge * 1.9;
     if (Math.hypot(x, z) < 10) continue;
-    const tall = 1.2 + rand() * 2.6, lean = (rand() - 0.5) * 0.8;
+    const tall = (1.2 + rand() * 2.6) * plantSize, lean = (rand() - 0.5) * 0.8 * plantSize;
     const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(lean * 0.3, tall * 0.6, 0), new THREE.Vector3(lean, tall, lean * 0.4));
-    const stalk = new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.05 + rand() * 0.04, 5), stalkMat);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16 + rand() * 0.18, 12, 8), bulbMats[i % bulbMats.length]);
+    const stalk = new THREE.Mesh(new THREE.TubeGeometry(curve, 8, (0.05 + rand() * 0.04) * plantSize, 5), stalkMat);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry((0.16 + rand() * 0.18) * plantSize, 12, 8), bulbMats[i % bulbMats.length]);
     bulb.position.copy(curve.getPoint(1));
     bulb.scale.y = 1.4;
     const plant = new THREE.Group();
@@ -236,13 +241,33 @@ function createWorld(scene, renderer) {
     scene.add(plant);
   }
 
-  // A frozen lake: smooth shiny ice over the low places.
+  // A lake over the low places: shiny ice you can walk on, shallow water or acid you wade through,
+  // or glowing lava (it burns!).
   if (P.lake != null) {
-    const ice = new THREE.Mesh(new THREE.PlaneGeometry(W.size, W.size), new THREE.MeshStandardMaterial({ color: 0x9cc8e8, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.92 }));
-    ice.rotation.x = -Math.PI / 2;
-    ice.position.y = P.lake + 0.02;
-    ice.receiveShadow = true;
-    scene.add(ice);
+    const type = P.lakeType || "ice", plane = new THREE.PlaneGeometry(W.size, W.size);
+    let mat, y = P.lake + 0.02;
+    if (type === "ice") mat = new THREE.MeshStandardMaterial({ color: 0x9cc8e8, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.92 });
+    else if (type === "lava") {
+      const lava = noiseTexture(256, (u, v) => {
+        const n = fbm(u * 8, v * 8, 4, 8), crack = Math.abs(noise2(u * 14, v * 14, 14) - 0.5) < 0.05;
+        const hot = Math.min(1, Math.max(0, (n - 0.45) * 3) + (crack ? 0.5 : 0));
+        return [40 + hot * 215, 6 + hot * 100, 2 + hot * 14];
+      }, 40);
+      lava.encoding = THREE.sRGBEncoding;
+      mat = new THREE.MeshStandardMaterial({ color: 0x401008, roughness: 0.9, emissive: 0xffffff, emissiveMap: lava, emissiveIntensity: 1.1, envMapIntensity: 0 });
+      world.lava = lava;
+    } else {
+      y = P.lake + 0.7;                                   // knee deep
+      mat = type === "acid"
+        ? new THREE.MeshStandardMaterial({ color: 0x5ad82a, emissive: 0x3aff2a, emissiveIntensity: 0.3, roughness: 0.15, metalness: 0, transparent: true, opacity: 0.82, envMapIntensity: 0.25 })
+        : new THREE.MeshStandardMaterial({ color: 0x1a5a68, roughness: 0.12, metalness: 0, transparent: true, opacity: 0.8, envMapIntensity: 0.25 });
+    }
+    Object.assign(mat, { polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 16 });   // always drawn behind the ground where the ground is higher
+    const lake = new THREE.Mesh(plane, mat);
+    lake.rotation.x = -Math.PI / 2;
+    lake.position.y = y;
+    lake.receiveShadow = true;
+    scene.add(lake);
   }
   // An aurora: glowing green and blue curtains high in the sky.
   if (P.aurora) {
@@ -268,13 +293,19 @@ function createWorld(scene, renderer) {
       scene.add(m);
     }
   }
-  // Falling snow around you.
-  if (P.snow) {
-    const N = 2500, pos = new Float32Array(N * 3);
+  // Snow, ash, pollen, fireflies or spores floating around you.
+  const FX = P.particles || (P.snow ? { color: 0xffffff, size: 0.12, speed: 1.5, count: 2500 } : null);
+  if (FX) {
+    const N = FX.count, pos = new Float32Array(N * 3);
     for (let i = 0; i < N; i++) pos.set([(rand() - 0.5) * 80, rand() * 40, (rand() - 0.5) * 80], i * 3);
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    world.snow = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.12, transparent: true, opacity: 0.85, depthWrite: false }));
+    const dot = document.createElement("canvas"); dot.width = dot.height = 64;         // a soft round dot (not a square)
+    const dc = dot.getContext("2d"), grad = dc.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, "rgba(255,255,255,1)"); grad.addColorStop(0.4, "rgba(255,255,255,0.8)"); grad.addColorStop(1, "rgba(255,255,255,0)");
+    dc.fillStyle = grad; dc.fillRect(0, 0, 64, 64);
+    world.snow = new THREE.Points(g, new THREE.PointsMaterial({ color: FX.color, size: FX.size * 1.6, map: new THREE.CanvasTexture(dot), transparent: true, opacity: 0.85, depthWrite: false,
+      blending: FX.glow ? THREE.AdditiveBlending : THREE.NormalBlending }));
     world.snow.frustumCulled = false;
     scene.add(world.snow);
   }
@@ -283,15 +314,19 @@ function createWorld(scene, renderer) {
   world.tick = (dt, cam) => {
     t += dt;
     if (world.auroraMat) world.auroraMat.uniforms.time.value = t;
+    if (world.lava) world.lava.offset.set(Math.sin(t * 0.05) * 0.02, t * 0.004);      // the lava slowly flows
     if (!world.snow) return;
     const p = world.snow.geometry.attributes.position, a = p.array;
     for (let i = 0; i < a.length; i += 3) {                    // each flake falls; flakes too far away wrap around to your other side
-      a[i + 1] -= dt * (1.5 + (i % 7) * 0.15);
-      a[i] += Math.sin(t + i) * dt * 0.3;
+      a[i + 1] -= dt * FX.speed * (1 + (i % 7) * 0.1);
+      a[i] += Math.sin(t + i) * dt * (FX.glow ? 0.8 : 0.3);
+      a[i + 2] += Math.cos(t * 0.7 + i) * dt * (FX.glow ? 0.8 : 0);
       if (a[i + 1] < cam.y - 15) a[i + 1] += 40;
       if (a[i + 1] > cam.y + 25) a[i + 1] -= 40;
       if (a[i] < cam.x - 40) a[i] += 80; else if (a[i] > cam.x + 40) a[i] -= 80;
       if (a[i + 2] < cam.z - 40) a[i + 2] += 80; else if (a[i + 2] > cam.z + 40) a[i + 2] -= 80;
+      const dx = a[i] - cam.x, dy = a[i + 1] - cam.y, dz = a[i + 2] - cam.z;
+      if (dx * dx + dy * dy + dz * dz < 6) a[i + 1] = cam.y - 14;          // keep them off the camera (up close they look like big blobs)
     }
     p.needsUpdate = true;
   };

@@ -91,8 +91,9 @@ function createGame(scene, camera, world, hooks) {
       x = player.pos.x + Math.cos(a) * d; z = player.pos.z + Math.sin(a) * d;
       tries++;
     } while ((Math.hypot(x, z) > CFG.world.edge - 15 || world.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 2)) && tries < 40);
-    const makers = { walker: makeWalker, drone: makeDrone, alien: makeAlien, ufo: makeUfo, boss: makeBoss, tree: makeTree, behemoth: makeBehemoth, station: makeStation };
-    const model = makers[kind]();
+    const makers = { walker: makeWalker, drone: makeDrone, alien: makeAlien, ufo: makeUfo, boss: makeBoss, tree: makeTree, behemoth: makeBehemoth, station: makeStation,
+                     titan: makeTitan, hive: makeHive, wraith: makeWraith, hydra: makeHydra, warden: makeWarden };
+    const model = LOOKS[kind] ? makeLook(kind) : makers[kind]();      // the newer planets' enemies are built in planet-enemies.js
     const r = {
       kind, def, model, pos: new THREE.Vector3(x, heightAt(x, z) + (def.hover || 0), z), yaw: 0,
       health: def.health, shootTimer: 1 + rand() * def.shootEvery, seed: rand() * 100, alert: false, flash: 0,
@@ -152,8 +153,178 @@ function createGame(scene, camera, world, hooks) {
     boss: { anim: animateBoss, attack: (r, a) => bossAttack(r, a) },
     tree: { anim: animateTree, attack: (r, a) => treeAttack(r, a) },
     behemoth: { anim: animateBehemoth, attack: (r, a) => behemothAttack(r, a) },
-    station: { anim: animateStation, attack: (r, a) => stationAttack(r, a) }
+    station: { anim: animateStation, attack: (r, a) => stationAttack(r, a) },
+    titan: { anim: animateTitan, attack: (r, a) => titanAttack(r, a) },
+    hive: { anim: animateHive, attack: (r, a) => hiveAttack(r, a) },
+    wraith: { anim: animateWraith, attack: (r, a) => wraithAttack(r, a) },
+    hydra: { anim: animateHydra, attack: (r, a) => hydraAttack(r, a) },
+    warden: { anim: animateWarden, attack: (r, a) => wardenAttack(r, a) }
   };
+
+  // ---- The newer planets' bosses ----
+  // Glowing balls of fire, acid, poison or energy. They can fall (gravity), splash when they land (splash = how far),
+  // or follow you (homing = how fast they turn).
+  const orbGeo = new THREE.SphereGeometry(0.3, 14, 10);
+  function orbShot(from, v, damage, color, opts = {}) {
+    const [core, halo] = shotLook(color), m = new THREE.Mesh(orbGeo, core), h = new THREE.Mesh(orbGeo, halo);
+    h.scale.setScalar(1.9); m.add(h);
+    fireBolt(from, v, damage, opts.size || 1, Object.assign({ mesh: m, radius: 0.35 + (opts.size || 1) * 0.35, color }, opts));
+  }
+  const aimFrom = (from, to, speed) => to.clone().sub(from).normalize().multiplyScalar(speed);
+  function lobTo(from, land, T, G) { const v = land.clone().sub(from).divideScalar(T); v.y = (land.y - from.y + 0.5 * G * T * T) / T; return v; }
+  function around(d) {                       // a random spot on the ground near you
+    const a = rand() * Math.PI * 2, r = rand() * d, p = target().add(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r));
+    p.y = heightAt(p.x, p.z) + 0.3;
+    return p;
+  }
+  // Enemies that fly out of a boss (UFOs from the station, beetle drones from the Hive Queen).
+  function launchMinions(r, from, n) {
+    for (let i = 0; i < n; i++) r.pending.push({ at: g.time + i * 0.6, fn: () => {
+      if (!g.robots.includes(r)) return;
+      r.model.root.updateMatrixWorld(true);
+      spawnRobot("drone");
+      const u = g.robots[g.robots.length - 1], at = worldPoint(from);
+      u.pos.copy(at); u.model.root.position.copy(at); u.alert = true; u.fromStation = true;
+      burst(at.clone(), 20, u.def.shot || 0x5ad8ff, 5, 1);
+      hooks.sound("hangar", r.pos);
+    } });
+  }
+  // THE INFERNO TITAN: lava rain that splashes, big fireballs from its fists, or fire breath.
+  function titanAttack(r, angry) {
+    r.model.root.updateMatrixWorld(true);
+    const def = r.def, c = def.shot, kind = r.attack++ % 3, M = r.model.muzzles;
+    hooks.sound("fireball", r.pos);
+    if (kind === 0) {
+      const G = 18, T = 1.9;
+      for (let i = 0; i < (angry ? 14 : 10); i++) r.pending.push({ at: g.time + i * 0.08, fn: () => {
+        r.model.root.updateMatrixWorld(true);
+        const from = worldPoint(M[i % 3]);
+        orbShot(from, lobTo(from, around(10), T, G), def.boltDamage, c, { size: 1.6, gravity: G, splash: 3 });
+      } });
+    } else if (kind === 1) {
+      for (let k = 0; k < (angry ? 4 : 3); k++) r.pending.push({ at: g.time + k * 0.35, fn: () => {
+        r.model.root.updateMatrixWorld(true);
+        for (const f of [M[1], M[2]]) { const from = worldPoint(f); orbShot(from, aimFrom(from, around(3), def.boltSpeed), def.boltDamage * 1.3, c, { size: 2.2, splash: 3.5 }); }
+        hooks.sound("fireball", r.pos);
+      } });
+    } else {
+      for (let i = 0; i < (angry ? 24 : 18); i++) r.pending.push({ at: g.time + i * 0.09, fn: () => {
+        r.model.root.updateMatrixWorld(true);
+        const from = worldPoint(M[0]), to = target().add(new THREE.Vector3((rand() - 0.5) * 3, rand() - 0.5, (rand() - 0.5) * 3));
+        orbShot(from, aimFrom(from, to, def.boltSpeed * 1.2), def.boltDamage * 0.6, i % 2 ? 0xffb02a : c, { size: 1.1 });
+      } });
+    }
+  }
+  // THE HIVE QUEEN: a swarm of homing stingers, fast stinger shots, or it sends out beetle drones.
+  function hiveAttack(r, angry) {
+    r.model.root.updateMatrixWorld(true);
+    const def = r.def, c = def.shot, kind = r.attack++ % 3, sting = r.model.muzzles[0];
+    if (kind === 0) {
+      hooks.sound("buzz", r.pos);
+      for (let i = 0; i < (angry ? 12 : 8); i++) r.pending.push({ at: g.time + i * 0.1, fn: () => {
+        r.model.root.updateMatrixWorld(true);
+        const from = worldPoint(sting), out = new THREE.Vector3(rand() - 0.5, rand() * 0.6, rand() - 0.5).normalize().multiplyScalar(def.boltSpeed * 0.55);
+        orbShot(from, out, def.boltDamage * 0.7, c, { size: 0.7, homing: 1.8, life: 5 });
+      } });
+    } else if (kind === 1) {
+      for (let i = 0; i < (angry ? 8 : 6); i++) r.pending.push({ at: g.time + i * 0.16, fn: () => {
+        r.model.root.updateMatrixWorld(true);
+        const from = worldPoint(sting);
+        fireBolt(from, aimFrom(from, target().add(new THREE.Vector3((rand() - 0.5) * 2, 0, (rand() - 0.5) * 2)), def.boltSpeed), def.boltDamage, 1.5, { color: c });
+        hooks.sound("bossShot", r.pos);
+      } });
+    } else {
+      const n = Math.min(angry ? 3 : 2, def.maxBugs - g.robots.filter((o) => o.fromStation).length);
+      if (n <= 0) return hiveAttack(r, angry);            // enough bugs already: shoot instead
+      launchMinions(r, r.model.nest, n);
+      hooks.banner("BUGS INCOMING!");
+    }
+  }
+  // THE VOID WRAITH: a spiral of purple orbs, a teleport then a fan of orbs, or a laser from its eye.
+  function wraithAttack(r, angry) {
+    r.model.root.updateMatrixWorld(true);
+    const def = r.def, c = def.shot, kind = r.attack++ % 3;
+    if (kind === 0) {
+      hooks.sound("alienShot", r.pos);
+      const arms = angry ? 6 : 4, turn = rand() < 0.5 ? 1 : -1;
+      for (let k = 0; k < 16; k++) r.pending.push({ at: g.time + k * 0.12, fn: () => {
+        r.model.root.updateMatrixWorld(true);
+        const from = worldPoint(r.model.core), toYou = Math.atan2(player.pos.z - from.z, player.pos.x - from.x);
+        const slope = (player.pos.y + 1 - from.y) / Math.max(1, Math.hypot(player.pos.x - from.x, player.pos.z - from.z));   // aimed down to your height
+        for (let i = 0; i < arms; i++) {
+          const a = toYou + turn * k * 0.22 + i / arms * Math.PI * 2;
+          orbShot(from, new THREE.Vector3(Math.cos(a), slope, Math.sin(a)).normalize().multiplyScalar(def.boltSpeed * 0.55), def.boltDamage * 0.8, c, { size: 1.3, life: 5 });
+        }
+      } });
+    } else if (kind === 1) {
+      burst(r.pos.clone(), 60, c, 10, 4);
+      r.orbit += Math.PI * (0.6 + rand() * 0.8);
+      r.pos.set(player.pos.x + Math.cos(r.orbit) * def.orbit, 0, player.pos.z + Math.sin(r.orbit) * def.orbit);
+      r.pos.y = heightAt(r.pos.x, r.pos.z) + def.hover;
+      r.model.root.position.copy(r.pos);
+      burst(r.pos.clone(), 60, c, 10, 4);
+      hooks.sound("alienWarp", r.pos);
+      r.pending.push({ at: g.time + 0.6, fn: () => {
+        r.model.root.updateMatrixWorld(true);
+        const from = worldPoint(r.model.muzzles[0]), aim = target(), side = new THREE.Vector3(-(aim.z - from.z), 0, aim.x - from.x).normalize(), n = angry ? 9 : 7;
+        for (let i = 0; i < n; i++) orbShot(from, aimFrom(from, aim.clone().addScaledVector(side, (i - (n - 1) / 2) * 2.2), def.boltSpeed), def.boltDamage, c, { size: 1.2 });
+        hooks.sound("alienShot", r.pos);
+      } });
+    } else {
+      startBeam(r, r.model.muzzles[0]);
+      hooks.sound("beamCharge", r.pos);
+    }
+  }
+  // THE PLAGUE HYDRA: acid globs from all three heads that splash, acid streams, or a cloud of homing spores.
+  function hydraAttack(r, angry) {
+    r.model.root.updateMatrixWorld(true);
+    const def = r.def, c = def.shot, kind = r.attack++ % 3, M = r.model.muzzles;
+    hooks.sound("spit", r.pos);
+    if (kind === 0) {
+      const G = 16, T = 2.0;
+      for (let i = 0; i < (angry ? 12 : 9); i++) r.pending.push({ at: g.time + i * 0.1, fn: () => {
+        r.model.root.updateMatrixWorld(true);
+        const from = worldPoint(M[i % 3]);
+        orbShot(from, lobTo(from, around(9), T, G), def.boltDamage, c, { size: 1.4, gravity: G, splash: 3 });
+      } });
+    } else if (kind === 1) {
+      for (let k = 0; k < (angry ? 8 : 6); k++) r.pending.push({ at: g.time + k * 0.13, fn: () => {
+        r.model.root.updateMatrixWorld(true);
+        for (const mz of M) { const from = worldPoint(mz); orbShot(from, aimFrom(from, target().add(new THREE.Vector3((rand() - 0.5) * 2.5, 0, (rand() - 0.5) * 2.5)), def.boltSpeed * 1.2), def.boltDamage * 0.5, c, { size: 0.9 }); }
+        if (k % 2 === 0) hooks.sound("spit", r.pos);
+      } });
+    } else {
+      for (let i = 0; i < (angry ? 14 : 10); i++) r.pending.push({ at: g.time + i * 0.08, fn: () => {
+        r.model.root.updateMatrixWorld(true);
+        const from = worldPoint(r.model.core), out = new THREE.Vector3(rand() - 0.5, rand() * 0.3, rand() - 0.5).normalize().multiplyScalar(12);
+        orbShot(from, out, def.boltDamage * 0.7, 0xcaff5a, { size: 1.1, homing: 0.9, life: 6 });
+      } });
+    }
+  }
+  // THE LUNAR WARDEN: homing missiles from its shoulders, its arm cannons, or a laser from its chest.
+  function wardenAttack(r, angry) {
+    r.model.root.updateMatrixWorld(true);
+    const def = r.def, c = def.shot, kind = r.attack++ % 3, M = r.model.muzzles, arms = [M[0], M[2]], pods = [M[1], M[3]];
+    if (kind === 0) {
+      for (let i = 0; i < (angry ? 8 : 6); i++) r.pending.push({ at: g.time + i * 0.15, fn: () => {
+        r.model.root.updateMatrixWorld(true);
+        const from = worldPoint(pods[i % 2]), up = new THREE.Vector3((rand() - 0.5) * 0.6, 1, (rand() - 0.5) * 0.6).normalize().multiplyScalar(22);
+        orbShot(from, up, def.boltDamage, 0xffa04a, { size: 0.9, homing: 2.2, life: 6, splash: 3 });
+        hooks.sound("missile", r.pos);
+      } });
+    } else if (kind === 1) {
+      for (let i = 0; i < (angry ? 10 : 8); i++) r.pending.push({ at: g.time + i * 0.14, fn: () => {
+        r.model.root.updateMatrixWorld(true);
+        const from = worldPoint(arms[i % 2]);
+        fireBolt(from, aimFrom(from, target().add(new THREE.Vector3((rand() - 0.5) * 2, (rand() - 0.5), (rand() - 0.5) * 2)), def.boltSpeed), def.boltDamage, 1.4, { color: c });
+        hooks.sound("bossShot", r.pos);
+      } });
+    } else {
+      startBeam(r, r.model.cannons[0]);
+      if (angry) for (const a of arms) startBeam(r, a);
+      hooks.sound("beamCharge", r.pos);
+    }
+  }
 
   // The Frost Behemoth shoots ice shards: a wide fan, a rain of shards falling all around you, or an icy breath.
   function shootIce(from, v, damage, gravity = 0) {
@@ -223,6 +394,7 @@ function createGame(scene, camera, world, hooks) {
   const beamCoreMat = new THREE.MeshBasicMaterial({ color: 0xffe8d0, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
   function startBeam(r, cannon) {
     const outer = new THREE.Mesh(tracerGeo, beamOuterMat.clone()), core = new THREE.Mesh(tracerGeo, beamCoreMat);
+    if (r.def.beam.color) outer.material.color.set(r.def.beam.color);
     scene.add(outer, core);
     g.beams.push({ r, cannon, t: 0, aim: target().add(new THREE.Vector3((rand() - 0.5) * 14, 0, (rand() - 0.5) * 14)), outer, core, tick: 0, fired: false });
   }
@@ -252,7 +424,7 @@ function createGame(scene, camera, world, hooks) {
       const w = B.width * (0.9 + Math.random() * 0.2);
       place(b.outer, w); place(b.core, w * 0.35);
       b.core.visible = true; b.outer.material.opacity = 0.6;
-      burst(end, 5, 0xff9a6a, 7, 4);
+      burst(end, 5, B.color || 0xff9a6a, 7, 4);
       seg.set(from, end);
       const who = player.inShip ? ship.pos : tmp2.copy(player.pos).setY(player.pos.y + 1);
       seg.closestPointToPoint(who, true, near);
@@ -372,7 +544,7 @@ function createGame(scene, camera, world, hooks) {
       const from = worldPoint(r.model.muzzle);
       const aim = tmp.copy(player.pos).setY(player.pos.y + 1.1).add(new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(dist * 0.06));
       const v = aim.sub(from).normalize().multiplyScalar(def.boltSpeed);
-      fireBolt(from, v, def.boltDamage, 1, { blue: def.alien });
+      fireBolt(from, v, def.boltDamage, 1, { blue: def.alien, color: def.shot });
       hooks.sound(def.alien ? "alienShot" : "enemyShot", from);
     }
     // Flashes when hit.
@@ -389,14 +561,24 @@ function createGame(scene, camera, world, hooks) {
   // `opts` can give it a different look (mesh), a bigger hit size (radius), make it fall (gravity) or tumble (spin).
   const blueBoltMat = new THREE.MeshBasicMaterial({ color: 0x6ae8ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   const blueHaloMat = new THREE.MeshBasicMaterial({ color: 0x2a8cff, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false });
+  const shotMats = {};
+  function shotLook(color) {                 // a glowing core and halo in any color (cached)
+    return shotMats[color] || (shotMats[color] = [
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.35), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false })]);
+  }
   function fireBolt(from, v, damage, size = 1, opts = {}) {
     let m = opts.mesh;
-    if (!m) { m = new THREE.Mesh(boltGeo, opts.blue ? blueBoltMat : boltMat); m.add(new THREE.Mesh(haloGeo, opts.blue ? blueHaloMat : haloMat)); }
+    if (!m) {
+      const [core, halo] = opts.color ? shotLook(opts.color) : opts.blue ? [blueBoltMat, blueHaloMat] : [boltMat, haloMat];
+      m = new THREE.Mesh(boltGeo, core); m.add(new THREE.Mesh(haloGeo, halo));
+    }
     m.scale.setScalar(size);
     m.position.copy(from);
     m.lookAt(tmp.copy(from).add(v));
     scene.add(m);
-    g.bolts.push({ m, v, damage, life: opts.gravity ? 5 : 3, radius: opts.radius || 0.55, gravity: opts.gravity || 0, spin: opts.spin || 0, leaves: opts.leaves, ice: opts.ice });
+    g.bolts.push({ m, v, damage, life: opts.life || (opts.gravity ? 5 : 3), radius: opts.radius || 0.55, gravity: opts.gravity || 0, spin: opts.spin || 0, leaves: opts.leaves, ice: opts.ice,
+                   color: opts.color, splash: opts.splash || 0, homing: opts.homing || 0 });
   }
   function hurtRobot(r, damage, crit, at) {
     r.health -= damage;
@@ -413,7 +595,7 @@ function createGame(scene, camera, world, hooks) {
     g.kills++;
     const center = r.pos.clone().setY(r.pos.y + (r.def.centerY ?? 1.5));
     if (r.def.alien) { burst(center, 50, 0x6ae8ff, 6, 3); burst(center, 20, 0xffffff, 3, 2); }
-    else explosion(center, r.isBoss ? 3 : r.kind === "drone" ? 0.7 : 1);
+    else explosion(center, r.isBoss ? 3 : r.def.hover ? 0.7 : 1);
     hooks.coins(r.isBoss ? CFG.coins.boss * (r.def.coinBonus || 1) : CFG.coins[r.kind]);
     hooks.sound(r.def.alien ? "alienWarp" : "explode");
     if (r.isBoss) {                                // a huge blast, and lots of prizes
@@ -852,7 +1034,7 @@ function createGame(scene, camera, world, hooks) {
     player.vel.x += (wish.x - player.vel.x) * grip;
     player.vel.z += (wish.z - player.vel.z) * grip;
     if (k.Space && player.onGround) { player.vel.y = P.jump; player.onGround = false; hooks.sound("jump"); }
-    player.vel.y -= P.gravity * dt;
+    player.vel.y -= P.gravity * (PLANET.gravity || 1) * dt;          // low gravity on some planets: you jump higher
     player.pos.addScaledVector(player.vel, dt);
     pushOut(player.pos, P.radius);
     const ground = heightAt(player.pos.x, player.pos.z);
@@ -860,6 +1042,12 @@ function createGame(scene, camera, world, hooks) {
       if (!player.onGround && player.vel.y < -12) hooks.sound("land");
       player.pos.y = ground; player.vel.y = 0; player.onGround = true;
     } else player.onGround = false;
+    // Lava burns: standing in it hurts a little every half second.
+    if (PLANET.lakeType === "lava" && player.onGround && ground <= PLANET.lake + 0.05 && (g.burn = (g.burn || 0) - dt) <= 0) {
+      g.burn = 0.5;
+      hurtPlayer(6);
+      burst(player.pos.clone().setY(player.pos.y + 0.3), 10, 0xff7a2a, 3, 2);
+    }
     const m = player.model;
     m.root.position.copy(player.pos);
     m.root.rotation.y = player.yaw;
@@ -953,17 +1141,28 @@ function createGame(scene, camera, world, hooks) {
     for (const b of [...g.bolts]) {
       b.life -= dt;
       if (b.gravity) b.v.y -= b.gravity * dt;
+      if (b.homing && b.m.position.distanceTo(player.inShip ? ship.pos : player.pos) > 6) {     // turns toward you (but you can still dodge it up close)
+        const speed = b.v.length();
+        b.v.lerp(target().sub(b.m.position).setLength(speed), Math.min(1, b.homing * dt)).setLength(speed);
+        b.m.lookAt(tmp2.copy(b.m.position).add(b.v));
+      }
       b.m.position.addScaledVector(b.v, dt);
       if (b.spin) { b.m.rotation.x += b.spin * dt; b.m.rotation.z += b.spin * 0.6 * dt; }
       const p = b.m.position, body = tmp.copy(player.pos);
       const hitY = Math.min(Math.max(p.y, body.y + 0.2), body.y + 1.7);
-      let gone = b.life <= 0;
-      if (player.inShip && p.distanceTo(ship.pos) < SH.radius + b.radius - 0.55) { hurtShip(b.damage); gone = true; }
-      else if (!player.inShip && player.health > 0 && Math.hypot(p.x - body.x, p.y - hitY, p.z - body.z) < b.radius) { hurtPlayer(b.damage); gone = true; }
+      let gone = b.life <= 0, hit = false;
+      if (player.inShip && p.distanceTo(ship.pos) < SH.radius + b.radius - 0.55) { hurtShip(b.damage); gone = hit = true; }
+      else if (!player.inShip && player.health > 0 && Math.hypot(p.x - body.x, p.y - hitY, p.z - body.z) < b.radius) { hurtPlayer(b.damage); gone = hit = true; }
       else if (p.y < heightAt(p.x, p.z) || world.obstacles.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r * 0.9 && p.y < o.top)) gone = true;
       if (gone && b.ice) { burst(p.clone(), 25, 0xcff2ff, 5, 2); hooks.sound("iceCrack", p); }
       else if (gone && b.leaves) { burst(p.clone(), 30, 0x4f9a2c, 5, 3); burst(p.clone(), 12, 0x7a5a3a, 4, 2); hooks.sound("treeCrash", p); }
-      else if (gone && b.life > 0) burst(p.clone(), 8, 0xff6040, 3, 1);
+      else if (gone && b.splash) {              // splashes: hurts you if you are close, even if it missed
+        burst(p.clone(), 35, b.color, 7, 3); burst(p.clone(), 12, 0xffffff, 3, 1.5);
+        hooks.sound("splash", p);
+        const you = player.inShip ? ship.pos : tmp2.copy(player.pos).setY(player.pos.y + 1);
+        if (!hit && player.health > 0 && p.distanceTo(you) < b.splash) { if (player.inShip) hurtShip(b.damage * 0.6); else hurtPlayer(b.damage * 0.6); }
+      }
+      else if (gone && b.life > 0) burst(p.clone(), 8, b.color || 0xff6040, 3, 1);
       if (gone) { scene.remove(b.m); g.bolts.splice(g.bolts.indexOf(b), 1); }
     }
     updateRockets(dt);

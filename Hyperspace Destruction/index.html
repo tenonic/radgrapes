@@ -53,9 +53,13 @@
   #shopBack { align-self: flex-start; }
   #coins { color: #ffd257; }
 
+  #menu { gap: 9px; justify-content: safe center; overflow-y: auto; padding: 12px 0; }      /* fits all the planets on small screens */
+  #menu .title { font-size: clamp(30px, min(6.5vw, 9vh), 84px); }
+  #menu .sub { font-size: 16px; }
+  #menu .keys { font-size: 12.5px; padding: 9px 20px; gap: 1px 16px; }
   .maplabel { font-size: 13px; font-weight: 800; letter-spacing: 0.15em; opacity: 0.8; margin-bottom: -10px; }
-  #maps { display: flex; gap: 10px; }
-  button.map { display: flex; flex-direction: column; gap: 2px; width: 220px; padding: 10px 14px; text-align: left; font-size: 16px; letter-spacing: 0.03em;
+  #maps { display: grid; grid-template-columns: repeat(4, 210px); gap: 8px; justify-content: center; }
+  button.map { display: flex; flex-direction: column; gap: 2px; width: 210px; padding: 8px 12px; text-align: left; font-size: 16px; letter-spacing: 0.03em;
                color: #fff; background: rgba(0,0,0,0.45); border: 2px solid rgba(255,255,255,0.2); box-shadow: none; }
   button.map small { font-size: 11px; font-weight: 600; opacity: 0.75; letter-spacing: 0; }
   button.map.on { border-color: #ffd257; background: rgba(60,40,0,0.55); box-shadow: 0 0 14px rgba(255,210,87,0.45); }
@@ -190,6 +194,7 @@
 <script src="src/config.js"></script>
 <script src="src/world.js"></script>
 <script src="src/characters.js"></script>
+<script src="src/planet-enemies.js"></script>
 <script src="src/sounds.js"></script>
 <script src="src/game.js"></script>
 <script src="src/main.js"></script>
