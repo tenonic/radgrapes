@@ -18,7 +18,8 @@ const CFG = {
       sand: 0xc07a4e, dust: 0xd9a074, rock: 0x5e4036, grain: [1, 0.97, 0.94], rockColor: 0xd8b8a8, rockTint: [1.05, 0.86, 0.76],
       crystals: [0x4ff2e6, 0xb46bff, 0x7dffb0], crystalCount: 60, crystalSize: 1, stalk: 0x3d5a3a, bulbs: [0xff6ad5, 0xffb347, 0x6affd2],
       giant: { bands: [150, 110, 90], shade: [90, 70, 60], ring: true }, moons: [[-900, 300, -700, 28, 0xcfc8c0], [-300, 650, -1200, 16, 0xb8c8d8]],
-      snow: false, aurora: false, enemyWord: "ROBOTS"
+      snow: false, aurora: false, enemyWord: "ROBOTS",
+      bosses: { normal: "boss", 10: "tree", 20: "tree" }       // which boss comes on boss waves (the Elder Tree on waves 10 and 20)
     },
     glacius: {
       name: "Glacius-7", about: "Frozen hills, ice spires, snow and an aurora",
@@ -29,7 +30,8 @@ const CFG = {
       crystals: [0x7fe0ff, 0xa8f0ff, 0x6aa8ff], crystalCount: 110, crystalSize: 2.2, stalk: 0x2c4a5a, bulbs: [0x8affff, 0xc8a8ff, 0x6affd2],
       giant: { bands: [120, 150, 190], shade: [70, 80, 60], ring: false }, moons: [[900, 380, -900, 40, 0xe6eef8], [-700, 520, -1100, 20, 0xc8d4e8]],
       snow: true, aurora: true,
-      enemies: { walker: "alien", drone: "ufo" }, enemyWord: "ALIENS"     // aliens instead of robots here
+      enemies: { walker: "alien", drone: "ufo" }, enemyWord: "ALIENS",    // aliens instead of robots here
+      bosses: { normal: "behemoth", tens: "station" }         // the Frost Behemoth on wave 5, 15...; the Mega Station on wave 10, 20...
     }
   },
   player: {
@@ -83,11 +85,19 @@ const CFG = {
     walker: { health: 130, speed: 3.6, range: 24, sight: 80, shootEvery: 1.5, boltDamage: 8, boltSpeed: 34, radius: 0.9, score: 100 },
     // A flying drone: weaker, but faster.
     // The boss ship: comes every 5th wave, flies around you and fires many lasers at once.
-    boss:   { name: "ROBOT DREADNOUGHT", health: 3000, more: 1500, speed: 11, hover: 24, orbit: 36, sight: 9999, range: 9999,
+    boss:   { name: "ROBOT DREADNOUGHT", boss: true, health: 3000, more: 1500, speed: 11, hover: 24, orbit: 36, sight: 9999, range: 9999,
               shootEvery: 2.6, angryEvery: 1.6, boltDamage: 9, boltSpeed: 36, radius: 5.5, centerY: 0, score: 2500 },
     // The wave 20 boss is a giant flying tree that shoots mini trees.
-    tree:   { name: "THE ELDER TREE", health: 16000, more: 0, speed: 8, hover: 20, orbit: 34, sight: 9999, range: 9999,
+    tree:   { name: "THE ELDER TREE", boss: true, coinBonus: 3, health: 16000, more: 0, speed: 8, hover: 20, orbit: 34, sight: 9999, range: 9999,
               shootEvery: 2.4, angryEvery: 1.5, boltDamage: 14, boltSpeed: 26, radius: 8, centerY: 6, score: 6000 },
+    // Glacius-7's bosses.
+    // A giant alien creature with wings and ice spikes. It shoots ice shards. Its glowing eyes are its weak spot.
+    behemoth: { name: "THE FROST BEHEMOTH", boss: true, alien: true, health: 3500, more: 1200, speed: 10, hover: 18, orbit: 32, sight: 9999, range: 9999,
+                shootEvery: 2.4, angryEvery: 1.5, boltDamage: 9, boltSpeed: 34, radius: 6, centerY: 0, score: 3000 },
+    // A moon-sized battle station: giant sweeping laser beams from its dish, turrets, and aliens in UFOs from its hangar. Its reactor underneath is its weak spot.
+    station:  { name: "THE MEGA STATION", boss: true, huge: true, health: 9000, more: 3000, speed: 8, hover: 72, orbit: 78, sight: 9999, range: 9999,
+                shootEvery: 3.2, angryEvery: 2.2, boltDamage: 8, boltSpeed: 50, radius: 28, centerY: 0, score: 5000,
+                beam: { damage: 30, width: 2.4, charge: 1.4, lasts: 2.2, sweep: 7 }, ufos: 3, maxUfos: 6, coinBonus: 2 },
     // Glacius-7's aliens: the same speed and aim as the robots, just a different look (and blue shots).
     alien:  { health: 130, speed: 3.6, range: 24, sight: 80, shootEvery: 1.5, boltDamage: 8, boltSpeed: 34, radius: 0.9, score: 100, alien: true, centerY: 1.4 },
     // An alien flying a UFO (like the drone).
@@ -98,7 +108,7 @@ const CFG = {
     first: 3, more: 1, most: 10,       // wave 1 has 3 robots, then 1 more each wave, but never more than 10
     dronesFrom: 2,                     // drones come from wave 2
     bossEvery: 5,                      // the boss ship comes every 5th wave
-    treeWave: 20,                      // on wave 20 the boss is the Elder Tree
+                                       // (which boss it is depends on the planet: see `bosses` in maps)
     gap: 5,                            // seconds between waves
     near: 55, far: 85                  // how far from the player robots appear
   },

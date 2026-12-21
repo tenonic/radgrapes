@@ -5,7 +5,7 @@ function createGame(scene, camera, world, hooks) {
   const P = CFG.player, C = CFG.camera, GUNS = CFG.guns;
   const g = {
     state: "menu", time: 0, wave: 0, score: 0, waveTimer: 3, kills: 0,
-    robots: [], bolts: [], pieces: [], warps: [], drops: [], guns: [], rockets: [], tracers: [], blasts: [],
+    robots: [], bolts: [], pieces: [], warps: [], collapses: [], beams: [], drops: [], guns: [], rockets: [], tracers: [], blasts: [],
     input: { keys: {}, fire: false, aim: false }
   };
   const rand = Math.random;
@@ -91,15 +91,15 @@ function createGame(scene, camera, world, hooks) {
       x = player.pos.x + Math.cos(a) * d; z = player.pos.z + Math.sin(a) * d;
       tries++;
     } while ((Math.hypot(x, z) > CFG.world.edge - 15 || world.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 2)) && tries < 40);
-    const model = kind === "tree" ? makeTree() : kind === "boss" ? makeBoss() : kind === "drone" ? makeDrone()
-      : kind === "alien" ? makeAlien() : kind === "ufo" ? makeUfo() : makeWalker();
+    const makers = { walker: makeWalker, drone: makeDrone, alien: makeAlien, ufo: makeUfo, boss: makeBoss, tree: makeTree, behemoth: makeBehemoth, station: makeStation };
+    const model = makers[kind]();
     const r = {
       kind, def, model, pos: new THREE.Vector3(x, heightAt(x, z) + (def.hover || 0), z), yaw: 0,
       health: def.health, shootTimer: 1 + rand() * def.shootEvery, seed: rand() * 100, alert: false, flash: 0,
       wander: new THREE.Vector3(x + (rand() - 0.5) * 40, 0, z + (rand() - 0.5) * 40), step: 0,
       pending: []
     };
-    if (kind === "boss" || kind === "tree") {
+    if (def.boss) {
       r.isBoss = true;
       g.bosses = (g.bosses || 0) + 1;
       r.health = r.maxHealth = def.health + def.more * (g.bosses - 1);    // each boss is tougher
@@ -131,21 +131,136 @@ function createGame(scene, camera, world, hooks) {
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     r.yaw += turn * Math.min(1, dt * 1.5);
     r.model.root.position.copy(r.pos);
-    r.model.root.rotation.set(0, r.yaw, -turn * 0.3);
-    (r.kind === "tree" ? animateTree : animateBoss)(r.model, g.time, Math.max(0, 1 - r.shootTimer / 0.8));
+    r.model.root.rotation.set(0, r.yaw, r.kind === "station" ? 0 : -turn * 0.3);
+    BOSSES[r.kind].anim(r.model, g.time, Math.max(0, 1 - r.shootTimer / 0.8));
     // Attacks.
     for (const p of [...r.pending]) if (g.time >= p.at) { r.pending.splice(r.pending.indexOf(p), 1); p.fn(); }
     if (player.health > 0 && (r.shootTimer -= dt) <= 0) {
       r.shootTimer = angry ? def.angryEvery : def.shootEvery;
-      (r.kind === "tree" ? treeAttack : bossAttack)(r, angry);
+      BOSSES[r.kind].attack(r, angry);
     }
     if (r.flash > 0) r.flash -= dt;
     const glow = Math.max(0, r.flash) * 4;
     for (const m of r.model.mats) m.emissive.setRGB(glow, glow * 0.9, glow * 0.8);
   }
   const target = () => player.pos.clone().setY(player.pos.y + (player.inShip ? 0 : 1.1));
-  function bossShot(from, at, r, size = 1.6) {
-    fireBolt(from, at.clone().sub(from).normalize().multiplyScalar(r.def.boltSpeed), r.def.boltDamage, size);
+  function bossShot(from, at, r, size = 1.6, blue = false) {
+    fireBolt(from, at.clone().sub(from).normalize().multiplyScalar(r.def.boltSpeed), r.def.boltDamage, size, { blue });
+  }
+  // How each boss moves its parts and attacks.
+  const BOSSES = {
+    boss: { anim: animateBoss, attack: (r, a) => bossAttack(r, a) },
+    tree: { anim: animateTree, attack: (r, a) => treeAttack(r, a) },
+    behemoth: { anim: animateBehemoth, attack: (r, a) => behemothAttack(r, a) },
+    station: { anim: animateStation, attack: (r, a) => stationAttack(r, a) }
+  };
+
+  // The Frost Behemoth shoots ice shards: a wide fan, a rain of shards falling all around you, or an icy breath.
+  function shootIce(from, v, damage, gravity = 0) {
+    fireBolt(from, v, damage, 1.3, { mesh: makeIceShard(), radius: 0.75, gravity, ice: true });
+  }
+  function behemothAttack(r, angry) {
+    r.model.root.updateMatrixWorld(true);
+    const def = r.def, mouth = worldPoint(r.model.muzzles[0]), kind = r.attack++ % 3;
+    hooks.sound("iceShot", r.pos);
+    if (kind === 0) {
+      const aim = target(), side = new THREE.Vector3(-(aim.z - r.pos.z), 0, aim.x - r.pos.x).normalize(), n = angry ? 11 : 9;
+      for (let i = 0; i < n; i++) {
+        const to = aim.clone().addScaledVector(side, (i - (n - 1) / 2) * 2.2);
+        shootIce(mouth, to.sub(mouth).normalize().multiplyScalar(def.boltSpeed), def.boltDamage);
+      }
+    } else if (kind === 1) {
+      const G = 16, T = 2.0;
+      for (let i = 0; i < (angry ? 18 : 13); i++) {
+        const from = worldPoint(r.model.muzzles[i % 3]), a = rand() * Math.PI * 2, d = rand() * 10;
+        const land = target().add(new THREE.Vector3(Math.cos(a) * d, 0, Math.sin(a) * d));
+        land.y = heightAt(land.x, land.z) + 0.3;
+        const v = land.clone().sub(from).divideScalar(T);
+        v.y = (land.y - from.y + 0.5 * G * T * T) / T;
+        r.pending.push({ at: g.time + i * 0.07, fn: () => shootIce(from, v, def.boltDamage, G) });
+      }
+    } else {
+      for (let i = 0; i < (angry ? 22 : 16); i++) r.pending.push({ at: g.time + i * 0.1, fn: () => {
+        r.model.root.updateMatrixWorld(true);
+        const from = worldPoint(r.model.muzzles[0]), to = target().add(new THREE.Vector3((rand() - 0.5) * 2.5, (rand() - 0.5) * 1, (rand() - 0.5) * 2.5));
+        shootIce(from, to.sub(from).normalize().multiplyScalar(def.boltSpeed * 1.1), def.boltDamage * 0.6);
+      } });
+    }
+  }
+
+  // The Mega Station: two giant laser beams that slowly sweep toward you, aliens in UFOs from its hangar,
+  // or all four turrets firing.
+  function stationAttack(r, angry) {
+    r.model.root.updateMatrixWorld(true);
+    const def = r.def, kind = r.attack++ % 3;
+    if (kind === 0) {
+      for (const c of r.model.cannons) startBeam(r, c);
+      if (angry) startBeam(r, r.model.muzzles[r.attack % r.model.muzzles.length]);
+      hooks.sound("beamCharge", r.pos);
+    } else if (kind === 1) {
+      const alive = g.robots.filter((o) => o.fromStation).length, n = Math.min(def.ufos + (angry ? 1 : 0), def.maxUfos - alive);
+      for (let i = 0; i < n; i++) r.pending.push({ at: g.time + i * 0.6, fn: () => {
+        if (!g.robots.includes(r)) return;
+        r.model.root.updateMatrixWorld(true);
+        spawnRobot("drone");                                // an alien in a UFO on Glacius-7
+        const u = g.robots[g.robots.length - 1], at = worldPoint(r.model.hangar);
+        u.pos.copy(at); u.model.root.position.copy(at); u.alert = true; u.fromStation = true;
+        burst(at.clone(), 20, 0x5ad8ff, 5, 1);
+        hooks.sound("hangar", r.pos);
+      } });
+      if (n > 0) hooks.banner("UFOS LAUNCHED!");
+    } else {
+      for (let k = 0; k < 3; k++) r.pending.push({ at: g.time + k * 0.35, fn: () => {
+        r.model.root.updateMatrixWorld(true);
+        r.model.muzzles.forEach((m) => bossShot(worldPoint(m), target().add(new THREE.Vector3((rand() - 0.5) * 3, (rand() - 0.5) * 1.5, (rand() - 0.5) * 3)), r, 1.4, true));
+        hooks.sound("bossShot", r.pos);
+      } });
+    }
+  }
+  // Giant laser beams. First a thin aiming line (so you can see it coming), then the big beam,
+  // which slowly slides toward you. Standing in it hurts a lot.
+  const beamOuterMat = new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false });
+  const beamCoreMat = new THREE.MeshBasicMaterial({ color: 0xffe8d0, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+  function startBeam(r, cannon) {
+    const outer = new THREE.Mesh(tracerGeo, beamOuterMat.clone()), core = new THREE.Mesh(tracerGeo, beamCoreMat);
+    scene.add(outer, core);
+    g.beams.push({ r, cannon, t: 0, aim: target().add(new THREE.Vector3((rand() - 0.5) * 14, 0, (rand() - 0.5) * 14)), outer, core, tick: 0, fired: false });
+  }
+  const seg = new THREE.Line3(), near = new THREE.Vector3();
+  function updateBeams(dt) {
+    for (const b of [...g.beams]) {
+      const B = b.r.def.beam;
+      b.t += dt;
+      if (!g.robots.includes(b.r) || b.t > B.charge + B.lasts) {
+        scene.remove(b.outer, b.core); b.outer.material.dispose(); g.beams.splice(g.beams.indexOf(b), 1); continue;
+      }
+      b.r.model.root.updateMatrixWorld(true);
+      const from = worldPoint(b.cannon), firing = b.t > B.charge;
+      const step = target().sub(b.aim), len = step.length(), most = B.sweep * dt * (firing ? 1 : 0.5);
+      if (len > most) step.multiplyScalar(most / len);
+      b.aim.add(step);
+      const dir = b.aim.clone().sub(from).normalize();
+      let end = from.clone().addScaledVector(dir, 320);
+      for (let d = 3; d < 320; d += 1.5) { tmp.copy(from).addScaledVector(dir, d); if (tmp.y < heightAt(tmp.x, tmp.z)) { end = tmp.clone(); break; } }
+      const place = (m, w) => {
+        m.position.copy(from).add(end).multiplyScalar(0.5);
+        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tmp2.copy(end).sub(from).normalize());
+        m.scale.set(w, from.distanceTo(end), w);
+      };
+      if (!firing) { place(b.outer, 0.06 + b.t * 0.05); b.outer.material.opacity = 0.4 + Math.sin(b.t * 30) * 0.3; b.core.visible = false; continue; }
+      if (!b.fired) { b.fired = true; hooks.sound("bigLaser", from); }
+      const w = B.width * (0.9 + Math.random() * 0.2);
+      place(b.outer, w); place(b.core, w * 0.35);
+      b.core.visible = true; b.outer.material.opacity = 0.6;
+      burst(end, 5, 0xff9a6a, 7, 4);
+      seg.set(from, end);
+      const who = player.inShip ? ship.pos : tmp2.copy(player.pos).setY(player.pos.y + 1);
+      seg.closestPointToPoint(who, true, near);
+      if ((b.tick -= dt) <= 0 && near.distanceTo(who) < (player.inShip ? SH.radius : B.width + 0.4)) {
+        b.tick = 0.2;
+        if (player.inShip) hurtShip(B.damage * 0.2); else hurtPlayer(B.damage * 0.2);
+      }
+    }
   }
   // The Elder Tree throws mini trees: a fan, a rain of them falling all around you, or one giant one.
   function throwTree(from, v, size, damage, gravity = 0) {
@@ -281,7 +396,7 @@ function createGame(scene, camera, world, hooks) {
     m.position.copy(from);
     m.lookAt(tmp.copy(from).add(v));
     scene.add(m);
-    g.bolts.push({ m, v, damage, life: opts.gravity ? 5 : 3, radius: opts.radius || 0.55, gravity: opts.gravity || 0, spin: opts.spin || 0, leaves: opts.leaves });
+    g.bolts.push({ m, v, damage, life: opts.gravity ? 5 : 3, radius: opts.radius || 0.55, gravity: opts.gravity || 0, spin: opts.spin || 0, leaves: opts.leaves, ice: opts.ice });
   }
   function hurtRobot(r, damage, crit, at) {
     r.health -= damage;
@@ -299,7 +414,7 @@ function createGame(scene, camera, world, hooks) {
     const center = r.pos.clone().setY(r.pos.y + (r.def.centerY ?? 1.5));
     if (r.def.alien) { burst(center, 50, 0x6ae8ff, 6, 3); burst(center, 20, 0xffffff, 3, 2); }
     else explosion(center, r.isBoss ? 3 : r.kind === "drone" ? 0.7 : 1);
-    hooks.coins(r.isBoss ? CFG.coins.boss * (r.kind === "tree" ? 3 : 1) : CFG.coins[r.kind]);
+    hooks.coins(r.isBoss ? CFG.coins.boss * (r.def.coinBonus || 1) : CFG.coins[r.kind]);
     hooks.sound(r.def.alien ? "alienWarp" : "explode");
     if (r.isBoss) {                                // a huge blast, and lots of prizes
       for (let i = 0; i < 4; i++) explosion(center.clone().add(new THREE.Vector3((rand() - 0.5) * 9, (rand() - 0.5) * 3, (rand() - 0.5) * 9)), 1.6);
@@ -311,6 +426,7 @@ function createGame(scene, camera, world, hooks) {
     }
     // Aliens shrink away in a flash (they warp home). Robots break into their parts, which fly apart and bounce.
     if (r.def.alien) { g.warps.push({ m: r.model.root, t: 0 }); }
+    else if (r.def.huge) { g.collapses.push({ r, t: 0, next: 0 }); }        // too big to break apart: it blows up bit by bit
     else {
     r.model.root.updateMatrixWorld(true);
     const parts = [];
@@ -780,7 +896,8 @@ function createGame(scene, camera, world, hooks) {
         g.toSpawn--;
         const n = g.spawned++;
         const bossWave = g.wave % CFG.waves.bossEvery === 0;
-        spawnRobot(bossWave && n === 0 ? (g.wave === CFG.waves.treeWave ? "tree" : "boss") : g.wave >= CFG.waves.dronesFrom && n % 3 === 2 ? "drone" : "walker");
+        const B = PLANET.bosses, bossKind = B[g.wave] || (g.wave % 10 === 0 && B.tens) || B.normal;
+        spawnRobot(bossWave && n === 0 ? bossKind : g.wave >= CFG.waves.dronesFrom && n % 3 === 2 ? "drone" : "walker");
       }
       return;
     }
@@ -844,11 +961,26 @@ function createGame(scene, camera, world, hooks) {
       if (player.inShip && p.distanceTo(ship.pos) < SH.radius + b.radius - 0.55) { hurtShip(b.damage); gone = true; }
       else if (!player.inShip && player.health > 0 && Math.hypot(p.x - body.x, p.y - hitY, p.z - body.z) < b.radius) { hurtPlayer(b.damage); gone = true; }
       else if (p.y < heightAt(p.x, p.z) || world.obstacles.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r * 0.9 && p.y < o.top)) gone = true;
-      if (gone && b.leaves) { burst(p.clone(), 30, 0x4f9a2c, 5, 3); burst(p.clone(), 12, 0x7a5a3a, 4, 2); hooks.sound("treeCrash", p); }
+      if (gone && b.ice) { burst(p.clone(), 25, 0xcff2ff, 5, 2); hooks.sound("iceCrack", p); }
+      else if (gone && b.leaves) { burst(p.clone(), 30, 0x4f9a2c, 5, 3); burst(p.clone(), 12, 0x7a5a3a, 4, 2); hooks.sound("treeCrash", p); }
       else if (gone && b.life > 0) burst(p.clone(), 8, 0xff6040, 3, 1);
       if (gone) { scene.remove(b.m); g.bolts.splice(g.bolts.indexOf(b), 1); }
     }
     updateRockets(dt);
+    updateBeams(dt);
+    for (const c of [...g.collapses]) {                   // the giant station blowing up: explosions all over it, then it falls apart
+      c.t += dt;
+      const root = c.r.model.root, R = c.r.model.R;
+      if ((c.next -= dt) <= 0 && c.t < 2.6) {
+        c.next = 0.09;
+        const d = new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize();
+        explosion(root.position.clone().addScaledVector(d, R * (0.8 + rand() * 0.3)), 3 + rand() * 2);
+        if (rand() < 0.3) hooks.sound("explode", root.position);
+      }
+      if (c.t > 2.2) { root.scale.setScalar(Math.max(0.01, 1 - (c.t - 2.2) * 1.6)); root.rotation.z += dt * 0.6; }
+      if (c.t > 2.8 && !c.flashed) { c.flashed = true; explosion(root.position.clone(), 12); hooks.sound("bossDown"); }
+      if (c.t > 3) { scene.remove(root); g.collapses.splice(g.collapses.indexOf(c), 1); }
+    }
     for (const w of [...g.warps]) {                       // aliens warping away
       w.t += dt;
       w.m.scale.set(Math.max(0.01, 1 - w.t * 2.5), 1 + w.t * 3, Math.max(0.01, 1 - w.t * 2.5));

@@ -780,3 +780,172 @@ function animateUfo(m, t, moving, time) {
   m.body.rotation.z = Math.sin(time * 1.3) * 0.08;
   m.body.rotation.x = Math.sin(time * 0.9) * 0.05;
 }
+
+// ---- Glacius-7's bosses ----
+// The Frost Behemoth: a giant blue alien creature with wide flapping wings, ice spikes along its back,
+// a long tail, a glowing belly and six glowing eyes (its weak spot).
+function makeBehemoth() {
+  const M = alienMaterials();
+  const ice = new THREE.MeshPhysicalMaterial({ color: 0xbfeaff, roughness: 0.1, transparent: true, opacity: 0.85, clearcoat: 1, emissive: 0x2a6a9a, emissiveIntensity: 0.4 });
+  const root = new THREE.Group(), body = joint(0, 0, 0, root);
+  part(new THREE.SphereGeometry(2.2, 32, 20), M.skin, 0, 0, 0, body).scale.set(1, 0.45, 1.7);
+  part(new THREE.SphereGeometry(1.6, 24, 14), M.glow, 0, -0.45, 0, body).scale.set(0.9, 0.25, 1.5);   // glowing belly
+  const head = joint(0, 0.1, -3.3, body);
+  part(new THREE.SphereGeometry(1.2, 28, 18), M.skin, 0, 0, 0, head).scale.set(1.2, 0.6, 1.0);
+  for (const [x, y] of [[-0.55, 0.22], [0, 0.3], [0.55, 0.22], [-0.35, 0.02], [0.35, 0.02], [0, -0.1]]) {
+    part(new THREE.SphereGeometry(0.17, 14, 10), M.eye, x, y, -0.98, head).name = "head";
+  }
+  for (const side of [-1, 1]) {                                              // mandibles
+    const jaw = part(new THREE.ConeGeometry(0.16, 1.1, 8), M.dark, side * 0.5, -0.35, -1.05, head);
+    jaw.rotation.set(-Math.PI / 2 - 0.3, 0, side * 0.25);
+  }
+  const wings = [];
+  for (const side of [-1, 1]) {
+    const shape = new THREE.Shape();
+    shape.moveTo(0, -2); shape.quadraticCurveTo(side * 5, -2.6, side * 7.5, 0.4); shape.quadraticCurveTo(side * 4, 1.4, 0, 2.2); shape.lineTo(0, -2);
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.14, bevelEnabled: false, curveSegments: 14 });
+    geo.rotateX(Math.PI / 2);
+    const w = joint(side * 1.6, 0.05, 0, body);
+    part(geo, M.skin, 0, 0.07, 0, w);
+    for (let i = 1; i <= 3; i++) part(new THREE.SphereGeometry(0.16, 10, 8), M.glow, side * (2 + i * 1.7), 0, -0.4 + i * 0.25, w);   // glowing spots
+    wings.push(w);
+  }
+  for (let i = 0; i < 7; i++) {                                                // ice spikes along the back
+    const h = 1.1 + Math.sin(i * 1.3) * 0.5 + (i < 4 ? 0.6 : 0);
+    const spike = part(new THREE.ConeGeometry(0.28, h, 6), ice, 0, 0.8 + h * 0.4, -1.6 + i * 0.65, body);
+    spike.rotation.x = 0.35;
+  }
+  const tail = joint(0, 0, 3.4, body);
+  part(limbGeo(0.55, 0.06, 6), M.skin, 0, 0, 0, tail).rotation.x = -Math.PI / 2;
+  part(new THREE.ConeGeometry(0.3, 1.4, 6), ice, 0, 0, 6.3, tail).rotation.x = Math.PI / 2;
+  const muzzles = [joint(0, -0.2, -4.6, body), joint(-0.5, -0.3, -4.4, body), joint(0.5, -0.3, -4.4, body)];
+  dimReflections(root, 0.3);
+  return { root, body, wings, tail, muzzles, core: head, coreMat: M.eye, mats: [M.skin, M.dark] };
+}
+function animateBehemoth(m, t, charge) {
+  const flap = Math.sin(t * 1.6);
+  m.wings[0].rotation.z = flap * 0.35; m.wings[1].rotation.z = -flap * 0.35;
+  m.body.position.y = -flap * 0.5;
+  m.tail.rotation.y = Math.sin(t * 1.1) * 0.25;
+  m.coreMat.emissiveIntensity = 2 + charge * 4;
+}
+// An ice shard (the Behemoth shoots these). Its point faces where it flies.
+let iceShardParts = null;
+function makeIceShard() {
+  if (!iceShardParts) {
+    const geo = new THREE.ConeGeometry(0.16, 1.1, 6);
+    geo.rotateX(Math.PI / 2);
+    iceShardParts = { geo, mat: new THREE.MeshPhysicalMaterial({ color: 0xcff2ff, roughness: 0.05, clearcoat: 1, emissive: 0x4aa8ff, emissiveIntensity: 0.9, transparent: true, opacity: 0.9 }) };
+  }
+  return new THREE.Mesh(iceShardParts.geo, iceShardParts.mat);
+}
+
+// The Mega Station: a moon-sized battle station. A giant gray ball covered in metal panels and tiny lit
+// windows, with a huge laser dish on the front (its giant lasers come from there), turrets all over,
+// a ring that slowly turns around it, a glowing hangar door (UFOs come out) and a glowing reactor at
+// the bottom (its weak spot).
+let stationTextures = null;
+function makeStation() {
+  const R = 26;
+  if (!stationTextures) {
+    const lit = (u, v) => {                                   // tiny lit windows, not on the seams
+      const fx = (u * 48) % 1, fy = (v * 24) % 1;
+      return hash2(Math.floor(u * 384), Math.floor(v * 192), 384) > 0.985 && !(fx < 0.04 || fy < 0.06);
+    };
+    const color = noiseTexture(1024, (u, v) => {
+      if (lit(u, v)) return [255, 236, 190];
+      const cx = Math.floor(u * 48), cy = Math.floor(v * 24), fx = (u * 48) % 1, fy = (v * 24) % 1;
+      const seam = fx < 0.04 || fy < 0.06, block = hash2(Math.floor(u * 12), Math.floor(v * 6), 12) > 0.7 && fx > 0.3 && fx < 0.7;
+      const c = seam ? 70 : 130 + hash2(cx, cy, 48) * 34 + fbm(u * 6, v * 6, 3, 6) * 30 - (block ? 35 : 0);
+      return [c, c * 1.01, c * 1.04];
+    }, 1);
+    const glow = noiseTexture(1024, (u, v) => lit(u, v) ? [255, 220, 160] : [0, 0, 0], 1);
+    for (const t of [color, glow]) { t.repeat.set(4, 2); t.encoding = THREE.sRGBEncoding; }
+    stationTextures = { color, glow };
+  }
+  const hull = new THREE.MeshStandardMaterial({ color: 0xb4b8c0, map: stationTextures.color, emissive: 0xffffff, emissiveMap: stationTextures.glow,
+    emissiveIntensity: 1.2, roughness: 0.6, metalness: 0.55 });
+  const plate = new THREE.MeshStandardMaterial({ color: 0x8a8f98, roughness: 0.5, metalness: 0.7 });
+  const dark = MAT.dark(), red = MAT.glow(0xff3a2a), blue = MAT.glow(0x5ad8ff), core = MAT.glow(0xff7a2a), lens = MAT.glow(0x7dff6a);
+  const root = new THREE.Group(), P = (geo, mat, x = 0, y = 0, z = 0, parent = root) => part(geo, mat, x, y, z, parent);
+  const UP = new THREE.Vector3(0, 1, 0), facing = (obj, dir) => obj.quaternion.setFromUnitVectors(UP, dir.clone().normalize());
+  // The ball, with a round hole where the laser dish sits.
+  const dishDir = new THREE.Vector3(0, 0.42, -1).normalize(), hole = Math.cos(0.27);
+  const ballGeo = new THREE.SphereGeometry(R, 96, 64), pos = ballGeo.attributes.position, idx = ballGeo.index.array, keep = [], v = new THREE.Vector3();
+  for (let i = 0; i < idx.length; i += 3) {
+    let inside = true;
+    for (let k = 0; k < 3; k++) if (v.fromBufferAttribute(pos, idx[i + k]).normalize().dot(dishDir) < hole) inside = false;
+    if (!inside) keep.push(idx[i], idx[i + 1], idx[i + 2]);
+  }
+  ballGeo.setIndex(keep);
+  P(ballGeo, hull);
+  // Two glowing bands of windows, above and below the middle.
+  for (const lat of [0.45, -0.45]) P(new THREE.TorusGeometry(R * Math.cos(lat) + 0.1, 0.35, 8, 120), blue, 0, R * Math.sin(lat), 0).rotation.x = Math.PI / 2;
+  // The laser dish: a deep bowl with rings, six prongs and a glowing lens. The giant lasers fire from its tip.
+  const dish = joint(0, 0, 0, root);
+  dish.position.copy(dishDir).multiplyScalar(R - 0.95);
+  dish.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dishDir);
+  const bowl = new THREE.SphereGeometry(10, 48, 16, 0, Math.PI * 2, 0, 0.8);
+  bowl.rotateX(-Math.PI / 2); bowl.translate(0, 0, 10 * Math.cos(0.8));
+  P(bowl, plate, 0, 0, 0, dish).material = Object.assign(plate.clone(), { side: THREE.DoubleSide });
+  const depth = (r) => -(Math.sqrt(100 - r * r) - 10 * Math.cos(0.8));
+  for (const r of [2.4, 4.6, 7.17]) P(new THREE.TorusGeometry(r, r > 7 ? 0.5 : 0.18, 8, 64), dark, 0, 0, depth(r), dish);
+  const lensBall = P(new THREE.SphereGeometry(1.1, 20, 14), lens, 0, 0, depth(0) + 0.6, dish);
+  const tip = new THREE.Vector3(0, 0, 4.2);
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * Math.PI * 2, base = new THREE.Vector3(Math.cos(a) * 5.6, Math.sin(a) * 5.6, depth(5.6));
+    const prong = P(new THREE.CylinderGeometry(0.12, 0.3, base.distanceTo(tip), 8), dark, 0, 0, 0, dish);
+    prong.position.copy(base).add(tip).multiplyScalar(0.5);
+    facing(prong, tip.clone().sub(base));
+  }
+  P(new THREE.SphereGeometry(0.5, 12, 10), lens, tip.x, tip.y, tip.z, dish);
+  const focus = joint(0, 0, 4.5, dish);
+  // Metal blocks and towers all over the surface.
+  const rnd = mulberry(77);
+  for (let i = 0; i < 70; i++) {
+    const d = new THREE.Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).normalize();
+    if (d.dot(dishDir) > 0.9 || d.y < -0.9) continue;
+    const w = 0.8 + rnd() * 2.2, h = 0.4 + rnd() * (rnd() < 0.15 ? 4 : 1.2);
+    const b = P(new THREE.BoxGeometry(w, h, w * (0.5 + rnd())), rnd() < 0.5 ? plate : dark);
+    b.position.copy(d).multiplyScalar(R + h / 2 - 0.2); facing(b, d); b.rotateY(rnd() * 3);
+  }
+  P(new THREE.CylinderGeometry(0.4, 0.8, 9, 10), dark, 0, R + 4, 0);              // the tall tower on top
+  P(new THREE.SphereGeometry(0.6, 10, 8), red, 0, R + 8.8, 0);
+  // The ring that turns around it, held by four long arms.
+  const spin = joint(0, 0, 0, root);
+  P(new THREE.TorusGeometry(42, 1.4, 16, 160), plate, 0, 0, 0, spin).rotation.x = Math.PI / 2;
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2;
+    P(roundBox(5, 2.6, 4, 0.4), plate, Math.cos(a) * 42, 0, Math.sin(a) * 42, spin).rotation.y = -a;
+    P(roundBox(0.15, 0.5, 3, 0.05), blue, Math.cos(a) * 44.55, 0.4, Math.sin(a) * 44.55, spin).rotation.y = -a;
+    P(new THREE.SphereGeometry(0.4, 8, 6), red, Math.cos(a + 0.13) * 42, 1.8, Math.sin(a + 0.13) * 42, spin);
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = i / 4 * Math.PI * 2 + Math.PI / 4, s = P(new THREE.CylinderGeometry(0.8, 0.8, 17, 10), dark, Math.cos(a) * 33.5, 0, Math.sin(a) * 33.5, spin);
+    s.rotation.order = "YXZ"; s.rotation.set(0, -a, Math.PI / 2);
+  }
+  // Eight turrets on the front half.
+  const muzzles = [];
+  for (const [x, y, z] of [[-0.6, 0.7, -0.5], [0.6, 0.7, -0.5], [-0.85, 0.15, -0.5], [0.85, 0.15, -0.5], [-0.5, -0.35, -0.8], [0.5, -0.35, -0.8], [-0.25, 0.95, -0.2], [0.25, 0.95, -0.2]]) {
+    const d = new THREE.Vector3(x, y, z).normalize();
+    const base = P(new THREE.CylinderGeometry(1.4, 1.8, 1.2, 14), dark); base.position.copy(d).multiplyScalar(R + 0.4); facing(base, d);
+    const gun = P(new THREE.CylinderGeometry(0.3, 0.38, 3.2, 10), plate); gun.position.copy(d).multiplyScalar(R + 2.2); facing(gun, d);
+    const m = joint(0, 0, 0, root); m.position.copy(d).multiplyScalar(R + 4); muzzles.push(m);
+  }
+  // The hangar door (UFOs fly out of here) and the reactor at the bottom (the weak spot).
+  const hd = new THREE.Vector3(0, -0.5, -0.85).normalize();
+  const door = P(roundBox(9, 0.4, 6, 0.2), blue); door.position.copy(hd).multiplyScalar(R - 0.05); facing(door, hd);
+  const hangar = joint(0, 0, 0, root); hangar.position.copy(hd).multiplyScalar(R + 4);
+  const reactor = joint(0, -R - 0.6, 0, root);
+  P(new THREE.SphereGeometry(3.4, 28, 18), core, 0, 0, 0, reactor).name = "head";
+  P(new THREE.TorusGeometry(3.7, 0.6, 12, 36), dark, 0, 0, 0, reactor).rotation.x = Math.PI / 2;
+  root.traverse((o) => { if (o.isMesh) o.castShadow = false; });             // too big for the sun's shadows
+  dimReflections(root, 0.5);
+  return { root, spin, muzzles, cannons: [focus, focus], hangar, core: reactor, coreMat: core, lens: lensBall, lensMat: lens, mats: [plate, dark], R };
+}
+function animateStation(m, t, charge) {
+  m.spin.rotation.y = t * 0.08;
+  m.coreMat.emissiveIntensity = 1.6 + Math.sin(t * 4) * 0.3;
+  m.lensMat.emissiveIntensity = 1.5 + Math.sin(t * 6) * 0.3 + charge * 6;
+  m.lens.scale.setScalar(1 + charge * 0.6);
+}
