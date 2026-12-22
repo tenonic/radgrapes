@@ -183,6 +183,8 @@
   // ---- The shop: skins and guns, bought with coins ----
   const hex6 = (c) => "#" + c.toString(16).padStart(6, "0");
   let shopTab = "skins", shopFrom = null, preview = null, previewShip = save.ship;
+  const refund = (price) => Math.floor(price / 2);                 // selling gives back half the price
+  const sellBtn = (act, id, price) => `<button class="sell" data-act="${act}" data-id="${id}">SELL +${refund(price)}</button>`;
   function openShop(from) {
     shopFrom = from;
     from.classList.add("hidden");
@@ -208,8 +210,9 @@
       for (const [id, k] of Object.entries(CFG.ships)) {
         const owned = save.ships.includes(id), flying = save.ship === id;
         const stats = `Speed ${pct(k.speed)} · Health ${pct(k.health)}<br>Damage ${pct(k.damage)} · Fire rate ${pct(1 / k.every)} · ${k.look.guns} lasers`;
-        const btn = flying ? `<span class="tag">FLYING</span>` : owned ? `<button data-act="fly" data-id="${id}">FLY IT</button>`
-          : `<button data-act="buy-ship" data-id="${id}" ${save.coins < k.price ? "disabled" : ""}>BUY ${k.price}</button>`;
+        const btn = (flying ? `<span class="tag">FLYING</span>` : owned ? `<button data-act="fly" data-id="${id}">FLY IT</button>`
+          : `<button data-act="buy-ship" data-id="${id}" ${save.coins < k.price ? "disabled" : ""}>BUY ${k.price}</button>`)
+          + (owned && k.price ? sellBtn("sell-ship", id, k.price) : "");
         html += `<div class="card${previewShip === id ? " sel" : ""}" style="--c:${hex6(k.look.glow)}" data-act="see-ship" data-id="${id}"><div class="gunbar"></div><b>${k.name}</b><small>${k.about}</small><div class="shipstats">${stats}</div>${btn}</div>`;
       }
     } else if (shopTab === "skins") {
@@ -218,7 +221,8 @@
         const swatch = `background: linear-gradient(135deg, ${hex6(k.armor)} 0 40%, ${hex6(k.trim)} 40% 60%, ${hex6(k.visor)} 60% 80%, ${hex6(k.glow)} 80%)`;
         const btn = worn ? `<span class="tag">WEARING</span>` : owned ? `<button data-act="wear" data-id="${id}">WEAR</button>`
           : `<button data-act="buy-skin" data-id="${id}" ${save.coins < k.price ? "disabled" : ""}>BUY ${k.price}</button>`;
-        html += `<div class="card${preview === id ? " sel" : ""}" data-act="preview" data-id="${id}"><div class="swatch" style="${swatch}"></div><b>${k.name}</b>${btn}</div>`;
+        const sell = owned && k.price ? sellBtn("sell-skin", id, k.price) : "";
+        html += `<div class="card${preview === id ? " sel" : ""}" data-act="preview" data-id="${id}"><div class="swatch" style="${swatch}"></div><b>${k.name}</b>${btn}${sell}</div>`;
       }
     } else {
       for (const id of ["pulse", ...Object.keys(CFG.shopGuns)]) {
@@ -227,7 +231,8 @@
         const btn = !owned ? `<button data-act="buy-gun" data-id="${id}" ${save.coins < price ? "disabled" : ""}>BUY ${price}</button>`
           : slot >= 0 ? `<button class="on" data-act="unequip" data-id="${id}">SLOT ${slot + 1} ✓</button>`
           : `<button data-act="equip" data-id="${id}" ${save.loadout.length >= CFG.slots ? "disabled" : ""}>EQUIP</button>`;
-        html += `<div class="card" style="--c:${hex6(gun.color)}" data-act="show-gun" data-id="${id}"><div class="gunbar"></div><b style="color:${hex6(gun.color)}">${gun.name}</b><small>${stats}</small>${btn}</div>`;
+        const sell = owned && price ? sellBtn("sell-gun", id, price) : "";
+        html += `<div class="card" style="--c:${hex6(gun.color)}" data-act="show-gun" data-id="${id}"><div class="gunbar"></div><b style="color:${hex6(gun.color)}">${gun.name}</b><small>${stats}</small>${btn}${sell}</div>`;
       }
     }
     $("shopGrid").innerHTML = html;
@@ -249,7 +254,23 @@
       save.coins -= CFG.ships[id].price; save.ships.push(id); save.ship = previewShip = id; game.setShip(id); Sound.play("buy");
     }
     if (act === "fly") { save.ship = previewShip = id; game.setShip(id); }
-    if (act === "buy-ship" || act === "fly") game.applyStats(save);
+    if (act === "sell-skin" && save.skins.includes(id)) {
+      save.skins.splice(save.skins.indexOf(id), 1); save.coins += refund(CFG.skins[id].price); Sound.play("buy");
+      if (save.skin === id) save.skin = "classic";                 // you can't wear what you sold
+      preview = save.skin; game.setSkin(save.skin);
+    }
+    if (act === "sell-gun" && save.guns.includes(id)) {
+      save.guns.splice(save.guns.indexOf(id), 1); save.coins += refund(CFG.shopGuns[id]); Sound.play("buy");
+      if (save.loadout.includes(id)) save.loadout.splice(save.loadout.indexOf(id), 1);
+      if (!save.loadout.length) save.loadout.push("pulse");
+      game.showGun(save.loadout[0]);
+    }
+    if (act === "sell-ship" && save.ships.includes(id)) {
+      save.ships.splice(save.ships.indexOf(id), 1); save.coins += refund(CFG.ships[id].price); Sound.play("buy");
+      if (save.ship === id) save.ship = "hopper";                  // back to the Star Hopper
+      previewShip = save.ship; game.setShip(save.ship);
+    }
+    if (act === "buy-ship" || act === "fly" || act === "sell-ship") game.applyStats(save);
     if (act === "buy-gun" && save.coins >= CFG.shopGuns[id]) {
       save.coins -= CFG.shopGuns[id]; save.guns.push(id); Sound.play("buy");
       if (save.loadout.length < CFG.slots) save.loadout.push(id);
@@ -300,12 +321,23 @@
         const pips = U.cost.map((_, i) => `<i class="${i < lv ? "on" : ""}"></i>`).join("");
         const btn = lv >= U.cost.length ? `<span class="max">MAX</span>`
           : `<button data-key="${side}.${k}" ${save.coins < cost ? "disabled" : ""}>UPGRADE ${cost}</button>`;
-        html += `<div class="uprow"><div><b>${u.name}</b><small>${u.about} per level</small></div><div class="pips">${pips}</div>${btn}</div>`;
+        const sell = lv > 0 ? `<button class="sell" data-sell="${side}.${k}">SELL +${refund(U.cost[lv - 1])}</button>` : `<span></span>`;
+        html += `<div class="uprow"><div><b>${u.name}</b><small>${u.about} per level</small></div><div class="pips">${pips}</div>${btn}${sell}</div>`;
       }
     }
     $("upList").innerHTML = html;
   }
   $("upList").addEventListener("click", (e) => {
+    const sb = e.target.closest("button[data-sell]");
+    if (sb) {                                                     // sell one level back, for half its price
+      const key = sb.dataset.sell, lv = save.upgrades[key] || 0;
+      if (lv <= 0) return;
+      save.upgrades[key] = lv - 1;
+      save.coins += refund(CFG.upgrades.cost[lv - 1]);
+      Sound.play("buy");
+      store(); game.applyStats(save); renderUpgrades();
+      return;
+    }
     const b = e.target.closest("button[data-key]");
     if (!b) return;
     const key = b.dataset.key, lv = save.upgrades[key] || 0, cost = CFG.upgrades.cost[lv];

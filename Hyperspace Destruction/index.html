@@ -36,12 +36,14 @@
   .shoptitle.up { color: #5affc0; text-shadow: 0 0 16px rgba(60,255,170,0.6); font-size: 38px; }
   #upList { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; padding-right: 4px; }
   .uphead { font-size: 13px; font-weight: 800; letter-spacing: 0.15em; opacity: 0.8; margin-top: 6px; }
-  .uprow { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; background: rgba(255,255,255,0.07); border: 2px solid rgba(255,255,255,0.12);
+  .uprow { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 12px; background: rgba(255,255,255,0.07); border: 2px solid rgba(255,255,255,0.12);
            border-radius: 10px; padding: 8px 12px; }
   .uprow b { font-size: 15px; } .uprow small { display: block; font-size: 11px; opacity: 0.75; }
   .pips { display: flex; gap: 4px; } .pips i { width: 14px; height: 14px; border-radius: 3px; background: rgba(255,255,255,0.15); transform: skewX(-12deg); }
   .pips i.on { background: #5affc0; box-shadow: 0 0 8px #5affc0; }
   .uprow button { font-size: 13px; padding: 6px 10px; min-width: 96px; color: #06281a; background: linear-gradient(180deg, #8affd0, #2cc88a); box-shadow: 0 3px 0 #17805a; }
+  button.sell, .card button.sell { font-size: 12px; padding: 5px 8px; color: #fff; background: linear-gradient(180deg, #ff7a6a, #d0302a); box-shadow: 0 3px 0 #801a14; }
+  .uprow button.sell { min-width: 70px; color: #fff; background: linear-gradient(180deg, #ff7a6a, #d0302a); box-shadow: 0 3px 0 #801a14; }
   .uprow .max { font-size: 12px; font-weight: 800; color: #5affc0; min-width: 96px; text-align: center; }
   .shipstats { font-size: 11px; opacity: 0.85; line-height: 1.35; }
   .panel, #shop { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 58vw); background: linear-gradient(90deg, rgba(8,6,24,0), rgba(8,6,24,0.88) 12%);
