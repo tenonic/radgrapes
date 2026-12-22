@@ -205,6 +205,20 @@ const CFG = {
     phantom: { name: "Phantom",      price: 2200, about: "The best: fast, tough and deadly",          speed: 1.35, health: 1.4, damage: 1.5, every: 0.7,
                look: { hull: 0x1c1e24, panel: 0x0c0d10, stripe: 0x3affff, glow: 0x3affff, laser: 0x3affff, span: 1.15, body: [1, 0.8, 1.15], guns: 4, delta: true } }
   },
+  // Space Mode (space.html): a space battle with alien UFOs, and alien freighters you can board to take their resources.
+  space: {
+    ufo:       { health: 90, speed: 30, shootEvery: 1.8, damage: 9, boltSpeed: 120, range: 280, score: 100, coins: 25 },
+    freighter: { turrets: 3, turretHealth: 260, turretEvery: 2.4, damage: 13, boltSpeed: 100, range: 360, score: 150, coins: 40,
+                 hullHealth: 5000, hullScore: 1000, hullCoins: 300 },   // you can blow up the whole freighter too
+    guard:     { health: 130, speed: 3.4, shootEvery: 1.6, damage: 8, boltSpeed: 38, score: 100, coins: 20 },
+    waves: { first: 3, more: 1, most: 10 },
+    // What you can take from an alien freighter. They are sold for coins when you get back to your ship.
+    resources: {
+      crystal: { name: "Star Crystals", coins: 30, color: 0x5affff },
+      fuel:    { name: "Fuel Cells",    coins: 20, color: 0xffa83a },
+      alloy:   { name: "Alien Alloy",   coins: 12, color: 0xd8dce8 }
+    }
+  },
   // The Upgrade Zone: each upgrade has 5 levels. cost = the price of each level.
   upgrades: {
     cost: [150, 300, 500, 800, 1200],

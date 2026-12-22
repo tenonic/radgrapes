@@ -13,22 +13,16 @@
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(CFG.camera.fov, 1, 0.1, 3000);
+  // ---- Saved things: coins, what you bought and picked (see save.js) ----
+  const save = loadSave();
+  const store = () => storeSave(save);
   // The planet you picked in the main menu (saved), built before anything else.
-  let pickedMap = "kessara";
-  try { pickedMap = JSON.parse(localStorage.getItem("hyperspace-destruction-save") || "{}").map || "kessara"; } catch (e) { /* the first planet */ }
-  if (!CFG.maps[pickedMap]) pickedMap = "kessara";
+  let pickedMap = CFG.maps[save.map] ? save.map : "kessara";
   setPlanet(pickedMap);
   const world = createWorld(scene, renderer);
 
   const $ = (id) => document.getElementById(id);
 
-  // ---- Saved things: coins, skins and guns you bought (kept in this browser) ----
-  const SAVE_KEY = "hyperspace-destruction-save";
-  let saved = {};
-  try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "{}"); } catch (e) { /* start fresh */ }
-  const save = Object.assign({ coins: 0, skins: ["classic"], skin: "classic", guns: ["pulse"], loadout: ["pulse"], map: "kessara", done: [],
-                              ships: ["hopper"], ship: "hopper", upgrades: {} }, saved);
-  const store = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* can't save */ } };
   let runCoins = 0;
   const hud = $("hud"), menu = $("menu"), pause = $("pause"), over = $("over"), won = $("won");
   let bannerTimer = 0, hurtFlash = 0, hitTimer = 0, promptShown = null;
@@ -133,6 +127,12 @@
     lock();
   }
   $("playBtn").onclick = play;
+  $("spaceBtn").onclick = () => goToPage("space.html", save);        // Space Mode is its own page (your save goes along)
+  if (location.hash === "#land") {                                  // you landed here from Space Mode: start right away
+    history.replaceState(null, "", location.pathname);
+    play();
+    hooks.banner("LANDED ON " + PLANET.name.toUpperCase());
+  }
   $("resumeBtn").onclick = play;
   $("againBtn").onclick = () => location.reload();
   $("soundBtn").onclick = () => { Sound.on = !Sound.on; $("soundBtn").textContent = "SOUND: " + (Sound.on ? "ON" : "OFF"); };
@@ -149,7 +149,8 @@
   }
   canvas.addEventListener("mousedown", (e) => {
     if (game.state !== "playing") return;
-    if (hadLock && !document.pointerLockElement) lock();
+    Sound.start();
+    if (!document.pointerLockElement) lock();
     if (e.button === 0) game.input.fire = true;
     if (e.button === 2) game.input.aim = true;
   });

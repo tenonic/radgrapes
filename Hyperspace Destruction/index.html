@@ -32,6 +32,7 @@
 
   /* Shop (on the right; your ranger shows on the left) */
   .row { display: flex; gap: 12px; justify-content: center; }
+  button.spacebtn { color: #fff; background: linear-gradient(180deg, #4a7dff, #1a2a9a); box-shadow: 0 5px 0 #0e165a, 0 0 24px rgba(80,130,255,0.55); }
   button.upbtn { font-size: 18px; padding: 10px 30px; color: #fff; background: linear-gradient(180deg, #3affb0, #10a870); box-shadow: 0 4px 0 #0a6a46, 0 0 20px rgba(60,255,170,0.45); }
   .shoptitle.up { color: #5affc0; text-shadow: 0 0 16px rgba(60,255,170,0.6); font-size: 38px; }
   #upList { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; padding-right: 4px; }
@@ -168,7 +169,7 @@
   <div class="sub">You are exploring exoplanets, and robots and aliens are coming at you in waves!</div>
   <div class="maplabel">CHOOSE A PLANET</div>
   <div id="maps"></div>
-  <button id="playBtn">PLAY</button>
+  <div class="row"><button id="playBtn">PLAY</button><button id="spaceBtn" class="spacebtn">SPACE MODE</button></div>
   <div class="keys">
     <b>W A S D</b><span>move</span>
     <b>Shift</b><span>sprint</span>
@@ -223,6 +224,7 @@
 
 <script src="lib/three.min.js"></script>
 <script src="src/config.js"></script>
+<script src="src/save.js"></script>
 <script src="src/world.js"></script>
 <script src="src/characters.js"></script>
 <script src="src/planet-enemies.js"></script>
