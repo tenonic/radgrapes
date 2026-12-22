@@ -26,10 +26,10 @@
   const SAVE_KEY = "hyperspace-destruction-save";
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "{}"); } catch (e) { /* start fresh */ }
-  const save = Object.assign({ coins: 0, skins: ["classic"], skin: "classic", guns: ["pulse"], loadout: ["pulse"], map: "kessara" }, saved);
+  const save = Object.assign({ coins: 0, skins: ["classic"], skin: "classic", guns: ["pulse"], loadout: ["pulse"], map: "kessara", done: [] }, saved);
   const store = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* can't save */ } };
   let runCoins = 0;
-  const hud = $("hud"), menu = $("menu"), pause = $("pause"), over = $("over");
+  const hud = $("hud"), menu = $("menu"), pause = $("pause"), over = $("over"), won = $("won");
   let bannerTimer = 0, hurtFlash = 0, hitTimer = 0, promptShown = null;
   const hex = (c) => "#" + c.toString(16).padStart(6, "0");
 
@@ -78,6 +78,25 @@
       else if (type === "flying") el.innerHTML = "<b>E</b> get out &nbsp; <b>Space</b> up &nbsp; <b>C</b> down &nbsp; <b>Shift</b> boost";
       else el.innerHTML = "<b>P</b> pick up <span style='color:" + hex(CFG.guns[type].color) + "'>" + CFG.guns[type].name + "</span>";
       el.classList.remove("hidden");
+    },
+    levelComplete() {
+      Sound.play("win");
+      game.input.keys = {}; game.input.fire = game.input.aim = false;   // you stop moving and shooting
+      const ids = Object.keys(CFG.maps), next = ids[(ids.indexOf(pickedMap) + 1) % ids.length];
+      if (!save.done.includes(pickedMap)) save.done.push(pickedMap);
+      const bonus = CFG.coins.level;
+      save.coins += bonus; runCoins += bonus; store();
+      setTimeout(() => {
+        $("wonPlanet").textContent = PLANET.name;
+        $("wonScore").textContent = game.score;
+        $("wonKills").textContent = game.kills;
+        $("wonCoins").textContent = runCoins + " (+" + bonus + " bonus)";
+        $("nextBtn").textContent = "NEXT PLANET: " + CFG.maps[next].name;
+        $("nextBtn").onclick = () => { save.map = next; store(); location.reload(); };
+        won.classList.remove("hidden");
+        hud.classList.add("hidden");
+        if (document.pointerLockElement) document.exitPointerLock();
+      }, 2500);
     },
     gameOver() {
       Sound.play("over");
@@ -227,7 +246,7 @@
 
   // ---- Picking a planet in the main menu (the page reloads to build it) ----
   $("maps").innerHTML = Object.entries(CFG.maps).map(([id, m]) =>
-    `<button class="map${id === pickedMap ? " on" : ""}" data-id="${id}"><b>${m.name}</b><small>${m.about}</small></button>`).join("");
+    `<button class="map${id === pickedMap ? " on" : ""}" data-id="${id}"><b>${m.name}${save.done.includes(id) ? " ✓" : ""}</b><small>${m.about}</small></button>`).join("");
   $("maps").addEventListener("click", (e) => {
     const b = e.target.closest(".map");
     if (!b || b.dataset.id === pickedMap) return;
@@ -236,6 +255,8 @@
     location.reload();
   });
   $("overShopBtn").onclick = () => openShop(over);
+  $("wonAgainBtn").onclick = () => location.reload();
+  $("wonShopBtn").onclick = () => openShop(won);
   $("shopBack").onclick = closeShop;
   game.save = save;                       // (for testing)
 
@@ -295,7 +316,7 @@
     last = now;
     game.update(dt);
     world.tick(dt, camera.position);
-    if (game.state === "playing" || game.state === "over") updateHud(dt);
+    if (game.state === "playing" || game.state === "over" || game.state === "won") updateHud(dt);
     const boss = game.robots.find((r) => r.isBoss);   // the boss song loops during the fight
     Sound.bossMusic(game.state === "playing" && !!boss, boss && boss !== lastBoss, boss && boss.kind === "tree" ? "tree" : "boss");
     if (boss) lastBoss = boss;

@@ -36,8 +36,26 @@ function heightAt(x, z) {
   h *= 0.35 + 0.65 * smooth(20, 90, d);                                // the start is flatter
   h += smooth(CFG.world.edge - 20, CFG.world.edge + 80, d) * (70 + fbm(x * 0.01, z * 0.01, 4) * 60);               // mountains all around the edge
   if (P.lake == null) return h;
-  if (P.lakeType && P.lakeType !== "ice") h = Math.max(h, P.lake + 2.5 - smooth(20, 50, d) * 9 + fbm(x * 0.06, z * 0.06, 3) * 1.4);   // you start on dry land, not in water or lava
+  if (P.lakeType && P.lakeType !== "ice") h = Math.max(h, (P.water ?? P.lake) + 2.5 - smooth(20, 50, d) * 9 + fbm(x * 0.06, z * 0.06, 3) * 1.4);   // you start on dry land, not in water or lava
+  if (P.water != null && h < P.water) h = P.water + (h - P.water) * (P.deepen || 1);   // very deep seas: the seabed drops away fast
   return Math.max(h, P.lake);
+}
+// The top of the water on this planet (seas, lakes and acid), or null if there is none.
+function waterTop() {
+  const P = PLANET;
+  if (P.water != null) return P.water;
+  return P.lakeType === "water" || P.lakeType === "acid" ? P.lake + 0.7 : null;
+}
+// Is this spot under water?
+function inWater(x, z) {
+  const top = waterTop();
+  return top != null && heightAt(x, z) < top - 0.05;
+}
+// Where you (and robots, shots and pickups) stand. Usually the ground, but in a deep sea you swim
+// at the top of the water instead of walking on the seabed far below.
+function standAt(x, z) {
+  const h = heightAt(x, z);
+  return PLANET.water != null ? Math.max(h, PLANET.water - 1.2) : h;
 }
 
 // ---- Textures, drawn in code (no picture files). They repeat without seams. ----
@@ -127,6 +145,7 @@ function createWorld(scene, renderer) {
   // Light: warm low sun with soft shadows, plus light from the sky.
   scene.fog = new THREE.FogExp2(P.fog, P.fogDensity);
   const hemi = new THREE.HemisphereLight(P.hemiSky, P.hemiGround, 0.55);
+  world.hemi = hemi;
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(P.sun, P.sunPower);
   sun.position.copy(sunDir).multiplyScalar(120);
@@ -227,6 +246,7 @@ function createWorld(scene, renderer) {
   for (let i = 0; i < (P.plants ?? W.plants); i++) {
     const x = (rand() - 0.5) * W.edge * 1.9, z = (rand() - 0.5) * W.edge * 1.9;
     if (Math.hypot(x, z) < 10) continue;
+    if (P.plantType === "mushroom") { addMushroom(x, z, i); continue; }
     const tall = (1.2 + rand() * 2.6) * plantSize, lean = (rand() - 0.5) * 0.8 * plantSize;
     const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(lean * 0.3, tall * 0.6, 0), new THREE.Vector3(lean, tall, lean * 0.4));
     const stalk = new THREE.Mesh(new THREE.TubeGeometry(curve, 8, (0.05 + rand() * 0.04) * plantSize, 5), stalkMat);
@@ -241,12 +261,37 @@ function createWorld(scene, renderer) {
     scene.add(plant);
   }
 
+  // Giant mushrooms (on Fungara): a pale stem, a colored cap with glowing spots. The big ones block your way.
+  function addMushroom(x, z, i) {
+    if (!free(x, z, 1)) return;
+    const big = rand() < 0.35, tall = big ? 5 + rand() * 9 : 0.8 + rand() * 2.2, r = tall * (0.07 + rand() * 0.03), capR = tall * (0.4 + rand() * 0.2);
+    const color = P.bulbs[i % P.bulbs.length], m = new THREE.Group();
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.8, r * 1.2, tall, 12), stalkMat);
+    stem.position.y = tall / 2;
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(capR, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.2, roughness: 0.6 }));
+    cap.position.y = tall - capR * 0.15; cap.scale.y = 0.55;
+    m.add(stem, cap);
+    for (let k = 0; k < 7; k++) {
+      const a = k * 2.4, d = capR * (0.25 + (k % 3) * 0.22), spot = new THREE.Mesh(new THREE.SphereGeometry(capR * 0.09, 8, 6), bulbMats[(i + 1) % bulbMats.length]);
+      spot.position.set(Math.cos(a) * d, tall - capR * 0.15 + Math.sqrt(Math.max(0, 1 - (d / capR) ** 2)) * capR * 0.55, Math.sin(a) * d);
+      spot.scale.y = 0.4;
+      m.add(spot);
+    }
+    m.position.set(x, heightAt(x, z) - 0.1, z);
+    m.rotation.z = (rand() - 0.5) * 0.15;
+    stem.castShadow = cap.castShadow = true;
+    scene.add(m);
+    if (big) world.obstacles.push({ x, z, r: r * 1.2 + 0.3, top: m.position.y + tall });
+  }
+
   // A lake over the low places: shiny ice you can walk on, shallow water or acid you wade through,
   // or glowing lava (it burns!).
   if (P.lake != null) {
     const type = P.lakeType || "ice", plane = new THREE.PlaneGeometry(W.size, W.size);
     let mat, y = P.lake + 0.02;
-    if (type === "ice") mat = new THREE.MeshStandardMaterial({ color: 0x9cc8e8, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.92 });
+    if (type === "deep") { y = P.water; mat = new THREE.MeshStandardMaterial({ color: 0x0a3a6a, roughness: 0.15, metalness: 0, transparent: true, opacity: 0.88, envMapIntensity: 0.35 }); }
+    else if (type === "ice") mat = new THREE.MeshStandardMaterial({ color: 0x9cc8e8, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.92 });
     else if (type === "lava") {
       const lava = noiseTexture(256, (u, v) => {
         const n = fbm(u * 8, v * 8, 4, 8), crack = Math.abs(noise2(u * 14, v * 14, 14) - 0.5) < 0.05;
@@ -314,6 +359,16 @@ function createWorld(scene, renderer) {
   world.tick = (dt, cam) => {
     t += dt;
     if (world.auroraMat) world.auroraMat.uniforms.time.value = t;
+    if (P.lightning) {                  // storms: lightning flashes now and then, then thunder
+      world.flash = Math.max(0, (world.flash || 0) - dt * 4);
+      if ((world.nextBolt = (world.nextBolt ?? 4) - dt) <= 0) {
+        world.nextBolt = 3 + Math.random() * 7; world.flash = 1;
+        setTimeout(() => typeof Sound !== "undefined" && Sound.play("thunder"), 300 + Math.random() * 1200);
+      }
+      const f = world.flash * (0.6 + Math.random() * 0.4);
+      hemi.intensity = 0.55 + f * 3.5;
+      world.sun.intensity = P.sunPower + f * 2;
+    }
     if (world.lava) world.lava.offset.set(Math.sin(t * 0.05) * 0.02, t * 0.004);      // the lava slowly flows
     if (!world.snow) return;
     const p = world.snow.geometry.attributes.position, a = p.array;

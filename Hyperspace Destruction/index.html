@@ -58,10 +58,11 @@
   #menu .sub { font-size: 16px; }
   #menu .keys { font-size: 12.5px; padding: 9px 20px; gap: 1px 16px; }
   .maplabel { font-size: 13px; font-weight: 800; letter-spacing: 0.15em; opacity: 0.8; margin-bottom: -10px; }
-  #maps { display: grid; grid-template-columns: repeat(4, 210px); gap: 8px; justify-content: center; }
-  button.map { display: flex; flex-direction: column; gap: 2px; width: 210px; padding: 8px 12px; text-align: left; font-size: 16px; letter-spacing: 0.03em;
+  #maps { display: grid; grid-template-columns: repeat(6, 146px); gap: 6px; justify-content: center; }
+  button.map { display: flex; flex-direction: column; gap: 2px; width: 146px; padding: 6px 8px; text-align: left; font-size: 16px; letter-spacing: 0.03em;
                color: #fff; background: rgba(0,0,0,0.45); border: 2px solid rgba(255,255,255,0.2); box-shadow: none; }
-  button.map small { font-size: 11px; font-weight: 600; opacity: 0.75; letter-spacing: 0; }
+  button.map b { font-size: 14px; }
+  button.map small { font-size: 10px; font-weight: 600; opacity: 0.75; letter-spacing: 0; }
   button.map.on { border-color: #ffd257; background: rgba(60,40,0,0.55); box-shadow: 0 0 14px rgba(255,210,87,0.45); }
   button.map.on b { color: #ffd257; }
 
@@ -182,6 +183,14 @@
   <button id="overShopBtn" class="shopbtn">SHOP</button>
 </div>
 
+<div id="won" class="screen hidden">
+  <div class="title" style="font-size:64px">LEVEL COMPLETE!</div>
+  <div class="stats">You beat all 10 waves on <b id="wonPlanet">?</b>!<br>Robots broken: <b id="wonKills">0</b><br>Score: <b id="wonScore">0</b><br>Coins earned: <b id="wonCoins">0</b></div>
+  <button id="nextBtn">NEXT PLANET</button>
+  <button id="wonAgainBtn" class="small">PLAY AGAIN</button>
+  <button id="wonShopBtn" class="shopbtn">SHOP</button>
+</div>
+
 <div id="shop" class="hidden">
   <div class="shophead"><div class="shoptitle">SHOP</div><div class="wallet">COINS <b id="shopCoins">0</b></div></div>
   <div class="tabs"><button class="tab on" data-tab="skins">SKINS</button><button class="tab" data-tab="guns">GUNS</button></div>
@@ -195,6 +204,7 @@
 <script src="src/world.js"></script>
 <script src="src/characters.js"></script>
 <script src="src/planet-enemies.js"></script>
+<script src="src/more-bosses.js"></script>
 <script src="src/sounds.js"></script>
 <script src="src/game.js"></script>
 <script src="src/main.js"></script>

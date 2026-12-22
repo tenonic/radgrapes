@@ -184,6 +184,8 @@ function makeLook(kind) {
     dish.rotation.x = Math.PI;
     P(new THREE.CylinderGeometry(0.02, 0.02, 0.4, 6), m.mats[1], 0, 0.5, 0, m.body);
   }
+  if (typeof MORE_LOOK_PARTS !== "undefined" && MORE_LOOK_PARTS[kind]) extra = MORE_LOOK_PARTS[kind](m, L, P, rnd) || null;   // the newest planets' enemies (more-bosses.js)
+  if (L.rough) { m.mats[0].roughness = L.rough; m.mats[0].metalness = 0.35; }
   dimReflections(m.root, 0.4);
   if (L.like === "drone" || L.like === "walker") {
     const anim = L.like === "drone" ? (mm, s, mv, time) => animateDrone(mm, time) : (mm, s, mv) => animateWalker(mm, s, mv);
@@ -196,17 +198,19 @@ function makeLook(kind) {
 
 // Pyros-3: THE INFERNO TITAN. A flying giant made of black volcanic rock with glowing lava cracks,
 // huge fists, flames roaring underneath, and a magma core in its chest (its weak spot).
-let titanTextures = null;
-function makeTitan() {
-  if (!titanTextures) {
+const titanTextures = {};
+const LAVA_TITAN = { rock: [45, 40, 38], crack: [255, 110, 25], glow: 0xff5a1a, hot: 0xffa02a, flame: 0xff6a1a, flame2: 0xffd27a };
+function makeTitan(p = LAVA_TITAN) {                // (also the Thunder Titan, with storm colors)
+  const key = p.crack.join();
+  if (!titanTextures[key]) {
     const crack = (u, v) => Math.abs(noise2(u * 9, v * 9, 9) - 0.5) < 0.03 || Math.abs(noise2(u * 23 + 5, v * 23, 23) - 0.5) < 0.02;
-    const map = noiseTexture(512, (u, v) => { const n = fbm(u * 8, v * 8, 4, 8); return crack(u, v) ? [90, 40, 20] : [45 + n * 45, 40 + n * 38, 38 + n * 34]; }, 1);
-    const glow = noiseTexture(512, (u, v) => crack(u, v) ? [255, 110, 25] : [0, 0, 0], 1);
+    const map = noiseTexture(512, (u, v) => { const n = fbm(u * 8, v * 8, 4, 8), R = p.rock; return crack(u, v) ? p.crack.map((c) => c * 0.35) : [R[0] + n * 45, R[1] + n * 38, R[2] + n * 34]; }, 1);
+    const glow = noiseTexture(512, (u, v) => crack(u, v) ? p.crack : [0, 0, 0], 1);
     map.encoding = glow.encoding = THREE.sRGBEncoding;
-    titanTextures = { map, glow };
+    titanTextures[key] = { map, glow };
   }
-  const rock = new THREE.MeshStandardMaterial({ map: titanTextures.map, emissive: 0xffffff, emissiveMap: titanTextures.glow, emissiveIntensity: 1.4, roughness: 0.95, metalness: 0 });
-  const basalt = solidMat(0x1e1a18, 0.9, 0.05), core = MAT.glow(0xff5a1a), hot = MAT.glow(0xffa02a);
+  const rock = new THREE.MeshStandardMaterial({ map: titanTextures[key].map, emissive: 0xffffff, emissiveMap: titanTextures[key].glow, emissiveIntensity: 1.4, roughness: 0.95, metalness: 0 });
+  const basalt = solidMat(0x1e1a18, 0.9, 0.05), core = MAT.glow(p.glow), hot = MAT.glow(p.hot);
   const root = new THREE.Group(), body = joint(0, 0, 0, root), P = (geo, mat, x, y, z, parent = body) => part(geo, mat, x, y, z, parent);
   P(lumpyGeo(3, 1, 32), rock, 0, 0, 0).scale.set(1.3, 1.1, 1);                    // the big chest
   P(lumpyGeo(2.2, 2, 24), rock, 0, -2.4, 0.2).scale.set(1, 0.7, 0.9);              // the belly
@@ -235,12 +239,12 @@ function makeTitan() {
   }
   const flames = [];
   for (const [x, z] of [[-1.2, 0.3], [1.2, 0.3], [0, -0.4]]) {                       // flames underneath keep it flying
-    const f = P(new THREE.ConeGeometry(0.8, 3.2, 14, 1, true), flameMat(0xff6a1a), x, -5.0, z); f.rotation.x = Math.PI;
-    const g = P(new THREE.ConeGeometry(0.4, 2.2, 12, 1, true), flameMat(0xffd27a), x, -4.6, z); g.rotation.x = Math.PI;
+    const f = P(new THREE.ConeGeometry(0.8, 3.2, 14, 1, true), flameMat(p.flame), x, -5.0, z); f.rotation.x = Math.PI;
+    const g = P(new THREE.ConeGeometry(0.4, 2.2, 12, 1, true), flameMat(p.flame2), x, -4.6, z); g.rotation.x = Math.PI;
     flames.push(f, g);
   }
   const muzzles = [joint(0, 0.5, -4.3, body), joint(0, -1.0, -1.6, fists[0]), joint(0, -1.0, -1.6, fists[1])];
-  return { root, body, head, arms, fists, flames, muzzles, core: coreJ, coreMat: core, mats: [basalt] };
+  return { root, body, head, arms, fists, flames, muzzles, core: coreJ, coreMat: core, mats: [basalt], anim: animateTitan };
 }
 function animateTitan(m, t, charge) {
   m.body.position.y = Math.sin(t * 1.2) * 0.4;
@@ -402,8 +406,9 @@ function animateHydra(m, t, charge) {
 
 // Luminar-5: THE LUNAR WARDEN. A giant flying robot in white and gold armor: rocket thrusters instead of
 // legs, a cannon on each arm, missile pods on its shoulders, a laser in its chest, and a glowing visor (its weak spot).
-function makeWarden() {
-  const white = solidMat(0xe8e6e0, 0.4, 0.25), gold = solidMat(0xd8a83a, 0.25, 0.95), dark = MAT.dark(), cyan = MAT.glow(0x8ad8ff), visor = MAT.glow(0x6ad8ff);
+const MOON_WARDEN = { white: 0xe8e6e0, gold: 0xd8a83a, glow: 0x8ad8ff, visor: 0x6ad8ff, flame: 0x6ac8ff, rough: 0.4 };
+function makeWarden(p = MOON_WARDEN) {              // (also the rusty Scrap Tyrant)
+  const white = solidMat(p.white, p.rough, 0.25), gold = solidMat(p.gold, 0.25, 0.95), dark = MAT.dark(), cyan = MAT.glow(p.glow), visor = MAT.glow(p.visor);
   const root = new THREE.Group(), body = joint(0, 0, 0, root), P = (geo, mat, x, y, z, parent = body) => part(geo, mat, x, y, z, parent);
   P(roundBox(4.2, 3.2, 2.6, 0.5), white, 0, 0, 0);
   P(roundBox(3.4, 0.4, 2.7, 0.15), gold, 0, 0.9, 0);
@@ -434,11 +439,11 @@ function makeWarden() {
   const flames = [];
   for (const [x, z] of [[-0.7, 0.4], [0.7, 0.4], [-0.7, -0.4], [0.7, -0.4]]) {
     P(new THREE.CylinderGeometry(0.35, 0.5, 0.6, 14), dark, x, -3.2, z);
-    const f = P(new THREE.ConeGeometry(0.4, 2.4, 14, 1, true), flameMat(0x6ac8ff), x, -4.7, z); f.rotation.x = Math.PI;
+    const f = P(new THREE.ConeGeometry(0.4, 2.4, 14, 1, true), flameMat(p.flame), x, -4.7, z); f.rotation.x = Math.PI;
     flames.push(f);
   }
   dimReflections(root, 0.45);
-  return { root, body, head, arms, flames, chest, muzzles, cannons: [joint(0, 0, -0.3, chest)], core: head, coreMat: visor, chestMat: cyan, mats: [white, gold] };
+  return { root, body, head, arms, flames, chest, muzzles, cannons: [joint(0, 0, -0.3, chest)], core: head, coreMat: visor, chestMat: cyan, mats: [white, gold], anim: animateWarden };
 }
 function animateWarden(m, t, charge) {
   m.body.position.y = Math.sin(t * 1.4) * 0.4;

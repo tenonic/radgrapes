@@ -44,7 +44,7 @@ const CFG = {
       crystals: [0xff6a1a, 0xffb02a, 0xff3a2a], crystalCount: 70, crystalSize: 1.3, stalk: 0x2a1a14, bulbs: [0xff7a2a, 0xffd04a, 0xff4a2a], plants: 50,
       giant: { bands: [190, 90, 50], shade: [60, 40, 30], ring: false }, moons: [[-800, 350, -900, 30, 0x8a6a60]],
       particles: { color: 0x9a8a84, size: 0.1, speed: 1.0, count: 2000 },          // falling ash
-      enemies: { walker: "magma", drone: "ember" }, enemyWord: "ROBOTS", bosses: { normal: "titan", tens: "station" }
+      enemies: { walker: "magma", drone: "ember" }, enemyWord: "ROBOTS", bosses: { normal: "titan", tens: "leviathan" }
     },
     verdania: {
       name: "Verdania", about: "Jungle hills, giant glowing plants and warm lakes",
@@ -55,7 +55,7 @@ const CFG = {
       crystals: [0x7dffb0, 0xd0ff6a, 0x6affea], crystalCount: 30, crystalSize: 1, stalk: 0x2f5a22, bulbs: [0xff6ad5, 0xffe04a, 0x6affd2], plants: 520, plantSize: 2.2,
       giant: { bands: [120, 170, 210], shade: [50, 40, 40], ring: true }, moons: [[900, 420, -800, 22, 0xe8e0d0]],
       particles: { color: 0xd8ff7a, size: 0.09, speed: -0.3, count: 600, glow: true },   // floating pollen
-      enemies: { walker: "vinebot", drone: "beetle" }, enemyWord: "ROBOTS", bosses: { normal: "hive", tens: "tree" }
+      enemies: { walker: "vinebot", drone: "beetle" }, enemyWord: "ROBOTS", bosses: { normal: "hive", tens: "bloom" }
     },
     nyx: {
       name: "Nyx-4", about: "Endless night, glowing crystals and fireflies",
@@ -66,7 +66,7 @@ const CFG = {
       crystals: [0xb46bff, 0x4ff2e6, 0xff6ad5], crystalCount: 200, crystalSize: 1.6, stalk: 0x2a2a4a, bulbs: [0x6affd2, 0xb46bff, 0x4ff2e6], plants: 300,
       giant: { bands: [110, 100, 170], shade: [40, 40, 60], ring: true }, moons: [[-600, 500, -900, 45, 0xe8e8ff], [500, 300, -1000, 18, 0xd8c8ff]],
       particles: { color: 0xd8ff6a, size: 0.16, speed: -0.15, count: 700, glow: true },  // fireflies
-      enemies: { walker: "shade", drone: "moth" }, enemyWord: "ALIENS", bosses: { normal: "wraith", tens: "station" }
+      enemies: { walker: "shade", drone: "moth" }, enemyWord: "ALIENS", bosses: { normal: "wraith", tens: "eclipse" }
     },
     toxica: {
       name: "Toxica", about: "Poison swamps, green fog and acid pools",
@@ -77,7 +77,7 @@ const CFG = {
       crystals: [0x9aff3a, 0xd8ff4a, 0x4aff8a], crystalCount: 60, crystalSize: 1.2, stalk: 0x3a4a1a, bulbs: [0xb0ff3a, 0xffe04a, 0x6affa0], plants: 260, plantSize: 1.4,
       giant: { bands: [200, 190, 120], shade: [50, 50, 30], ring: false }, moons: [[700, 380, -1000, 26, 0xc8d0a8]],
       particles: { color: 0xb8ff5a, size: 0.1, speed: -0.4, count: 900, glow: true },    // drifting spores
-      enemies: { walker: "toxic", drone: "spore" }, enemyWord: "ALIENS", bosses: { normal: "hydra", tens: "tree" }
+      enemies: { walker: "toxic", drone: "spore" }, enemyWord: "ALIENS", bosses: { normal: "hydra", tens: "blight" }
     },
     luminar: {
       name: "Luminar-5", about: "A gray moon with low gravity under a huge blue planet",
@@ -87,7 +87,62 @@ const CFG = {
       sand: 0x8a8a88, dust: 0xa8a8a4, rock: 0x4a4a4a, grain: [1, 1, 1], rockColor: 0xb0b0ac, rockTint: [0.95, 0.95, 0.95],
       crystals: [0x8ad8ff, 0xffffff, 0x6aa8ff], crystalCount: 25, crystalSize: 1, stalk: 0x404040, bulbs: [0x8ad8ff], plants: 0,
       giant: { bands: [70, 130, 210], shade: [40, 50, 50], ring: false, size: 2.2 }, moons: [],
-      enemies: { walker: "moonbot", drone: "satellite" }, enemyWord: "ROBOTS", bosses: { normal: "warden", tens: "station" }
+      enemies: { walker: "moonbot", drone: "satellite" }, enemyWord: "ROBOTS", bosses: { normal: "warden", tens: "starbreaker" }
+    },
+    // ---- The newest planets ----
+    ferrox: {
+      name: "Ferrox-2", about: "Rusty scrap plains, smog and pools of glowing slag",
+      seed: 103, offset: 600, hills: 44, ridges: 14, lake: -5, lakeType: "lava",
+      sky: { horizon: [0.62, 0.42, 0.26], mid: [0.36, 0.26, 0.20], top: [0.10, 0.08, 0.08], glow: [1.0, 0.7, 0.4] },
+      sunDir: [-0.5, 0.4, -0.75], sun: 0xffd0a0, sunPower: 2.3, hemiSky: 0xd8a880, hemiGround: 0x3a2418, fog: 0x7a5a40, fogDensity: 0.005,
+      sand: 0x6a4430, dust: 0x8a5a3a, rock: 0x2a2220, grain: [1, 0.92, 0.86], rockColor: 0x7a6a60, rockTint: [0.8, 0.7, 0.65],
+      crystals: [0xff8a2a, 0xffb04a, 0xff5a2a], crystalCount: 50, crystalSize: 1, stalk: 0x3a3634, bulbs: [0xff8a2a], plants: 40,
+      giant: { bands: [200, 120, 70], shade: [50, 40, 30], ring: false }, moons: [[700, 350, -1000, 24, 0xa89080]],
+      particles: { color: 0x5a4a44, size: 0.12, speed: 0.5, count: 1500 },               // soot
+      enemies: { walker: "scrapbot", drone: "sawdrone" }, enemyWord: "ROBOTS", bosses: { normal: "tyrant", tens: "ark" }
+    },
+    crystallis: {
+      name: "Crystallis", about: "Giant glowing crystals under a sparkling pink sky",
+      seed: 117, offset: 680, hills: 52, ridges: 14, lake: null,
+      sky: { horizon: [0.92, 0.74, 0.90], mid: [0.62, 0.48, 0.82], top: [0.18, 0.12, 0.38], glow: [1.0, 0.9, 1.0] },
+      sunDir: [0.35, 0.5, -0.8], sun: 0xfff0ff, sunPower: 2.5, hemiSky: 0xf0d8ff, hemiGround: 0x4a3a6a, fog: 0xd8c0e8, fogDensity: 0.003,
+      sand: 0xc8c0dc, dust: 0xe0d8f0, rock: 0x6a6090, grain: [0.98, 0.96, 1], rockColor: 0xc8c0e8, rockTint: [0.92, 0.88, 1.05],
+      crystals: [0x8af0ff, 0xff8af0, 0xffffff, 0xb08aff], crystalCount: 320, crystalSize: 2.8, stalk: 0x6a5a8a, bulbs: [0xff8af0, 0x8af0ff], plants: 60,
+      giant: { bands: [220, 180, 230], shade: [40, 40, 40], ring: true }, moons: [[-700, 450, -1000, 34, 0xfff0ff], [600, 300, -1100, 16, 0xd8f0ff]],
+      particles: { color: 0xffffff, size: 0.1, speed: -0.2, count: 800, glow: true },      // sparkles
+      enemies: { walker: "prismling", drone: "prism" }, enemyWord: "ALIENS", bosses: { normal: "sentinel", tens: "crystaldragon" }
+    },
+    tempestia: {
+      name: "Tempestia", about: "Endless storms, pouring rain and lightning",
+      seed: 131, offset: 760, hills: 48, ridges: 10, lake: -3, lakeType: "water", lightning: true,
+      sky: { horizon: [0.42, 0.46, 0.52], mid: [0.26, 0.30, 0.36], top: [0.10, 0.12, 0.16], glow: [0.7, 0.75, 0.8] },
+      sunDir: [0.2, 0.7, -0.6], sun: 0xc8d4e0, sunPower: 1.4, hemiSky: 0x9aa8b8, hemiGround: 0x2a3028, fog: 0x5a6470, fogDensity: 0.006,
+      sand: 0x4a5a3a, dust: 0x5a6a48, rock: 0x2e3236, grain: [0.95, 1, 0.95], rockColor: 0x7a8088, rockTint: [0.85, 0.9, 0.95],
+      crystals: [0x8ad8ff, 0xfff06a], crystalCount: 40, crystalSize: 1.2, stalk: 0x2a3a2a, bulbs: [0x8ad8ff, 0xfff06a], plants: 200,
+      giant: { bands: [100, 110, 130], shade: [30, 30, 30], ring: false }, moons: [],
+      particles: { color: 0xb8d0e8, size: 0.07, speed: 22, count: 3000 },                 // rain
+      enemies: { walker: "stormbot", drone: "thundercloud" }, enemyWord: "ROBOTS", bosses: { normal: "stormhawk", tens: "thunder" }
+    },
+    fungara: {
+      name: "Fungara", about: "A forest of giant glowing mushrooms and drifting spores",
+      seed: 149, offset: 840, hills: 36, ridges: 6, lake: null,
+      sky: { horizon: [0.42, 0.62, 0.62], mid: [0.30, 0.30, 0.50], top: [0.08, 0.06, 0.18], glow: [1.0, 0.8, 0.9] },
+      sunDir: [-0.4, 0.35, -0.8], sun: 0xffd8e8, sunPower: 1.9, hemiSky: 0xc8a8e0, hemiGround: 0x2a1a2a, fog: 0x6a5a7a, fogDensity: 0.0045,
+      sand: 0x5a3a5a, dust: 0x6a4a5a, rock: 0x2a1e2a, grain: [1, 0.95, 1], rockColor: 0x8a7088, rockTint: [0.9, 0.8, 0.95],
+      crystals: [0xd86aff, 0x6affd2], crystalCount: 40, crystalSize: 1, stalk: 0xe8d8c8, bulbs: [0xc8302a, 0xd86aff, 0xffa84a, 0x6affd2], plants: 260, plantType: "mushroom",
+      giant: { bands: [170, 120, 200], shade: [40, 30, 40], ring: true }, moons: [[-600, 380, -1000, 28, 0xf0d8f0]],
+      particles: { color: 0xd86aff, size: 0.1, speed: -0.25, count: 900, glow: true },     // spores
+      enemies: { walker: "sporeling", drone: "puffball" }, enemyWord: "ALIENS", bosses: { normal: "sporemother", tens: "mycelium" }
+    },
+    ocr: {
+      name: "Ocr-685", about: "Very deep seas, small islands and blazing sunshine",
+      seed: 685, offset: 920, hills: 62, ridges: 8, lake: -160, lakeType: "deep", water: 0, deepen: 10,     // the seabed is very far below; you swim at the top
+      sky: { horizon: [0.80, 0.92, 1.0], mid: [0.42, 0.70, 0.98], top: [0.10, 0.36, 0.80], glow: [1.0, 0.97, 0.85] },
+      sunDir: [0.15, 0.85, -0.5], sun: 0xfffaf0, sunPower: 3.6, hemiSky: 0xd8f0ff, hemiGround: 0x3a6a8a, fog: 0xb8e4ff, fogDensity: 0.0022,
+      sand: 0xf0e0b0, dust: 0xfff0c8, rock: 0x7a7060, grain: [1, 0.98, 0.92], rockColor: 0xd8ccb0, rockTint: [1, 0.96, 0.88],
+      crystals: [0x3ad8ff, 0x6affea], crystalCount: 40, crystalSize: 1.2, stalk: 0x3a8a3a, bulbs: [0xffe06a, 0xff8a4a], plants: 160, plantSize: 1.3,
+      giant: { bands: [230, 200, 150], shade: [30, 30, 30], ring: false }, moons: [[-700, 500, -1000, 26, 0xffffff]],
+      enemies: { walker: "redjaw", drone: "fangdrone" }, enemyWord: "ROBOTS", bosses: { normal: "redmaw", tens: "dreadmaw" }
     }
   },
   player: {
@@ -115,7 +170,7 @@ const CFG = {
   slots: 3,
 
   // The shop. Coins come from breaking robots (and are saved). Prices are in coins.
-  coins: { walker: 20, drone: 15, alien: 20, ufo: 15, boss: 400 },
+  coins: { walker: 20, drone: 15, alien: 20, ufo: 15, boss: 400, level: 1000 },   // level: a bonus for finishing a level (beating wave 10)
   shopGuns: { storm: 150, scatter: 250, rail: 400, ion: 550, nova: 650, arc: 900 },   // bought guns can go in your starting 3
   // Skins: colors for the suit cloth, armor plates, trim, visor and lights.
   skins: {
@@ -179,17 +234,43 @@ const CFG = {
               shootEvery: 2.4, angryEvery: 1.5, boltDamage: 9, boltSpeed: 40, radius: 6, centerY: 0, score: 3000, shot: 0x8ae8ff,
               beam: { damage: 26, width: 1.2, charge: 1.2, lasts: 1.8, sweep: 6, color: 0x6ad8ff } }
   },
+  // ---- Final bosses (every 10th wave) and the newest planets' bosses ----
+  // They attack with `moves` (one after another): rain, fan, stream, swarm, beam, minions, spiral, teleport, ring.
+  // Their bodies are in more-bosses.js. Final bosses are much tougher and give 3x coins.
+  bossDefs: {
+    leviathan:   { name: "THE MAGMA LEVIATHAN", final: true, shot: 0xff7a1a, shot2: 0xffc04a, voice: "fireball", moves: ["rain", "stream", "spiral", "minions"] },
+    bloom:       { name: "THE GREAT BLOOM", final: true, shot: 0xd8ff4a, shot2: 0xff6ab8, voice: "spit", moves: ["swarm", "rain", "fan", "minions"], minionBanner: "BUGS INCOMING!" },
+    eclipse:     { name: "THE ECLIPSE", final: true, alien: true, shot: 0xb04aff, shot2: 0xff4ad5, moves: ["spiral", "beam", "teleport", "ring"], beam: { color: 0xb04aff } },
+    blight:      { name: "THE BLIGHT TITAN", final: true, alien: true, shot: 0x9aff3a, shot2: 0xeaff6a, voice: "spit", moves: ["rain", "swarm", "stream", "minions"] },
+    starbreaker: { name: "THE STARBREAKER", final: true, huge: false, shot: 0x8ae8ff, shot2: 0xffa04a, voice: "bossShot", swarmSound: "missile", moves: ["beam", "swarm", "fan", "minions"], beam: { color: 0x6ad8ff }, radius: 14, hover: 30, orbit: 50 },
+    tyrant:      { name: "THE SCRAP TYRANT", shot: 0xff8a2a, shot2: 0xffd04a, voice: "bossShot", swarmSound: "missile", moves: ["swarm", "fan", "beam"], beam: { color: 0xff8a2a } },
+    ark:         { name: "THE FOUNDRY ARK", final: true, shot: 0xff8a2a, shot2: 0xffd04a, voice: "fireball", moves: ["beam", "rain", "fan", "minions"], beam: { color: 0xff7a2a }, radius: 14, hover: 30, orbit: 50 },
+    sentinel:    { name: "THE PRISM SENTINEL", alien: true, shot: 0xff8af0, shot2: 0x8af0ff, moves: ["spiral", "beam", "ring"], beam: { color: 0xff8af0 } },
+    crystaldragon: { name: "THE CRYSTAL DRAGON", final: true, alien: true, shot: 0x8af0ff, shot2: 0xff8af0, voice: "iceShot", moves: ["stream", "rain", "spiral", "beam"], beam: { color: 0x8af0ff } },
+    stormhawk:   { name: "THE STORM HAWK", shot: 0xfff06a, shot2: 0x8ad8ff, voice: "bossShot", moves: ["fan", "stream", "swarm"] },
+    thunder:     { name: "THE THUNDER TITAN", final: true, shot: 0x8ad8ff, shot2: 0xfff06a, voice: "bossShot", moves: ["ring", "rain", "beam", "minions"], beam: { color: 0x8ad8ff } },
+    sporemother: { name: "THE SPORE MOTHER", alien: true, shot: 0xd86aff, shot2: 0x6affd2, voice: "spit", moves: ["swarm", "rain", "fan"] },
+    redmaw:      { name: "THE CRIMSON JAWS", shot: 0xff3a2a, shot2: 0xffb08a, voice: "bossShot", moves: ["stream", "fan", "rain"] },
+    dreadmaw:    { name: "THE DREAD MAW", final: true, shot: 0xff3a2a, shot2: 0xffd04a, voice: "bossShot", swarmSound: "missile", moves: ["beam", "rain", "swarm", "minions"], beam: { color: 0xff2a1a }, radius: 14, hover: 30, orbit: 50 },
+    mycelium:    { name: "THE MYCELIUM KING", final: true, alien: true, shot: 0xd86aff, shot2: 0xffa84a, voice: "spit", moves: ["rain", "swarm", "ring", "minions"] }
+  },
   // The newer planets' enemies: the same as the robot, drone, alien and UFO (speed, aim, health), with their own look and shot color.
   enemyLooks: {
     magma: { like: "walker", shot: 0xff7a1a }, ember: { like: "drone", shot: 0xff9a2a },
     vinebot: { like: "walker", shot: 0xb8ff4a }, beetle: { like: "drone", shot: 0xd8ff6a },
     shade: { like: "alien", shot: 0xd06aff }, moth: { like: "ufo", shot: 0xff6ad5 },
     toxic: { like: "alien", shot: 0x9aff3a }, spore: { like: "ufo", shot: 0xcaff5a },
-    moonbot: { like: "walker", shot: 0x8ae8ff }, satellite: { like: "drone", shot: 0xbff4ff }
+    moonbot: { like: "walker", shot: 0x8ae8ff }, satellite: { like: "drone", shot: 0xbff4ff },
+    scrapbot: { like: "walker", shot: 0xff8a2a }, sawdrone: { like: "drone", shot: 0xffb04a },
+    prismling: { like: "alien", shot: 0xff8af0 }, prism: { like: "ufo", shot: 0x8af0ff },
+    stormbot: { like: "walker", shot: 0x8ad8ff }, thundercloud: { like: "drone", shot: 0xfff06a },
+    sporeling: { like: "alien", shot: 0xd86aff }, puffball: { like: "ufo", shot: 0xffa84a },
+    redjaw: { like: "walker", shot: 0xff3a2a }, fangdrone: { like: "drone", shot: 0xff5a3a }
   },
   waves: {
     first: 3, more: 1, most: 10,       // wave 1 has 3 robots, then 1 more each wave, but never more than 10
     dronesFrom: 2,                     // drones come from wave 2
+    levelEnd: 10,                      // beat wave 10 (the final boss) and the level is finished
     bossEvery: 5,                      // the boss ship comes every 5th wave
                                        // (which boss it is depends on the planet: see `bosses` in maps)
     gap: 5,                            // seconds between waves
@@ -201,4 +282,14 @@ const CFG = {
 for (const [kind, L] of Object.entries(CFG.enemyLooks)) {
   CFG.robots[kind] = Object.assign({}, CFG.robots[L.like], { shot: L.shot });
   CFG.coins[kind] = CFG.coins[L.like];
+}
+// Fills in the boss numbers: normal bosses (wave 5, 15...) are like the Frost Behemoth,
+// final bosses (wave 10, 20...) are much tougher and give 3x coins.
+for (const [kind, B] of Object.entries(CFG.bossDefs)) {
+  const base = B.final
+    ? { boss: true, health: 10000, more: 3000, speed: 8, hover: 26, orbit: 42, sight: 9999, range: 9999, shootEvery: 2.6, angryEvery: 1.7,
+        boltDamage: 10, boltSpeed: 34, radius: 9, centerY: 0, score: 6000, coinBonus: 3, maxMinions: 5 }
+    : { boss: true, health: 3600, more: 1200, speed: 10, hover: 18, orbit: 32, sight: 9999, range: 9999, shootEvery: 2.4, angryEvery: 1.5,
+        boltDamage: 9, boltSpeed: 34, radius: 6, centerY: 0, score: 3000, maxMinions: 4 };
+  CFG.robots[kind] = Object.assign(base, B, B.beam ? { beam: Object.assign({ damage: 26, width: B.final ? 1.6 : 1.2, charge: 1.2, lasts: 1.9, sweep: 6.5 }, B.beam) } : {});
 }

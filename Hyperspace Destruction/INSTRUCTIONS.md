@@ -35,3 +35,14 @@ Instructions for the game, recorded in the order they were given.
   - Toxica: green gas-mask aliens and spore-pod UFOs; boss THE PLAGUE HYDRA (a three-headed flying serpent: splashing acid globs, acid streams, homing spore clouds).
   - Luminar-5: white-and-gold moon robots and satellite drones; boss THE LUNAR WARDEN (a giant flying robot: homing missiles, arm cannons, a chest laser).
   - These new bosses come on waves 5, 15, 25…; on waves 10, 20… the big bosses stay (Mega Station on Pyros-3, Nyx-4 and Luminar-5; Elder Tree on Verdania and Toxica). The new enemies are as fast and aim as well as the old robots.
+- Every 10th wave has a final boss (like the Elder Tree on Kessara-9), with its own big health bar and more prizes. Glacius-7 keeps the Mega Station. New final bosses: Pyros-3 THE MAGMA LEVIATHAN, Verdania THE GREAT BLOOM, Nyx-4 THE ECLIPSE, Toxica THE BLIGHT TITAN, Luminar-5 THE STARBREAKER.
+- 5 more planets, each with its own aliens or robots and bosses (wave 5 boss / wave 10 final boss):
+  - Aquaria: a shallow sea with sandy islands, coral and bubbles. Diver aliens and jellyfish UFOs. THE TIDE KRAKEN / THE ABYSS LEVIATHAN. (Removed later.)
+  - Ferrox-2: rusty scrap plains, smog and pools of glowing slag (they burn). Scrap robots and saw drones. THE SCRAP TYRANT / THE FOUNDRY ARK.
+  - Crystallis: giant glowing crystals under a pink sky. Prism aliens and crystal UFOs. THE PRISM SENTINEL / THE CRYSTAL DRAGON.
+  - Tempestia: endless storms, pouring rain and lightning. Storm robots and thundercloud drones. THE STORM HAWK / THE THUNDER TITAN.
+  - Fungara: a forest of giant glowing mushrooms and drifting spores. Spore aliens and puffball UFOs. THE SPORE MOTHER / THE MYCELIUM KING.
+- A planet called "Ocr-685": very deep seas with small islands, very sunny. The robots are dark red with teeth (and toothy drones). Bosses: THE CRIMSON JAWS (wave 5) and THE DREAD MAW (wave 10).
+- Make Ocr-685's seas 10x deeper. You swim whenever you are in water (on any planet with water or acid): you lie in the water and kick, you are slower, and you can't jump. If your spaceship goes into any water, it explodes and is gone for good (you are thrown into the water). It only comes back when you start a new game.
+- You finish a level when you beat wave 10 (the final boss). A "LEVEL COMPLETE!" screen shows your score and coins (+1000 bonus coins), with buttons for the next planet, playing again, and the shop. Finished planets get a ✓ in the planet menu.
+- Remove the Aquaria planet (with its diver aliens, jellyfish UFOs, Tide Kraken and Abyss Leviathan).

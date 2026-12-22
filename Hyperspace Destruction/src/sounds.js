@@ -72,6 +72,7 @@ const Sound = (() => {
     buzz() { tone("sawtooth", 180, 200, 0.7, 0.07); tone("sawtooth", 186, 212, 0.7, 0.06); },
     spit() { noise(0.25, 0.2, "bandpass", 2500, 900); tone("sine", 500, 200, 0.2, 0.08); },
     missile() { noise(0.5, 0.2, "bandpass", 3000, 800); tone("square", 300, 900, 0.3, 0.05); },
+    thunder() { noise(2.5, 0.5, "lowpass", 600, 60); noise(0.4, 0.25, "bandpass", 2000, 300); tone("sine", 60, 30, 2.0, 0.3); },
     hangar() { tone("sine", 200, 600, 0.5, 0.1); noise(0.4, 0.1, "bandpass", 800, 2000); },
     swap() { noise(0.08, 0.15, "bandpass", 1500, 800); tone("square", 500, 500, 0.03, 0.05, 0.08); },
     enemyShot() { tone("square", 520, 140, 0.18, 0.05); },
@@ -86,6 +87,7 @@ const Sound = (() => {
     pickup() { tone("sine", 600, 600, 0.08, 0.15); tone("sine", 900, 900, 0.08, 0.15, 0.08); tone("sine", 1350, 1350, 0.14, 0.15, 0.16); },
     wave() { tone("sawtooth", 110, 110, 0.6, 0.12); tone("sawtooth", 165, 165, 0.6, 0.08, 0.2); },
     clear() { [523, 659, 784, 1046].forEach((f, i) => tone("triangle", f, f, 0.25, 0.14, i * 0.1)); },
+    win() { [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => tone("triangle", f, f, i === 6 ? 0.8 : 0.22, 0.15, i * 0.13)); },
     over() { [392, 330, 262, 196].forEach((f, i) => tone("sawtooth", f, f * 0.98, 0.4, 0.1, i * 0.25)); }
   };
 
