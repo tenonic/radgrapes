@@ -59,6 +59,7 @@
   .mk.fr2 { color: #ff8a7a; text-shadow: 0 1px 2px #000; padding-top: 18px; }
   .mk.fr2::before { content: ""; position: absolute; left: 50%; top: 0; width: 12px; height: 12px; margin-left: -6px; border: 2px solid #ff8a7a; transform: rotate(45deg); }
   .mk.pl { color: #9fd8ff; font-size: 12px; text-shadow: 0 1px 3px #000; letter-spacing: 0.04em; }
+  #fade { position: fixed; inset: 0; opacity: 0; pointer-events: none; z-index: 5; }
   .help { position: absolute; right: 30px; top: 20px; font-size: 13px; opacity: 0.7; text-align: right; }
 </style>
 </head>
@@ -83,14 +84,14 @@
   <div class="title">HYPERSPACE<span>SPACE MODE</span></div>
   <div class="sub">A space battle! Shoot down the alien <b>UFOs</b>. Then fly into an alien <b>freighter's green hangar</b> to board it,
     beat its guards and take its resources (Star Crystals, Fuel Cells and Alien Alloy). They are sold for coins when you get back to your ship.
-    Shoot a freighter's hull enough and it <b>blows up</b>. Fly to a <b>planet</b> and press E to land on it.</div>
+    Shoot a freighter's hull enough and it <b>blows up</b>. Fly right into a <b>planet</b> to land on it.</div>
   <div class="gear">Your ship: <b id="shipName">?</b> &nbsp;·&nbsp; Your gun: <b id="gunName">?</b> &nbsp;·&nbsp; (upgrades count too)</div>
   <button id="playBtn">LAUNCH</button>
   <div class="keys">
     <div class="h">FLYING</div>
     <b>Mouse</b><span>steer</span><b>Left click</b><span>fire lasers</span>
     <b>W / S</b><span>faster / slower</span><b>Shift</b><span>boost</span>
-    <b>A / D</b><span>roll</span><b>E</b><span>board a freighter (at its hangar), or land on a planet</span>
+    <b>A / D</b><span>roll</span><b>E</b><span>board a freighter (at its hangar)</span>
     <div class="h">ON FOOT, INSIDE A FREIGHTER</div>
     <b>W A S D</b><span>move</span><b>Mouse</b><span>look and shoot</span>
     <b>Space</b><span>jump</span><b>E</b><span>back to your ship (on the green pad)</span>
@@ -110,11 +111,13 @@
   <button id="overMenuBtn" class="small">MAIN MENU</button>
 </div>
 
+<div id="fade"></div>
 <script src="lib/three.min.js"></script>
 <script src="src/config.js"></script>
 <script src="src/save.js"></script>
 <script src="src/world.js"></script>
 <script src="src/characters.js"></script>
+<script src="src/boom.js"></script>
 <script src="src/sounds.js"></script>
 <script src="src/space.js"></script>
 </body>

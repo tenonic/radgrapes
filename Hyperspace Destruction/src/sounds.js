@@ -23,25 +23,52 @@ const Sound = (() => {
     gain.gain.exponentialRampToValueAtTime(peak, t + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
   }
-  function tone(type, f1, f2, length, peak, delay = 0) {
+  function tone(type, f1, f2, length, peak, delay = 0, out = master, attack = 0.005) {
     const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type;
     o.frequency.setValueAtTime(f1, t);
     o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + length);
-    env(g, t, 0.005, peak, length);
-    o.connect(g).connect(master);
+    env(g, t, attack, peak, length);
+    o.connect(g).connect(out);
     o.start(t); o.stop(t + length + 0.05);
   }
-  function noise(length, peak, filterType, f1, f2, delay = 0) {
+  function noise(length, peak, filterType, f1, f2, delay = 0, out = master, attack = 0.004) {
     const t = ctx.currentTime + delay, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     src.buffer = noiseBuf;
     src.loop = true;
+    src.loopStart = Math.random() * 0.5;                              // (so no two booms sound the same)
     f.type = filterType;
     f.frequency.setValueAtTime(f1, t);
     f.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + length);
-    env(g, t, 0.004, peak, length);
-    src.connect(f).connect(g).connect(master);
-    src.start(t); src.stop(t + length + 0.05);
+    env(g, t, attack, peak, length);
+    src.connect(f).connect(g).connect(out);
+    src.start(t, Math.random() * 0.9); src.stop(t + length + 0.05);
+  }
+  // A real-sounding explosion: a sharp crack, a heavy boom, a deep thump you feel, a long rolling
+  // rumble, and bits of debris crackling and falling. Far away it is quieter, duller, and comes a bit
+  // late (sound is slower than light).
+  let lastBoom = 0;
+  function boom(size = 1, dist = 0) {
+    const now = ctx.currentTime;
+    if (now - lastBoom < 0.05 && size < 2.5) return;                 // lots at once: they blend together
+    lastBoom = now;
+    const big = Math.min(4, size), near = 1 / (1 + Math.pow(dist / (25 + big * 15), 1.4));
+    if (near < 0.03) return;
+    const out = ctx.createGain(), dull = ctx.createBiquadFilter();
+    dull.type = "lowpass"; dull.frequency.value = 600 + 18000 * near * near;
+    out.gain.value = Math.min(1.2, 0.5 + big * 0.25) * near;
+    out.connect(dull).connect(master);
+    const late = Math.min(0.35, dist / 343), L = 0.8 + big * 0.35;
+    noise(0.09, 0.9, "highpass", 3500, 900, late, out, 0.001);                       // crack
+    noise(0.5 * L, 1.0, "lowpass", 2600, 140, late, out, 0.003);                       // boom
+    tone("sine", 95 - big * 8, 26, 0.9 * L, 1.0, late, out, 0.004);                      // thump
+    tone("triangle", 60, 22, 1.2 * L, 0.5, late + 0.02, out, 0.01);
+    noise(2.6 * L, 0.55, "lowpass", 420, 35, late + 0.05, out, 0.12);                  // rumble
+    for (let i = 0; i < 4 + big * 3; i++) {                                           // debris crackle
+      const d = late + 0.15 + Math.random() * (0.6 + big * 0.4);
+      noise(0.03 + Math.random() * 0.05, 0.12 + Math.random() * 0.18, "bandpass", 1500 + Math.random() * 3500, 800, d, out, 0.001);
+    }
+    setTimeout(() => out.disconnect(), (late + 4 * L) * 1000 + 500);
   }
 
   const kinds = {
@@ -56,7 +83,7 @@ const Sound = (() => {
     shipExit() { tone("sawtooth", 320, 90, 0.6, 0.1); noise(0.3, 0.1, "bandpass", 1200, 400); },
     bossAlarm() { for (let i = 0; i < 4; i++) { tone("sawtooth", 440, 330, 0.35, 0.12, i * 0.45); tone("square", 220, 165, 0.35, 0.06, i * 0.45); } },
     bossShot() { tone("sawtooth", 700, 120, 0.3, 0.1); noise(0.25, 0.15, "bandpass", 2500, 400); },
-    bossDown() { noise(2.2, 0.7, "lowpass", 2500, 40); tone("sine", 90, 25, 2.0, 0.5); [262, 330, 392, 523, 659].forEach((f, i) => tone("triangle", f, f, 0.3, 0.12, 1.2 + i * 0.12)); },
+    bossDown() { [262, 330, 392, 523, 659].forEach((f, i) => tone("triangle", f, f, 0.3, 0.12, 1.2 + i * 0.12)); },   // (the boom comes from the explosion)
     treeThrow() { noise(0.5, 0.3, "lowpass", 900, 150); tone("sine", 70, 40, 0.4, 0.25); },
     treeCrash() { noise(0.35, 0.25, "bandpass", 2200, 500); tone("triangle", 180, 70, 0.25, 0.12); },
     coin() { tone("square", 988, 988, 0.06, 0.06); tone("square", 1319, 1319, 0.18, 0.06, 0.06); },
@@ -78,7 +105,12 @@ const Sound = (() => {
     enemyShot() { tone("square", 520, 140, 0.18, 0.05); },
     hit() { tone("triangle", 1800, 1500, 0.05, 0.1); },
     crit() { tone("triangle", 2400, 2200, 0.06, 0.13); tone("triangle", 3200, 3000, 0.08, 0.1, 0.04); },
-    explode() { noise(0.9, 0.6, "lowpass", 1800, 60); tone("sine", 120, 30, 0.7, 0.5); },
+    explode(dist) { boom(1, dist); },
+    reentry() {                                                       // hitting a planet's air: a roar that builds, with rattling
+      noise(3.4, 0.5, "lowpass", 250, 2200, 0, master, 1.4); noise(3.4, 0.3, "bandpass", 600, 3000, 0.3, master, 1.2);
+      tone("sawtooth", 45, 70, 3.2, 0.12, 0, master, 1.0);
+      for (let i = 0; i < 14; i++) noise(0.06, 0.1, "bandpass", 2000 + Math.random() * 2000, 900, 0.8 + Math.random() * 2.2);
+    },
     hurt() { tone("sawtooth", 220, 90, 0.22, 0.18); noise(0.15, 0.2, "lowpass", 900, 200); },
     shieldHit() { tone("sine", 900, 400, 0.18, 0.15); tone("sine", 1350, 600, 0.18, 0.08); },
     jump() { noise(0.12, 0.08, "bandpass", 500, 1400); },
@@ -184,6 +216,7 @@ const Sound = (() => {
   S.loadSong = () => cloud.load();
   S.musicState = () => (songOn ? (cloud.playing ? "song" : beat ? "beat" : "waiting") : "off");   // (for testing)
   S.start = start;
-  S.play = (name) => { if (!S.on || !ctx || !kinds[name]) return; try { kinds[name](); } catch (e) { /* ignore */ } };
+  S.play = (name, dist = 0) => { if (!S.on || !ctx || !kinds[name]) return; try { kinds[name](dist); } catch (e) { /* ignore */ } };
+  S.boom = (size, dist) => { if (!S.on || !ctx) return; try { boom(size, dist); } catch (e) { /* ignore */ } };
   return S;
 })();

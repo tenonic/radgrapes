@@ -64,18 +64,12 @@ function createGame(scene, camera, world, hooks) {
   const muzzleFlash = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0xbffcff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
   muzzleFlash.visible = false;
   scene.add(muzzleFlash);
-  const boomLight = new THREE.PointLight(0xff9a40, 0, 30, 2);
-  scene.add(boomLight);
-  const fireballGeo = new THREE.SphereGeometry(1, 16, 12);
+  // Explosions (boom.js): fireball, smoke, debris, shockwave, light, camera shake, and a real boom sound.
+  const booms = createBooms(scene, { camera, groundAt: (x, z) => standAt(x, z) });
   function explosion(at, size = 1) {
-    burst(at, 60, 0xffb040, 10 * size, 4);
-    burst(at, 30, 0xff5020, 6 * size, 2);
-    const m = new THREE.Mesh(fireballGeo, new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
-    m.position.copy(at);
-    scene.add(m);
-    g.blasts.push({ m, t: 0, size });
-    boomLight.position.copy(at);
-    boomLight.intensity = 6;
+    booms.spawn(at, size);
+    burst(at, 30 + 20 * Math.min(3, size), 0xffc060, 12 * size, 4);          // sparks
+    hooks.boom(at, size);
   }
 
   // ---- Damage numbers and the screen ----
@@ -687,7 +681,7 @@ function createGame(scene, camera, world, hooks) {
     if (r.def.alien) { burst(center, 50, 0x6ae8ff, 6, 3); burst(center, 20, 0xffffff, 3, 2); }
     else explosion(center, r.isBoss ? 3 : r.def.hover ? 0.7 : 1);
     hooks.coins(r.isBoss ? CFG.coins.boss * (r.def.coinBonus || 1) : CFG.coins[r.kind]);
-    hooks.sound(r.def.alien ? "alienWarp" : "explode");
+    if (r.def.alien) hooks.sound("alienWarp");                       // (robots blow up: explosion() makes the sound)
     if (r.isBoss) {                                // a huge blast, and lots of prizes
       for (let i = 0; i < 4; i++) explosion(center.clone().add(new THREE.Vector3((rand() - 0.5) * 9, (rand() - 0.5) * 3, (rand() - 0.5) * 9)), 1.6);
       hooks.banner(r.def.name + " DESTROYED!");
@@ -902,7 +896,6 @@ function createGame(scene, camera, world, hooks) {
   function blowUp(rk) {
     const at = rk.m.position.clone(), R = rk.gun.rocket.radius;
     explosion(at, 1.3);
-    hooks.sound("explode");
     for (const r of [...g.robots]) {
       const c = r.pos.clone().setY(r.pos.y + (r.def.centerY ?? 1.4)), d = c.distanceTo(at);
       if (d < R + r.def.radius) hurtRobot(r, rk.gun.damage * (P.power || 1) * (1 - Math.min(1, d / (R + r.def.radius)) * 0.6), false, c);
@@ -1068,7 +1061,6 @@ function createGame(scene, camera, world, hooks) {
     // The ship breaks! You fall out.
     explosion(ship.pos.clone(), 2.5);
     explosion(ship.pos.clone().add(new THREE.Vector3(1.5, 0.5, 1)), 1.5);
-    hooks.sound("explode");
     ship.model.root.visible = false;
     ship.broken = SH.respawn;
     player.inShip = false;
@@ -1087,7 +1079,7 @@ function createGame(scene, camera, world, hooks) {
     explosion(at.clone().add(new THREE.Vector3(1.8, 0.6, -1.2)), 2);
     explosion(at.clone().add(new THREE.Vector3(-1.5, 0.3, 1.4)), 1.6);
     burst(at, 40, 0xdff4ff, 9, 1);                                     // a big splash
-    hooks.sound("explode"); hooks.sound("splash");
+    hooks.sound("splash");
     ship.model.root.visible = false;
     ship.broken = Infinity;                                            // never rebuilt
     ship.health = 0;
@@ -1149,6 +1141,7 @@ function createGame(scene, camera, world, hooks) {
     if (inWater(camera.position.x, camera.position.z)) floor = Math.max(floor, waterTop() + 0.4);   // never under the water
     if (camera.position.y < floor) camera.position.y = floor;
     camera.lookAt(pivot.addScaledVector(dir, 30));
+    booms.shakeCamera(camera);                                       // explosions shake the camera
   }
 
   // ---- One step of time ----
@@ -1279,13 +1272,7 @@ function createGame(scene, camera, world, hooks) {
     }
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 60);
     if (flashLight.intensity <= 0) muzzleFlash.visible = false;
-    boomLight.intensity = Math.max(0, boomLight.intensity - dt * 10);
-    for (const b of [...g.blasts]) {
-      b.t += dt;
-      b.m.scale.setScalar((0.5 + b.t * 9) * b.size);
-      b.m.material.opacity = Math.max(0, 0.9 - b.t * 2.2);
-      if (b.t > 0.45) { scene.remove(b.m); b.m.material.dispose(); g.blasts.splice(g.blasts.indexOf(b), 1); }
-    }
+    booms.update(dt);
     for (const p of [...g.pieces]) {
       p.life -= dt;
       p.v.y -= 20 * dt;
@@ -1332,7 +1319,6 @@ function createGame(scene, camera, world, hooks) {
         c.next = 0.09;
         const d = new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize();
         explosion(root.position.clone().addScaledVector(d, R * (0.8 + rand() * 0.3)), 3 + rand() * 2);
-        if (rand() < 0.3) hooks.sound("explode", root.position);
       }
       if (c.t > 2.2) { root.scale.setScalar(Math.max(0.01, 1 - (c.t - 2.2) * 1.6)); root.rotation.z += dt * 0.6; }
       if (c.t > 2.8 && !c.flashed) { c.flashed = true; explosion(root.position.clone(), 12); hooks.sound("bossDown"); }

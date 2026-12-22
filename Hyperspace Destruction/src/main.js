@@ -34,6 +34,7 @@
       if (at && at.distanceTo(game.player.pos) > (name.startsWith("boss") ? 200 : 70)) return;        // too far away to hear
       Sound.play(name);
     },
+    boom(at, size) { Sound.boom(size, at.distanceTo(camera.position)); },   // every explosion's sound (louder when close)
     number(at, text, kind) {
       const p = at.clone().project(camera);
       if (p.z > 1) return;
@@ -408,7 +409,7 @@
   // ---- The main loop ----
   let last = performance.now(), lastBoss = null;
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));   // (never backwards)
     last = now;
     game.update(dt);
     world.tick(dt, camera.position);
