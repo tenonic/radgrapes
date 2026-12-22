@@ -191,6 +191,37 @@ const CFG = {
     minHeight: 2.5, maxHeight: 150, enterRange: 6, radius: 3, landHeight: 1.45,
     camDistance: 13, aimDistance: 8.5, aimFov: 50
   },
+  // Spaceships you can buy in the shop. Their stats are times the normal ship's (speed, health, laser damage, time between shots).
+  // look: colors and shape. span = wing size, body = body size, guns = lasers, ring / plates / delta = extra parts.
+  ships: {
+    hopper:  { name: "Star Hopper",  price: 0,    about: "Balanced, with two wing lasers",           speed: 1,   health: 1,   damage: 1,   every: 1,
+               look: { hull: 0xc9ccd1, panel: 0x4a4f58, stripe: 0xe2621b, glow: 0x6fe8ff, laser: 0xffb13a, span: 1, body: [1, 1, 1], guns: 2 } },
+    viper:   { name: "Red Viper",    price: 600,  about: "Very fast and quick to fire, but fragile",  speed: 1.3, health: 0.75, damage: 0.9, every: 0.75,
+               look: { hull: 0xb3241c, panel: 0x1e1e22, stripe: 0xf2f2f2, glow: 0xff6a3a, laser: 0xff3a2a, span: 0.8, body: [0.8, 0.85, 1.25], guns: 2, sweep: 1.5 } },
+    bulwark: { name: "Iron Bulwark", price: 1000, about: "Slow, but very tough, with four lasers",   speed: 0.8, health: 2,   damage: 1,   every: 1,
+               look: { hull: 0x6a7250, panel: 0x34382c, stripe: 0xf2c230, glow: 0xffd040, laser: 0xffe04a, span: 0.85, body: [1.45, 1.35, 1.1], guns: 4, plates: true } },
+    nova:    { name: "Nova Wing",    price: 1500, about: "Strong lasers and a glowing power ring",    speed: 1.1, health: 1.15, damage: 1.3, every: 0.85,
+               look: { hull: 0xf2f0fa, panel: 0x5a3a9a, stripe: 0xb04aff, glow: 0xd08aff, laser: 0xc86aff, span: 1.1, body: [1, 1, 1.05], guns: 2, ring: true } },
+    phantom: { name: "Phantom",      price: 2200, about: "The best: fast, tough and deadly",          speed: 1.35, health: 1.4, damage: 1.5, every: 0.7,
+               look: { hull: 0x1c1e24, panel: 0x0c0d10, stripe: 0x3affff, glow: 0x3affff, laser: 0x3affff, span: 1.15, body: [1, 0.8, 1.15], guns: 4, delta: true } }
+  },
+  // The Upgrade Zone: each upgrade has 5 levels. cost = the price of each level.
+  upgrades: {
+    cost: [150, 300, 500, 800, 1200],
+    player: {
+      health: { name: "Tough Suit",   about: "+20 max health",      add: 20 },
+      shield: { name: "Shield Pack",  about: "+20 max shield",      add: 20 },
+      speed:  { name: "Jet Boots",    about: "+7% running speed",   times: 0.07 },
+      power:  { name: "Power Cells",  about: "+10% gun damage",     times: 0.1 },
+      jump:   { name: "Spring Legs",  about: "+10% jump height",    times: 0.1 }
+    },
+    ship: {
+      armor:  { name: "Hull Armor",   about: "+25% ship health",    times: 0.25 },
+      engine: { name: "Engines",      about: "+10% ship speed",     times: 0.1 },
+      lasers: { name: "Laser Power",  about: "+15% laser damage",   times: 0.15 },
+      cooler: { name: "Laser Cooler", about: "+10% faster firing",  times: 0.1 }
+    }
+  },
   robots: {
     // A walking robot with a blaster arm.
     walker: { health: 130, speed: 3.6, range: 24, sight: 80, shootEvery: 1.5, boltDamage: 8, boltSpeed: 34, radius: 0.9, score: 100 },

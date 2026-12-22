@@ -719,12 +719,7 @@ function createGame(scene, camera, world, hooks) {
       if (rand() < CFG.drops.chance) dropPickup(r.pos.clone().add(new THREE.Vector3(1.5, 0, 0)), rand() < 0.5 ? "health" : "shield");
     } else if (rand() < CFG.drops.chance) dropPickup(r.pos.clone(), rand() < 0.5 ? "health" : "shield");
     if (!g.robots.length && g.toSpawn === 0) {
-      if (g.wave >= CFG.waves.levelEnd && player.health > 0) {         // wave 10 beaten: the level is finished!
-        g.state = "won";
-        hooks.banner("LEVEL COMPLETE!");
-        hooks.levelComplete();
-        return;
-      }
+      if (g.wave >= CFG.waves.levelEnd) { winLevel(); return; }      // wave 10 beaten: the level is finished!
       g.waveTimer = CFG.waves.gap; hooks.banner("WAVE " + g.wave + " CLEARED!"); hooks.sound("clear");
     }
   }
@@ -890,7 +885,7 @@ function createGame(scene, camera, world, hooks) {
           burst(shot.end, gun.pellets ? 4 : 12, new THREE.Color(gun.color).lerp(new THREE.Color(0xffffff), 0.5), 5, 1);
         } else if (shot.hit) burst(shot.end, gun.pellets ? 3 : 10, 0xffc080, 3, 2);
       }
-      for (const [r, h] of hurt) if (g.robots.includes(r)) hurtRobot(r, h.damage, h.crit, h.at);
+      for (const [r, h] of hurt) if (g.robots.includes(r)) hurtRobot(r, h.damage * (P.power || 1), h.crit, h.at);   // (Power Cells upgrade)
     }
     if (slot.ammo <= 0) reload();
   }
@@ -910,7 +905,7 @@ function createGame(scene, camera, world, hooks) {
     hooks.sound("explode");
     for (const r of [...g.robots]) {
       const c = r.pos.clone().setY(r.pos.y + (r.def.centerY ?? 1.4)), d = c.distanceTo(at);
-      if (d < R + r.def.radius) hurtRobot(r, rk.gun.damage * (1 - Math.min(1, d / (R + r.def.radius)) * 0.6), false, c);
+      if (d < R + r.def.radius) hurtRobot(r, rk.gun.damage * (P.power || 1) * (1 - Math.min(1, d / (R + r.def.radius)) * 0.6), false, c);
     }
     scene.remove(rk.m);
     g.rockets.splice(g.rockets.indexOf(rk), 1);
@@ -1030,7 +1025,8 @@ function createGame(scene, camera, world, hooks) {
     if (g.input.fire && ship.fireTimer <= 0) {
       ship.fireTimer = SH.every;
       ship.model.root.updateMatrixWorld(true);
-      const from = worldPoint(ship.model.muzzles[ship.side ^= 1]);
+      ship.side = (ship.side + 1) % ship.model.muzzles.length;
+      const from = worldPoint(ship.model.muzzles[ship.side]);
       const dir = camera.getWorldDirection(new THREE.Vector3()).add(new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(SH.spread * 2)).normalize();
       const shot = castShot(camera.position.clone(), dir, SH.range);
       tracer(from, shot.end, SH.color, 0.06);
@@ -1113,6 +1109,14 @@ function createGame(scene, camera, world, hooks) {
     player.pitch = Math.max(-1.1, Math.min(0.95, player.pitch - dy * s));
   };
   function updateCamera(dt) {
+    if (g.shopView === "ship") {                                 // the shop's ships: a slow turn around your spaceship
+      const a = 0.5 + g.time * 0.35, p = ship.pos, right = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a));
+      ship.model.root.visible = true;
+      camera.fov = 40; camera.updateProjectionMatrix();
+      camera.position.set(p.x + Math.sin(a) * 15, p.y + 4.5, p.z + Math.cos(a) * 15);
+      camera.lookAt(p.clone().addScaledVector(right, 3.2));          // (so the ship is on the left, next to the shop)
+      return;
+    }
     if (g.shopView) {                                            // the shop: a close look at your ranger
       const p = player.pos, m = player.model;
       m.root.visible = true; m.root.rotation.x = 0;
@@ -1224,7 +1228,14 @@ function createGame(scene, camera, world, hooks) {
       }
     }
   }
+  function winLevel() {
+    if (g.state !== "playing" || player.health <= 0) return;
+    g.state = "won";
+    hooks.banner("LEVEL COMPLETE!");
+    hooks.levelComplete();
+  }
   function updateWaves(dt) {
+    if (g.wave >= CFG.waves.levelEnd && !g.robots.length && g.toSpawn === 0) { winLevel(); return; }   // there is no wave 11
     if (g.robots.length || g.toSpawn > 0) {
       if (g.toSpawn > 0 && (g.spawnTimer -= dt) <= 0) {        // the robots of a wave arrive one after another
         g.spawnTimer = 0.8;
@@ -1374,6 +1385,31 @@ function createGame(scene, camera, world, hooks) {
     hooks.banner("GET READY");
   };
   g.setSkin = (id) => setRangerSkin(player.model, id);
+  // Your bought ship and upgrades change the stats (from the normal ones, kept here).
+  const BASE_P = { ...P }, BASE_SH = { ...SH };
+  g.applyStats = (save) => {
+    const U = CFG.upgrades, lv = (side, k) => (save.upgrades && save.upgrades[side + "." + k]) || 0;
+    const up = (side, k) => 1 + lv(side, k) * U[side][k].times;
+    P.health = BASE_P.health + lv("player", "health") * U.player.health.add;
+    P.shield = BASE_P.shield + lv("player", "shield") * U.player.shield.add;
+    P.walk = BASE_P.walk * up("player", "speed"); P.sprint = BASE_P.sprint * up("player", "speed");
+    P.jump = BASE_P.jump * Math.sqrt(up("player", "jump"));           // (jump height grows with the square of the jump speed)
+    P.power = up("player", "power");
+    const S = CFG.ships[save.ship] || CFG.ships.hopper;
+    SH.health = BASE_SH.health * S.health * up("ship", "armor");
+    for (const k of ["speed", "boost", "climb"]) SH[k] = BASE_SH[k] * S.speed * up("ship", "engine");
+    SH.damage = BASE_SH.damage * S.damage * up("ship", "lasers");
+    SH.every = BASE_SH.every * S.every / up("ship", "cooler");
+    SH.color = S.look.laser;
+    if (g.state === "menu") { player.health = P.health; ship.health = SH.health; }
+  };
+  g.setShip = (id) => {                                   // swaps the spaceship's model (in the menu and the shop)
+    scene.remove(ship.model.root);
+    ship.model = makeShip(id);
+    ship.model.root.visible = !ship.broken;
+    scene.add(ship.model.root);
+    placeShip();
+  };
   g.showGun = (type) => setRangerGun(player.model, type);
   g.shopView = false;
   g.hurtPlayer = hurtPlayer;          // (for testing)

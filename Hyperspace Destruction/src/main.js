@@ -26,7 +26,8 @@
   const SAVE_KEY = "hyperspace-destruction-save";
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "{}"); } catch (e) { /* start fresh */ }
-  const save = Object.assign({ coins: 0, skins: ["classic"], skin: "classic", guns: ["pulse"], loadout: ["pulse"], map: "kessara", done: [] }, saved);
+  const save = Object.assign({ coins: 0, skins: ["classic"], skin: "classic", guns: ["pulse"], loadout: ["pulse"], map: "kessara", done: [],
+                              ships: ["hopper"], ship: "hopper", upgrades: {} }, saved);
   const store = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* can't save */ } };
   let runCoins = 0;
   const hud = $("hud"), menu = $("menu"), pause = $("pause"), over = $("over"), won = $("won");
@@ -113,6 +114,8 @@
   };
   const game = createGame(scene, camera, world, hooks);
   game.setSkin(save.skin);
+  game.setShip(save.ship);
+  game.applyStats(save);                                           // your ship and upgrades
   game.showGun(save.loadout[0] || "pulse");
   window.game = game;                                              // (for testing)
 
@@ -179,12 +182,11 @@
 
   // ---- The shop: skins and guns, bought with coins ----
   const hex6 = (c) => "#" + c.toString(16).padStart(6, "0");
-  let shopTab = "skins", shopFrom = null, preview = null;
+  let shopTab = "skins", shopFrom = null, preview = null, previewShip = save.ship;
   function openShop(from) {
     shopFrom = from;
     from.classList.add("hidden");
     $("shop").classList.remove("hidden");
-    game.shopView = true;
     preview = save.skin;
     renderShop();
   }
@@ -194,12 +196,23 @@
     game.shopView = false;
     game.setSkin(save.skin);                      // back to the skin you're wearing
     game.showGun(save.loadout[0] || "pulse");
+    game.setShip(save.ship);                      // and the ship you fly
   }
   function renderShop() {
     $("shopCoins").textContent = save.coins;
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.tab === shopTab));
+    game.shopView = shopTab === "ships" ? "ship" : true;      // ships: the camera turns to your spaceship
     let html = "";
-    if (shopTab === "skins") {
+    if (shopTab === "ships") {
+      const pct = (x) => (x >= 1 ? "+" : "") + Math.round((x - 1) * 100) + "%";
+      for (const [id, k] of Object.entries(CFG.ships)) {
+        const owned = save.ships.includes(id), flying = save.ship === id;
+        const stats = `Speed ${pct(k.speed)} · Health ${pct(k.health)}<br>Damage ${pct(k.damage)} · Fire rate ${pct(1 / k.every)} · ${k.look.guns} lasers`;
+        const btn = flying ? `<span class="tag">FLYING</span>` : owned ? `<button data-act="fly" data-id="${id}">FLY IT</button>`
+          : `<button data-act="buy-ship" data-id="${id}" ${save.coins < k.price ? "disabled" : ""}>BUY ${k.price}</button>`;
+        html += `<div class="card${previewShip === id ? " sel" : ""}" style="--c:${hex6(k.look.glow)}" data-act="see-ship" data-id="${id}"><div class="gunbar"></div><b>${k.name}</b><small>${k.about}</small><div class="shipstats">${stats}</div>${btn}</div>`;
+      }
+    } else if (shopTab === "skins") {
       for (const [id, k] of Object.entries(CFG.skins)) {
         const owned = save.skins.includes(id), worn = save.skin === id;
         const swatch = `background: linear-gradient(135deg, ${hex6(k.armor)} 0 40%, ${hex6(k.trim)} 40% 60%, ${hex6(k.visor)} 60% 80%, ${hex6(k.glow)} 80%)`;
@@ -218,7 +231,8 @@
       }
     }
     $("shopGrid").innerHTML = html;
-    $("shopHint").textContent = shopTab === "skins" ? "Click a skin to try it on." : "You start each game with your equipped guns (up to " + CFG.slots + ").";
+    $("shopHint").textContent = shopTab === "skins" ? "Click a skin to try it on." : shopTab === "ships" ? "Click a ship to look at it. Stats are compared to the Star Hopper."
+      : "You start each game with your equipped guns (up to " + CFG.slots + ").";
   }
   $("shopGrid").addEventListener("click", (e) => {
     const el = e.target.closest("[data-act]");
@@ -230,6 +244,12 @@
       save.coins -= CFG.skins[id].price; save.skins.push(id); save.skin = preview = id; game.setSkin(id); Sound.play("buy");
     }
     if (act === "wear") { save.skin = preview = id; game.setSkin(id); }
+    if (act === "see-ship") { previewShip = id; game.setShip(id); }
+    if (act === "buy-ship" && save.coins >= CFG.ships[id].price) {
+      save.coins -= CFG.ships[id].price; save.ships.push(id); save.ship = previewShip = id; game.setShip(id); Sound.play("buy");
+    }
+    if (act === "fly") { save.ship = previewShip = id; game.setShip(id); }
+    if (act === "buy-ship" || act === "fly") game.applyStats(save);
     if (act === "buy-gun" && save.coins >= CFG.shopGuns[id]) {
       save.coins -= CFG.shopGuns[id]; save.guns.push(id); Sound.play("buy");
       if (save.loadout.length < CFG.slots) save.loadout.push(id);
@@ -258,6 +278,49 @@
   $("wonAgainBtn").onclick = () => location.reload();
   $("wonShopBtn").onclick = () => openShop(won);
   $("shopBack").onclick = closeShop;
+
+  // ---- The Upgrade Zone: make your ranger and your ship stronger ----
+  let upFrom = null;
+  function openUpgrades(from) {
+    Sound.start();
+    upFrom = from;
+    from.classList.add("hidden");
+    $("upzone").classList.remove("hidden");
+    game.shopView = true;
+    renderUpgrades();
+  }
+  function renderUpgrades() {
+    const U = CFG.upgrades;
+    $("upCoins").textContent = save.coins;
+    let html = "";
+    for (const [side, title] of [["player", "YOUR RANGER"], ["ship", "YOUR SPACESHIP"]]) {
+      html += `<div class="uphead">${title}</div>`;
+      for (const [k, u] of Object.entries(U[side])) {
+        const lv = save.upgrades[side + "." + k] || 0, cost = U.cost[lv];
+        const pips = U.cost.map((_, i) => `<i class="${i < lv ? "on" : ""}"></i>`).join("");
+        const btn = lv >= U.cost.length ? `<span class="max">MAX</span>`
+          : `<button data-key="${side}.${k}" ${save.coins < cost ? "disabled" : ""}>UPGRADE ${cost}</button>`;
+        html += `<div class="uprow"><div><b>${u.name}</b><small>${u.about} per level</small></div><div class="pips">${pips}</div>${btn}</div>`;
+      }
+    }
+    $("upList").innerHTML = html;
+  }
+  $("upList").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-key]");
+    if (!b) return;
+    const key = b.dataset.key, lv = save.upgrades[key] || 0, cost = CFG.upgrades.cost[lv];
+    if (cost == null || save.coins < cost) return;
+    save.coins -= cost;
+    save.upgrades[key] = lv + 1;
+    Sound.play("buy");
+    store();
+    game.applyStats(save);
+    renderUpgrades();
+  });
+  $("upBack").onclick = () => { $("upzone").classList.add("hidden"); upFrom.classList.remove("hidden"); game.shopView = false; };
+  $("upBtn").onclick = () => openUpgrades(menu);
+  $("overUpBtn").onclick = () => openUpgrades(over);
+  $("wonUpBtn").onclick = () => openUpgrades(won);
   game.save = save;                       // (for testing)
 
   function resize() {

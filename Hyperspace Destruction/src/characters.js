@@ -407,11 +407,13 @@ function animateDrone(m, t) {
 
 // The spaceship: a sleek white hull with a dark glass cockpit, swept wings with a laser at each tip,
 // two tail fins, two engines with flames, and landing legs that fold away in flight.
-function makeShip() {
-  const hull = new THREE.MeshStandardMaterial({ color: 0xc9ccd1, roughness: 0.32, metalness: 0.6 });
-  const panel = new THREE.MeshStandardMaterial({ color: 0x4a4f58, roughness: 0.45, metalness: 0.7 });
-  const stripe = new THREE.MeshStandardMaterial({ color: 0xe2621b, roughness: 0.4, metalness: 0.3 });
-  const dark = MAT.dark(), glow = MAT.glow(0x6fe8ff), laserGlow = MAT.glow(CFG.ship.color);
+// `id` picks one of the ships from CFG.ships (its colors and shape).
+function makeShip(id = "hopper") {
+  const L = (CFG.ships[id] || CFG.ships.hopper).look, span = L.span, [bx, by, bz] = L.body;
+  const hull = new THREE.MeshStandardMaterial({ color: L.hull, roughness: 0.32, metalness: 0.6 });
+  const panel = new THREE.MeshStandardMaterial({ color: L.panel, roughness: 0.45, metalness: 0.7 });
+  const stripe = new THREE.MeshStandardMaterial({ color: L.stripe, roughness: 0.4, metalness: 0.3 });
+  const dark = MAT.dark(), glow = MAT.glow(L.glow), laserGlow = MAT.glow(L.laser);
   const glass = new THREE.MeshPhysicalMaterial({ color: 0x0b1a26, roughness: 0.04, metalness: 0.3, clearcoat: 1, transparent: true, opacity: 0.8 });
   const root = new THREE.Group();
   root.rotation.order = "YXZ";
@@ -419,14 +421,14 @@ function makeShip() {
 
   const body = latheGeo([[-3.4, 0.001], [-3.3, 0.55], [-2.6, 0.75], [-1.2, 0.92], [0, 0.95], [1.4, 0.8], [2.6, 0.5], [3.3, 0.18], [3.5, 0.001]], 32);
   body.rotateX(-Math.PI / 2);
-  P(body, hull, 0, 0, 0).scale.set(1.1, 0.62, 1);
+  P(body, hull, 0, 0, 0).scale.set(1.1 * bx, 0.62 * by, bz);
   P(roundBox(0.32, 0.16, 2.6, 0.06), panel, 0, 0.5, 0.9);                          // spine
   for (const s of [-1, 1]) P(roundBox(0.05, 0.16, 2.8, 0.02), stripe, s * 1.02, 0.02, 0.1);
-  const canopy = P(new THREE.SphereGeometry(0.6, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), glass, 0, 0.3, -1.3);
+  const canopy = P(new THREE.SphereGeometry(0.6, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), glass, 0, 0.3 + (by - 1) * 0.5, -1.3);
   canopy.scale.set(0.85, 0.75, 2.0);
   // The pilot (you), seen through the glass while flying.
   const pilot = new THREE.Group();
-  pilot.position.set(0, 0.42, -1.05);
+  pilot.position.set(0, 0.42 + (by - 1) * 0.5, -1.05);
   root.add(pilot);
   P(new THREE.SphereGeometry(0.19, 20, 14), new THREE.MeshStandardMaterial({ color: 0xdedbd3, roughness: 0.4 }), 0, 0.05, 0, pilot);
   P(new THREE.SphereGeometry(0.195, 20, 10, Math.PI * 1.2, Math.PI * 0.6, Math.PI * 0.3, Math.PI * 0.35),
@@ -436,36 +438,52 @@ function makeShip() {
   const muzzles = [];
   for (const s of [-1, 1]) {
     // A swept wing.
-    const shape = new THREE.Shape();
-    shape.moveTo(0, -0.8); shape.lineTo(s * 3.4, 0.9); shape.lineTo(s * 3.6, 1.7); shape.lineTo(0, 2.0); shape.lineTo(0, -0.8);
+    const shape = new THREE.Shape(), back = ((L.sweep || 1) - 1) * 1.4;
+    if (L.delta) { shape.moveTo(0, -2.6); shape.lineTo(s * 3.5 * span, 1.9); shape.lineTo(s * 3.3 * span, 2.3); shape.lineTo(0, 2.4); shape.lineTo(0, -2.6); }   // one big triangle
+    else { shape.moveTo(0, -0.8); shape.lineTo(s * 3.4 * span, 0.9 + back); shape.lineTo(s * 3.6 * span, 1.7 + back); shape.lineTo(0, 2.0); shape.lineTo(0, -0.8); }
     const wingGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2 });
     wingGeo.rotateX(Math.PI / 2);
     const wing = P(wingGeo, hull, 0, 0.0, 0);
     wing.rotation.z = s * 0.06;
-    const tipStripe = P(roundBox(0.9, 0.03, 0.5, 0.01), stripe, s * 2.7, 0.03, 1.15);
+    const tipStripe = P(roundBox(0.9, 0.03, 0.5, 0.01), stripe, s * 2.7 * span, 0.03, 1.15 + back * 0.8);
     tipStripe.rotation.y = -s * 0.46;
-    // The laser cannon on the wing tip.
-    const gun = P(new THREE.CylinderGeometry(0.09, 0.11, 2.0, 14), panel, s * 3.5, 0.12, 0.85);
-    gun.rotation.x = Math.PI / 2;
-    const tip = P(new THREE.CylinderGeometry(0.06, 0.06, 0.15, 12), laserGlow, s * 3.5, 0.12, -0.18);
-    tip.rotation.x = Math.PI / 2;
-    muzzles.push(joint(s * 3.5, 0.12, -0.3, root));
+    // The laser cannons: on the wing tips (and closer in, on ships with four).
+    const guns = L.guns === 4 ? [[3.5 * span, 0.85 + back], [1.75 * span, 0.2]] : [[3.5 * span, 0.85 + back]];
+    for (const [gx, gz] of guns) {
+      const gun = P(new THREE.CylinderGeometry(0.09, 0.11, 2.0, 14), panel, s * gx, 0.12, gz);
+      gun.rotation.x = Math.PI / 2;
+      const tip = P(new THREE.CylinderGeometry(0.06, 0.06, 0.15, 12), laserGlow, s * gx, 0.12, gz - 1.03);
+      tip.rotation.x = Math.PI / 2;
+      muzzles.push(joint(s * gx, 0.12, gz - 1.15, root));
+    }
     // A tail fin.
     const fin = new THREE.Shape();
     fin.moveTo(0, 0); fin.lineTo(1.3, 0); fin.lineTo(1.6, 1.25); fin.lineTo(1.05, 1.25); fin.lineTo(0, 0);
     const finGeo = new THREE.ExtrudeGeometry(fin, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2 });
     finGeo.rotateY(-Math.PI / 2);
-    const f = P(finGeo, hull, s * 0.5, 0.25, 1.3);
-    f.rotation.z = -s * 0.4;
-    P(roundBox(0.03, 0.3, 0.5, 0.01), stripe, s * 0.85, 1.0, 2.5).rotation.z = -s * 0.4;
+    if (!L.delta) {
+      const f = P(finGeo, hull, s * 0.5, 0.25, 1.3);
+      f.rotation.z = -s * 0.4;
+      P(roundBox(0.03, 0.3, 0.5, 0.01), stripe, s * 0.85, 1.0, 2.5).rotation.z = -s * 0.4;
+    } else P(roundBox(0.05, 0.05, 3.6, 0.02), glow, s * 1.6 * span, 0.1, 0.7).rotation.y = -s * 0.55;   // glowing edges
+    if (L.plates) for (const z of [-1.2, 0.2, 1.6]) {                                                          // armor plates
+      const pl = P(roundBox(0.5, 0.5, 1.1, 0.06), panel, s * 0.78 * bx, 0.12, z);
+      pl.rotation.z = s * 0.35;
+    }
     // An engine.
     const eng = P(new THREE.CylinderGeometry(0.38, 0.42, 1.9, 20), panel, s * 0.85, -0.05, 2.35);
     eng.rotation.x = Math.PI / 2;
     P(new THREE.TorusGeometry(0.36, 0.05, 8, 24), glow, s * 0.85, -0.05, 3.3);
     P(new THREE.CircleGeometry(0.33, 20), glow, s * 0.85, -0.05, 3.28).rotation.y = Math.PI;
   }
+  if (L.ring) {                                         // a glowing power ring around the middle
+    const ring = P(new THREE.TorusGeometry(1.75, 0.09, 10, 48), glow, 0, 0.05, 0.7);
+    for (const a of [0.5, 2.64, 4.2]) P(roundBox(0.08, 0.9, 0.12, 0.02), panel, Math.cos(a) * 1.25, 0.05 + Math.sin(a) * 1.25, 0.7).rotation.z = a - Math.PI / 2;
+    ring.scale.y = 0.85;
+  }
+  if (L.plates) P(roundBox(0.9, 0.2, 2.2, 0.06), stripe, 0, 0.62 * by, 0.4);   // a striped armor top
   // Engine flames (they grow with speed).
-  const flameMat = new THREE.MeshBasicMaterial({ color: 0x59c8ff, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false });
+  const flameMat = new THREE.MeshBasicMaterial({ color: L.glow, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false });
   const coreMat = new THREE.MeshBasicMaterial({ color: 0xe8fbff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
   const flameGeo = new THREE.ConeGeometry(0.32, 2.4, 16, 1, true); flameGeo.translate(0, 1.2, 0); flameGeo.rotateX(Math.PI / 2);
   const coreGeo = new THREE.ConeGeometry(0.16, 1.3, 12, 1, true); coreGeo.translate(0, 0.65, 0); coreGeo.rotateX(Math.PI / 2);
