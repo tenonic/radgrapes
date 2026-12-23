@@ -20,9 +20,11 @@
   const store = () => storeSave(save);
   const U = CFG.upgrades, lv = (side, k) => save.upgrades[side + "." + k] || 0, up = (side, k) => 1 + lv(side, k) * U[side][k].times;
   const SHIP = CFG.ships[save.ship] || CFG.ships.hopper, SH = CFG.ship;
+  const FAST = 3;
   const stats = {
     shipHealth: SH.health * SHIP.health * up("ship", "armor"),
-    speed: SH.speed * SHIP.speed * up("ship", "engine") * 1.3, boost: SH.boost * SHIP.speed * up("ship", "engine") * 1.3,
+    // In space your ship is 3 times faster than before (FAST = 3).
+    speed: SH.speed * SHIP.speed * up("ship", "engine") * 1.3 * FAST, boost: SH.boost * SHIP.speed * up("ship", "engine") * 1.3 * FAST,
     damage: SH.damage * SHIP.damage * up("ship", "lasers"), every: SH.every * SHIP.every / up("ship", "cooler") * 1.4, laser: SHIP.look.laser,
     health: CFG.player.health + lv("player", "health") * U.player.health.add,
     shield: CFG.player.shield + lv("player", "shield") * U.player.shield.add,
@@ -756,7 +758,7 @@
       const d = ship.pos.distanceTo(s.c), min = s.r + 2.6;
       if (d < min) {
         ship.pos.add(ship.pos.clone().sub(s.c).normalize().multiplyScalar(min - d));
-        if (ship.bump <= 0) { ship.bump = 0.6; hurtShip(8 + ship.speed * 0.4); fx.burst(ship.pos.clone(), 20, 0xffc080, 8); ship.speed *= 0.4; }
+        if (ship.bump <= 0) { ship.bump = 0.6; hurtShip(8 + ship.speed / FAST * 0.4); fx.burst(ship.pos.clone(), 20, 0xffc080, 8); ship.speed *= 0.4; }
       }
     }
     for (const p of planets) if (ship.pos.distanceTo(p.pos) < p.air) enterPlanet(p);   // you hit its air: down you go
