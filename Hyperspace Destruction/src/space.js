@@ -9,6 +9,7 @@
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
+  const post = createPost(renderer);                                // the camera look (post.js)
   const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 30000);
   const $ = (id) => document.getElementById(id);
   const rand = Math.random, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -785,9 +786,18 @@
     pushOut(r.pos, CFG.player.radius);
     const m = r.m;
     m.root.position.copy(r.pos); m.root.rotation.y = r.yaw;
-    const run = Math.min(1, Math.hypot(r.vel.x, r.vel.z) / stats.sprint);
+    // Smooth, natural movement (same as on planets): eased speed, walking direction and jump pose.
+    const sp = Math.hypot(r.vel.x, r.vel.z);
+    r.runS = (r.runS || 0) + (Math.min(1, sp / stats.sprint) - (r.runS || 0)) * Math.min(1, dt * 8);
+    const run = r.runS;
+    if (sp > 0.5) {
+      const fwdV = -Math.sin(r.yaw) * r.vel.x - Math.cos(r.yaw) * r.vel.z, sideV = Math.cos(r.yaw) * r.vel.x - Math.sin(r.yaw) * r.vel.z;
+      const want = Math.atan2(sideV, fwdV), cur = r.strafeS || 0;
+      r.strafeS = cur + Math.atan2(Math.sin(want - cur), Math.cos(want - cur)) * Math.min(1, dt * 10);
+    }
+    r.airS = (r.airS || 0) + ((r.onGround ? 0 : 1) - (r.airS || 0)) * Math.min(1, dt * (r.onGround ? 14 : 7));
     r.walk += dt * (0.4 + run);
-    animateRanger(m, r.walk * 1.4, run, !r.onGround, r.pitch);
+    animateRanger(m, r.walk * 1.4, run, !r.onGround, r.pitch, { strafe: r.strafeS || 0, lean: run * 0.06, airT: r.airS });
     // Your gun.
     r.fireTimer -= dt;
     if (g.fire && (GUN.auto || !r.triggerUsed) && r.fireTimer <= 0) {
@@ -983,12 +993,13 @@
     for (const p of planets) { p.mesh.rotation.y += dt * 0.01; if (p.mesh.userData.clouds) p.mesh.userData.clouds.rotation.y += dt * 0.006; }
     fx.update(dt); ifx.update(dt);
     if (g.state !== "menu") updateHud(dt);
-    renderer.render(g.state === "inside" || g.overInside ? inside : space, camera);
+    post.render(g.state === "inside" || g.overInside ? inside : space, camera);
   }
   g.step = step;                                                     // (for testing)
   g.ship = ship; g.ufos = ufos; g.freighters = freighters; g.ranger = ranger; g.hold = hold; g.board = board; g.leave = leave; g.planets = planets; g.enterPlanet = enterPlanet; g.camera = camera; g.hitFreighter = hitFreighter; g.input = input;
   function resize() {
     renderer.setSize(innerWidth, innerHeight, false);
+    post.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   }
   window.addEventListener("resize", resize);
@@ -996,7 +1007,7 @@
   let last = performance.now();
   function frame(now) {
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;   // (never backwards)
-    if (g.state !== "paused") step(dt); else renderer.render(pausedFrom === "inside" ? inside : space, camera);
+    if (g.state !== "paused") step(dt); else post.render(pausedFrom === "inside" ? inside : space, camera);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

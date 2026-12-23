@@ -8,6 +8,7 @@
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
+  const post = createPost(renderer);                                // the camera look (post.js)
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -359,6 +360,7 @@
 
   function resize() {
     renderer.setSize(innerWidth, innerHeight, false);
+    post.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
   }
@@ -417,9 +419,9 @@
     const boss = game.robots.find((r) => r.isBoss);   // the boss song loops during the fight
     Sound.bossMusic(game.state === "playing" && !!boss, boss && boss !== lastBoss, boss && boss.kind === "tree" ? "tree" : "boss");
     if (boss) lastBoss = boss;
-    renderer.render(scene, camera);
+    post.render(scene, camera);
     requestAnimationFrame(frame);
   }
-  game.step = (dt) => { game.update(dt); updateHud(dt); renderer.render(scene, camera); };   // (for testing)
+  game.step = (dt) => { game.update(dt); updateHud(dt); post.render(scene, camera); };   // (for testing)
   requestAnimationFrame(frame);
 })();

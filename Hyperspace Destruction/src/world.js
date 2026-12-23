@@ -113,7 +113,7 @@ function createWorld(scene, renderer) {
         col = mix(col, top, smoothstep(0.25, 0.9, h));
         float s = max(dot(normalize(vDir), sunDir), 0.0);
         col += ${v3(P.sky.glow)} * (pow(s, 8.0) * 0.35 + pow(s, 300.0) * 3.0);
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(pow(max(col, 0.0), vec3(2.2)) * 1.35, 1.0);   // (in linear light: the camera look in post.js finishes it)
       }`
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1800, 32, 16), skyMat);
@@ -150,7 +150,7 @@ function createWorld(scene, renderer) {
   const sun = new THREE.DirectionalLight(P.sun, P.sunPower);
   sun.position.copy(sunDir).multiplyScalar(120);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(4096, 4096);                  // sharp shadows
   Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 320 });
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.04;
@@ -326,7 +326,7 @@ function createWorld(scene, renderer) {
           float rays = 0.6 + 0.4 * sin(vUv.x * 160.0 + wave * 3.0);
           float fade = smoothstep(0.0, 0.25, vUv.y) * (1.0 - smoothstep(0.5, 1.0, vUv.y)) * smoothstep(0.0, 0.1, vUv.x) * (1.0 - smoothstep(0.9, 1.0, vUv.x));
           vec3 col = mix(vec3(0.15, 1.0, 0.55), vec3(0.3, 0.5, 1.0), vUv.y);
-          gl_FragColor = vec4(col * rays * fade * 0.55, 1.0);
+          gl_FragColor = vec4(pow(col * rays * fade * 0.55, vec3(2.2)) * 1.6, 1.0);
         }`
     });
     world.auroraMat = auroraMat;

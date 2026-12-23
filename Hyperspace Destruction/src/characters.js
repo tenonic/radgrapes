@@ -225,16 +225,32 @@ const RIGHT_POLE = new THREE.Vector3(1, -1.2, 0.3).normalize(), LEFT_POLE = new 
 const _t = new THREE.Vector3();
 
 // Walking, running and jumping. `run` is how fast it's moving (0 to 1), `air` is true in a jump.
-function animateRanger(m, t, run, air, aimPitch) {
-  const ph = t * (7 + run * 5), swing = air ? 0 : Math.sin(ph) * 0.75 * run;
-  m.legs[0].rotation.x = air ? 0.7 : swing;
-  m.legs[1].rotation.x = air ? 0.15 : -swing;
-  m.knees[0].rotation.x = air ? -1.1 : -Math.max(0, Math.sin(ph + 1.4)) * 1.2 * run - 0.05;
-  m.knees[1].rotation.x = air ? -0.5 : -Math.max(0, -Math.sin(ph + 1.4)) * 1.2 * run - 0.05;
-  m.body.position.y = air ? 0 : (Math.abs(Math.cos(ph)) - 0.6) * 0.06 * run - 0.02 * run;
-  m.hips.rotation.y = swing * 0.12;
+// `more` (optional) makes it look more real:
+//   strafe: which way the legs walk compared to where you face (radians; backwards = PI)
+//   lean: leaning forward (speeding up) or back (slowing down), bank: leaning into a turn,
+//   dip: how much the knees bend from landing (0..1), air: how long you've been in the air (smooth 0..1)
+function animateRanger(m, t, run, air, aimPitch, more = {}) {
+  const strafe = more.strafe || 0, back = Math.cos(strafe) < -0.3, airT = more.airT ?? (air ? 1 : 0);
+  const ph = t * (7 + run * 5), stride = 0.75 * run * (1 - airT);
+  const swing = Math.sin(ph) * stride;
+  // Legs: a real stride (the lifted knee bends most as it swings forward), blended into a tucked jump pose.
+  const lift0 = Math.max(0, Math.sin(ph + 1.4)), lift1 = Math.max(0, -Math.sin(ph + 1.4));
+  m.legs[0].rotation.x = THREE.MathUtils.lerp(swing, 0.7, airT);
+  m.legs[1].rotation.x = THREE.MathUtils.lerp(-swing, 0.15, airT);
+  const dip = more.dip || 0;
+  m.knees[0].rotation.x = THREE.MathUtils.lerp(-lift0 * (back ? 0.7 : 1.2) * run - 0.05 - dip * 0.9, -1.1, airT);
+  m.knees[1].rotation.x = THREE.MathUtils.lerp(-lift1 * (back ? 0.7 : 1.2) * run - 0.05 - dip * 0.9, -0.5, airT);
+  if (dip) { m.legs[0].rotation.x -= dip * 0.45; m.legs[1].rotation.x -= dip * 0.45; }
+  // The body bobs twice per stride, drops on landing, and leans with speed and turns.
+  m.body.position.y = (1 - airT) * ((Math.abs(Math.cos(ph)) - 0.6) * 0.06 * run - 0.02 * run) - dip * 0.16;
+  m.body.rotation.x = -(more.lean || 0) - run * 0.05 * (back ? -1 : 1);
+  m.body.rotation.z = more.bank || 0;
+  // Hips turn toward where the legs walk (sideways or backwards); the chest turns back so you keep aiming ahead.
+  const hipTurn = back ? Math.atan2(Math.sin(strafe + Math.PI), Math.cos(strafe + Math.PI)) : Math.atan2(Math.sin(strafe), Math.cos(strafe));
+  const legYaw = THREE.MathUtils.clamp(hipTurn, -1.1, 1.1) * run;
+  m.hips.rotation.y = swing * 0.12 + legYaw * 0.8;
   const breathe = Math.sin(t * 1.6) * 0.012 * (1 - run);
-  m.chest.rotation.set(aimPitch * 0.55 - run * 0.12 + breathe, -swing * 0.1, Math.sin(ph) * 0.02 * run);
+  m.chest.rotation.set(aimPitch * 0.55 - run * 0.12 + breathe, -swing * 0.1 - legYaw * 0.8, Math.sin(ph) * 0.02 * run);
   m.head.rotation.x = aimPitch * 0.35;
   // The gun points where you aim, and kicks back when it fires.
   m.kick = Math.max(0, m.kick - 0.12);

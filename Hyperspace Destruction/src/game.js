@@ -618,10 +618,13 @@ function createGame(scene, camera, world, hooks) {
     r.yaw += turn * Math.min(1, dt * 5);
     r.model.root.position.copy(r.pos);
     r.model.root.rotation.y = r.yaw;
-    r.step += dt;
-    if (r.model.anim) r.model.anim(r.model, r.step, Math.min(1, move.length() / dt / def.speed), g.time + r.seed);
+    // The walk speed eases in and out, so robots start and stop smoothly instead of snapping.
+    const moveNow = dt > 0 ? Math.min(1, move.length() / dt / def.speed) : 0;
+    r.moveS = (r.moveS || 0) + (moveNow - (r.moveS || 0)) * Math.min(1, dt * 6);
+    r.step += dt * (0.6 + 0.4 * r.moveS);
+    if (r.model.anim) r.model.anim(r.model, r.step, r.moveS, g.time + r.seed);
     else if (r.kind === "drone") animateDrone(r.model, g.time + r.seed);
-    else animateWalker(r.model, r.step, Math.min(1, move.length() / dt / def.speed));
+    else animateWalker(r.model, r.step, r.moveS);
     // Shoots glowing bolts at the player.
     if (r.alert && dist < def.range * 1.5 && player.health > 0 && (r.shootTimer -= dt) <= 0) {
       r.shootTimer = def.shootEvery * (0.7 + rand() * 0.6);
@@ -1134,8 +1137,14 @@ function createGame(scene, camera, world, hooks) {
     camera.updateProjectionMatrix();
     const cp = Math.cos(player.pitch), dir = tmp.set(-Math.sin(player.yaw) * cp, Math.sin(player.pitch), -Math.cos(player.yaw) * cp);
     const right = tmp2.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
-    const pivot = fly ? ship.pos.clone().add(new THREE.Vector3(0, 2.6, 0))
-      : player.pos.clone().add(new THREE.Vector3(0, C.height, 0)).addScaledVector(right, C.side * (1 - player.aimT * 0.3));
+    const target = fly ? ship.pos.clone().add(new THREE.Vector3(0, 2.6, 0))
+      : player.pos.clone().add(new THREE.Vector3(0, C.height - (player.dipS || 0) * 0.12, 0)).addScaledVector(right, C.side * (1 - player.aimT * 0.3));
+    // The camera follows smoothly: sideways it stays locked on, up and down it eases (no jolts on steps and landings).
+    if (!g.camPivot || g.camPivot.distanceTo(target) > 6) g.camPivot = target.clone();
+    const cpv = g.camPivot;
+    cpv.x = target.x; cpv.z = target.z;
+    cpv.y += (target.y - cpv.y) * Math.min(1, dt * (fly ? 20 : 12));
+    const pivot = cpv.clone();
     camera.position.copy(pivot).addScaledVector(dir, -dist);
     let floor = standAt(camera.position.x, camera.position.z) + 0.35;
     if (inWater(camera.position.x, camera.position.z)) floor = Math.max(floor, waterTop() + 0.4);   // never under the water
@@ -1178,9 +1187,33 @@ function createGame(scene, camera, world, hooks) {
     const m = player.model;
     m.root.position.copy(player.pos);
     m.root.rotation.y = player.yaw;
-    const run = Math.min(1, Math.hypot(player.vel.x, player.vel.z) / P.sprint);
+    // Smooth, natural movement: speed, direction, lean, turning and landing all ease in and out.
+    const sp = Math.hypot(player.vel.x, player.vel.z), runNow = Math.min(1, sp / P.sprint);
+    const ease = (a, b, rate) => a + (b - a) * Math.min(1, dt * rate);
+    const fwdV = -Math.sin(player.yaw) * player.vel.x - Math.cos(player.yaw) * player.vel.z;
+    const sideV = Math.cos(player.yaw) * player.vel.x - Math.sin(player.yaw) * player.vel.z;
+    player.runS = ease(player.runS || 0, runNow, 8);
+    const run = player.runS;
+    if (sp > 0.5) {                                                   // which way the legs walk, eased (no snapping)
+      const want = Math.atan2(sideV, fwdV), cur = player.strafeS || 0;
+      player.strafeS = cur + Math.atan2(Math.sin(want - cur), Math.cos(want - cur)) * Math.min(1, dt * 10);
+    }
+    const accel = dt > 0 ? (fwdV - (player.lastFwd ?? fwdV)) / dt : 0;
+    player.lastFwd = fwdV;
+    player.leanS = ease(player.leanS || 0, THREE.MathUtils.clamp(accel * 0.012, -0.12, 0.12) + runNow * 0.06, 6);
+    const yawRate = dt > 0 ? Math.atan2(Math.sin(player.yaw - (player.lastYaw ?? player.yaw)), Math.cos(player.yaw - (player.lastYaw ?? player.yaw))) / dt : 0;
+    player.lastYaw = player.yaw;
+    player.bankS = ease(player.bankS || 0, THREE.MathUtils.clamp(-yawRate * 0.02 * run, -0.15, 0.15), 6);
+    const airNow = !player.onGround && !swim;
+    if (player.wasAir && !airNow && !swim) player.dipS = Math.min(1, Math.max(player.dipS || 0, player.fallV / 22));   // landing: knees bend
+    if (airNow) player.fallV = Math.max(0, -player.vel.y);
+    player.wasAir = airNow;
+    player.dipS = Math.max(0, (player.dipS || 0) - dt * 3.2);
+    player.airS = ease(player.airS || 0, airNow ? 1 : 0, airNow ? 7 : 14);
     player.walk += dt * (0.4 + run);
-    animateRanger(m, player.walk * 1.4, run, !player.onGround && !swim, player.pitch);
+    const dipCurve = Math.sin(Math.min(1, player.dipS) * Math.PI * 0.5);
+    animateRanger(m, player.walk * 1.4, run, airNow, player.pitch,
+      { strafe: player.strafeS || 0, lean: player.leanS, bank: player.bankS, dip: dipCurve, airT: player.airS });
     m.root.rotation.order = "YXZ";
     if (swim) {                                       // lying in the water, kicking your legs, gun held up in front
       const kick = g.time * (5 + run * 7);
