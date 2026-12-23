@@ -2,6 +2,23 @@
 
 (() => {
   THREE.ColorManagement.legacyMode = false;        // true-to-life colors (the colors in the code are normal screen colors)
+  // The planet is round: past 120 m from you, the ground (and everything on it) curves down out of sight, like a real
+  // horizon. Close by it stays flat, so aiming is exact. (The sky things have no fog, so they don't bend; shadows don't either, and nor do the floating
+  // particles, which are always close: on some computers bending them made a big glowing blob.)
+  THREE.ShaderChunk.project_vertex = `vec4 mvPosition = vec4( transformed, 1.0 );
+#ifdef USE_INSTANCING
+  mvPosition = instanceMatrix * mvPosition;
+#endif
+#if defined( USE_FOG ) && !defined( DEPTH_PACKING ) && !defined( DISTANCE ) && !defined( FLAT_WORLD )
+  vec4 roundP = modelMatrix * mvPosition;
+  vec3 roundCam = -vec3(dot(viewMatrix[0].xyz, viewMatrix[3].xyz), dot(viewMatrix[1].xyz, viewMatrix[3].xyz), dot(viewMatrix[2].xyz, viewMatrix[3].xyz));   // (where the camera is; not every material gets cameraPosition)
+  float roundD = max(0.0, length(roundP.xz - roundCam.xz) - 120.0);
+  roundP.y -= roundD * roundD / 1800.0;
+  mvPosition = viewMatrix * roundP;
+#else
+  mvPosition = modelViewMatrix * mvPosition;
+#endif
+gl_Position = projectionMatrix * mvPosition;`;
   const canvas = document.getElementById("view");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));

@@ -35,6 +35,7 @@ function createGame(scene, camera, world, hooks) {
   }
   const sparkPoints = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ size: 0.18, map: roundDot(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
   sparkPoints.frustumCulled = false;
+  sparkPoints.material.defines = { FLAT_WORLD: "" };                 // (never bent by the round-planet curve)
   scene.add(sparkPoints);
   function burst(at, count, color, speed = 6, up = 2) {
     const c = new THREE.Color(color);
@@ -52,19 +53,34 @@ function createGame(scene, camera, world, hooks) {
     for (let i = 1; i <= steps; i++) {
       const b = from.clone().lerp(to, i / steps);
       if (i < steps) b.add(side.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(from.distanceTo(to) * 0.08));
-      tracer(a, b, color, 0.035);
+      tracer(a, b, color, 0.035, false);
       a = b;
     }
     burst(to.clone(), 8, color, 4, 1);
   }
-  function tracer(from, to, color, width = 0.025) {
-    const m = new THREE.Mesh(tracerGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+  // A shot: a glowing bolt (a bright core in a soft glow) that flies smoothly from the gun to what it hits.
+  // (moving = false: the whole line flashes at once, like lightning.)
+  function tracer(from, to, color, width = 0.025, moving = true) {
+    const mk = (w, op) => {
+      const m = new THREE.Mesh(tracerGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false }));
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tmp.copy(to).sub(from).normalize());
+      m.userData.w = w; m.userData.op = op;
+      scene.add(m); return m;
+    };
+    const core = mk(width, 1), glow = mk(width * 3.5, 0.28);
+    core.material.color.lerp(new THREE.Color(0xffffff), 0.45);           // (the middle of a laser is almost white)
     const len = from.distanceTo(to);
-    m.position.copy(from).add(to).multiplyScalar(0.5);
-    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tmp.copy(to).sub(from).normalize());
-    m.scale.set(width, len, width);
-    scene.add(m);
-    g.tracers.push({ m, life: 0.07 });
+    const t = { parts: [core, glow], from: from.clone(), dir: to.clone().sub(from).normalize(), len, moving,
+      s: moving ? Math.min(len, 6) : len, speed: 380, streak: Math.min(7, Math.max(1.5, len * 0.35)), life: moving ? 9 : 0.07, max: 0.07 };
+    placeTracer(t);
+    g.tracers.push(t);
+  }
+  function placeTracer(t) {
+    const head = Math.min(t.s, t.len), tail = t.moving ? Math.max(0, head - t.streak) : 0, l = Math.max(0.01, head - tail);
+    for (const m of t.parts) {
+      m.position.copy(t.from).addScaledVector(t.dir, (head + tail) / 2);
+      m.scale.set(m.userData.w, l, m.userData.w);
+    }
   }
   const flashLight = new THREE.PointLight(0x7ff6ff, 0, 9, 2);
   scene.add(flashLight);
@@ -963,6 +979,25 @@ function createGame(scene, camera, world, hooks) {
     health: SH.health, broken: 0, landed: true, gear: 1, throttle: 0, side: 0, fireTimer: 0
   };
   scene.add(ship.model.root);
+  // The up barrier: a glowing force field at the top of the sky. Fly your ship into it to leave the planet.
+  const barrier = (() => {
+    const c = document.createElement("canvas"); c.width = c.height = 256;
+    const x = c.getContext("2d");
+    x.strokeStyle = "rgba(160,230,255,0.9)"; x.lineWidth = 3;
+    for (let i = 0; i <= 8; i++) { x.beginPath(); x.moveTo(i * 32, 0); x.lineTo(i * 32, 256); x.stroke(); x.beginPath(); x.moveTo(0, i * 32); x.lineTo(256, i * 32); x.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(60, 60); t.anisotropy = 8;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshBasicMaterial({ map: t, color: 0x7fd8ff, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    m.rotation.x = -Math.PI / 2; m.position.y = SH.maxHeight; m.visible = false;
+    scene.add(m);
+    return m;
+  })();
+  g.updateBarrier = (dt) => {
+    const near = player.inShip ? Math.max(0, 1 - (SH.maxHeight - ship.pos.y) / 45) : 0;
+    barrier.visible = near > 0.01;
+    barrier.material.opacity = near * (0.35 + Math.sin(g.time * 4) * 0.08);
+    barrier.material.map.offset.set(g.time * 0.02, g.time * 0.013);
+  };
   function placeShip() {
     const m = ship.model;
     m.root.position.copy(ship.pos);
@@ -1011,12 +1046,11 @@ function createGame(scene, camera, world, hooks) {
     if (ship.pos.y < floor) { ship.pos.y = floor; if (ship.vel.y < 0) ship.vel.y = 0; }
     if (shipInWater()) return;
     // Fly high enough and keep going up: you leave the planet and come out in space (Space Mode).
-    if (ship.pos.y > SH.maxHeight * 0.75 && u > 0 && !g.leaveHint) { g.leaveHint = true; hooks.banner("KEEP GOING UP TO LEAVE " + PLANET.name.toUpperCase()); }
+    if (ship.pos.y > SH.maxHeight * 0.75 && ship.vel.y > 0 && !g.leaveHint) { g.leaveHint = true; hooks.banner("FLY UP TO THE BARRIER TO LEAVE " + PLANET.name.toUpperCase()); }
     if (ship.pos.y < SH.maxHeight * 0.6) g.leaveHint = false;
     if (g.leaving) { ship.vel.y = Math.max(ship.vel.y, SH.climb * 2); }
-    else if (ship.pos.y > SH.maxHeight) {
-      if (u > 0) { g.leaving = true; hooks.sound("shipEnter"); if (hooks.leavePlanet) hooks.leavePlanet(); }
-      else { ship.pos.y = SH.maxHeight; if (ship.vel.y > 0) ship.vel.y = 0; }
+    else if (ship.pos.y >= SH.maxHeight) {                          // you hit the up barrier: out to space
+      g.leaving = true; hooks.sound("shipEnter"); if (hooks.leavePlanet) hooks.leavePlanet();
     }
     pushOut(ship.pos, SH.radius * 0.8);
     // The ship turns to where you look, and leans into turns.
@@ -1187,6 +1221,7 @@ function createGame(scene, camera, world, hooks) {
     if (camera.position.y < floor) camera.position.y = floor;
     camera.lookAt(pivot.addScaledVector(dir, 30));
     booms.shakeCamera(camera);                                       // explosions shake the camera
+    g.updateBarrier(dt);
   }
 
   // ---- One step of time ----
@@ -1334,10 +1369,13 @@ function createGame(scene, camera, world, hooks) {
       sparkCol.set([s.c.r * f, s.c.g * f, s.c.b * f], i * 3);
     }
     sparkGeo.attributes.position.needsUpdate = sparkGeo.attributes.color.needsUpdate = true;
+    sparkGeo.setDrawRange(0, sparks.length);            // only draw the sparks in use (unused ones made a big glowing blob on some computers)
+    sparkPoints.visible = sparks.length > 0;
     for (const t of [...g.tracers]) {
-      t.life -= dt;
-      t.m.material.opacity = Math.max(0, t.life / 0.07) * 0.9;
-      if (t.life <= 0) { scene.remove(t.m); t.m.material.dispose(); g.tracers.splice(g.tracers.indexOf(t), 1); }
+      let done;
+      if (t.moving) { t.s += t.speed * dt; placeTracer(t); done = t.s - t.streak >= t.len; }
+      else { t.life -= dt; for (const m of t.parts) m.material.opacity = Math.max(0, t.life / t.max) * m.userData.op; done = t.life <= 0; }
+      if (done) { for (const m of t.parts) { scene.remove(m); m.material.dispose(); } g.tracers.splice(g.tracers.indexOf(t), 1); }
     }
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 60);
     if (flashLight.intensity <= 0) muzzleFlash.visible = false;

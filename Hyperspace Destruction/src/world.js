@@ -352,6 +352,7 @@ function createWorld(scene, renderer) {
     world.snow = new THREE.Points(g, new THREE.PointsMaterial({ color: FX.color, size: FX.size * 1.6, map: new THREE.CanvasTexture(dot), transparent: true, opacity: 0.85, depthWrite: false,
       blending: FX.glow ? THREE.AdditiveBlending : THREE.NormalBlending }));
     world.snow.frustumCulled = false;
+    world.snow.material.defines = { FLAT_WORLD: "" };                  // (never bent by the round-planet curve)
     scene.add(world.snow);
   }
   // Moves the snow (and the aurora) along. Called every frame with where the camera is.

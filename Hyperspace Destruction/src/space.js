@@ -97,7 +97,7 @@
       vertexShader: `attribute float size; attribute vec3 color; varying vec3 vC; uniform float pr;
         void main() { vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * pr; }`,
       fragmentShader: `varying vec3 vC;
-        void main() { vec2 d = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.0, length(d)); gl_FragColor = vec4(vC * a * a, 1.0); }`,
+        void main() { vec2 d = gl_PointCoord - 0.5; float a = 1.0 - smoothstep(0.0, 0.5, length(d)); gl_FragColor = vec4(vC * a * a, 1.0); }`,
       transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
     });
     const pts = new THREE.Points(geo, mat);
@@ -264,12 +264,66 @@
     for (let i = 0; i < p.count; i++) { const v = sum.get(key(i)).clone().normalize(); nrm.setXYZ(i, v.x, v.y, v.z); }
     nrm.needsUpdate = true;
   }
+  // ---- START: the area where Space Mode begins, around a big space station with a glowing START sign ----
+  const START = { id: "start", name: "Start", isStart: true, pos: V(0, 0, 0), station: V(40, -20, 260) };
+  const station = (() => {
+    const root = new THREE.Group(), hull = new THREE.MeshStandardMaterial({ color: 0xc9ccd2, metalness: 0.55, roughness: 0.38, envMapIntensity: 0.9 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x2a2e36, metalness: 0.6, roughness: 0.5 });
+    const glow = (c) => new THREE.MeshStandardMaterial({ color: 0x111111, emissive: c, emissiveIntensity: 2.2 });
+    const add = (geo, mat, x = 0, y = 0, z = 0, parent = root) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
+    add(new THREE.CylinderGeometry(14, 14, 46, 48), hull);                                  // the hub
+    add(new THREE.SphereGeometry(14, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), hull, 0, 23, 0);
+    add(new THREE.SphereGeometry(14, 48, 24, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), dark, 0, -23, 0);
+    add(new THREE.CylinderGeometry(2.5, 4, 26, 16), dark, 0, 44, 0);                          // the antenna spire
+    const tip = add(new THREE.SphereGeometry(1.6, 16, 8), glow(0xff3030), 0, 58, 0);
+    for (let i = 0; i < 3; i++) add(new THREE.TorusGeometry(14.3, 0.6, 8, 64), glow(0x6ad8ff), 0, -12 + i * 12, 0).rotation.x = Math.PI / 2;   // bands of windows
+    const wheel = new THREE.Group(); root.add(wheel);                                       // the big turning ring, with spokes
+    add(new THREE.TorusGeometry(70, 7, 24, 160), hull, 0, 0, 0, wheel).rotation.x = Math.PI / 2;
+    add(new THREE.TorusGeometry(70, 7.15, 6, 160, Math.PI * 2), glow(0xffd890), 0, 0, 0, wheel).rotation.x = Math.PI / 2;
+    for (let i = 0; i < 4; i++) {
+      const sp = add(new THREE.CylinderGeometry(2.2, 2.2, 56, 12), dark, 0, 0, 0, wheel);
+      sp.rotation.z = Math.PI / 2; sp.rotation.y = i * Math.PI / 4 * 2 + Math.PI / 4;
+      sp.position.set(Math.cos(sp.rotation.y) * 42, 0, -Math.sin(sp.rotation.y) * 42);
+    }
+    for (const side of [-1, 1]) {                                                           // solar wings
+      const arm = add(new THREE.BoxGeometry(60, 2, 2), dark, side * 44, 30, 0);
+      for (let k = 0; k < 3; k++) add(new THREE.BoxGeometry(16, 0.5, 30), new THREE.MeshStandardMaterial({ color: 0x1a2a55, metalness: 0.7, roughness: 0.25, emissive: 0x0a1430 }), side * (24 + k * 18), 30, 0);
+      arm.visible = true;
+    }
+    const lights = [];
+    for (let i = 0; i < 12; i++) {                                                          // blinking lights around the ring
+      const a = i / 12 * Math.PI * 2;
+      lights.push(add(new THREE.SphereGeometry(1.1, 10, 6), glow(i % 2 ? 0x40ff70 : 0xff4040), Math.cos(a) * 70, 7.5, Math.sin(a) * 70, wheel));
+    }
+    // The big START sign.
+    const c = document.createElement("canvas"); c.width = 1024; c.height = 256;
+    const x = c.getContext("2d");
+    x.font = "900 170px system-ui, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+    x.shadowColor = "#3ad0ff"; x.shadowBlur = 40; x.fillStyle = "#e8fbff"; x.fillText("START", 512, 140); x.fillText("START", 512, 140);
+    const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+    sign.material.map.encoding = THREE.sRGBEncoding; sign.material.color.setScalar(2.2);
+    sign.scale.set(96, 24, 1); sign.position.set(0, 82, 0); root.add(sign);
+    root.position.copy(START.station); root.rotation.z = 0.12;
+    space.add(root);
+    return { root, wheel, lights, tip };
+  })();
+  station.root.updateMatrixWorld(true);
+  const stationSpheres = [{ c: START.station.clone(), r: 24 }, { c: station.root.localToWorld(V(0, 30, 0)), r: 16 },   // (what your ship bumps into)
+    ...Array.from({ length: 20 }, (_, i) => { const a = i / 20 * Math.PI * 2; return { c: station.root.localToWorld(V(Math.cos(a) * 70, 0, Math.sin(a) * 70)), r: 9 }; })];
+  function updateStation(dt) {
+    station.wheel.rotation.y += dt * 0.05;
+    const on = Math.sin(g.time * 3) > 0;
+    station.lights.forEach((l, i) => (l.material.emissiveIntensity = (i % 2 ? on : !on) ? 3 : 0.2));
+    station.tip.material.emissiveIntensity = Math.sin(g.time * 2) > 0.6 ? 4 : 0.3;
+  }
+
   function addRocks() {
     const rnd = mulberry(1234);
     for (let i = 0; i < 160; i++) {
       const r = 3 + Math.pow(rnd(), 3) * 30, a = rnd() * Math.PI * 2, d = 180 + rnd() * 1400;
       const m = new THREE.Mesh(rockGeos[i % 5], rockMat);
       m.position.set(Math.cos(a) * d, (rnd() - 0.5) * 500, Math.sin(a) * d);
+      if (m.position.distanceTo(START.station) < 140 + r) continue;                 // (keep the station clear)
       m.scale.setScalar(r);
       m.rotation.set(rnd() * 6, rnd() * 6, rnd() * 6);
       space.add(m);
@@ -295,6 +349,10 @@
     scene.add(pts);
     const lines = [], booms = createBooms(scene, { space: scene === space, camera, groundAt: scene === space ? null : () => 0 });
     const lineGeo = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true); lineGeo.rotateX(Math.PI / 2); lineGeo.translate(0, 0, 0.5);
+    function placeLine(l) {
+      const head = Math.min(l.s, l.len), tail = Math.max(0, head - l.streak);
+      for (const m of l.parts) { m.position.copy(l.from).addScaledVector(l.dir, tail); m.scale.set(m.userData.w, m.userData.w, Math.max(0.01, head - tail)); }
+    }
     return {
       burst(at, count, color, speed = 6, size = 1) {
         const c = new THREE.Color(color);
@@ -306,10 +364,18 @@
         this.burst(at, 30 * Math.min(3, size), 0xffc070, 14 * Math.sqrt(size), size);
         if (!quiet) Sound.boom(size, at.distanceTo(camera.position) / (scene === space ? 4 : 1));   // (in space, things are far apart)
       },
+      // A shot: a glowing bolt (bright core, soft glow) that flies smoothly from the gun to what it hits.
       line(from, to, color, width = 0.06, life = 0.07) {
-        const m = new THREE.Mesh(lineGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
-        m.position.copy(from); m.lookAt(to); m.scale.set(width, width, from.distanceTo(to));
-        scene.add(m); lines.push({ m, life, max: life });
+        const len = from.distanceTo(to), inSpace = scene === space;
+        const mk = (w, op, white) => {
+          const m = new THREE.Mesh(lineGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false }));
+          if (white) m.material.color.lerp(new THREE.Color(0xffffff), 0.45);
+          m.userData.w = w; m.lookAt(to.clone().sub(from)); scene.add(m); return m;
+        };
+        const l = { parts: [mk(width, 1, true), mk(width * 3.5, 0.28)], from: from.clone(), dir: to.clone().sub(from).normalize(), len,
+          speed: inSpace ? 1600 : 380, streak: inSpace ? Math.min(40, Math.max(6, len * 0.3)) : Math.min(7, Math.max(1.5, len * 0.35)) };
+        l.s = Math.min(len, l.streak);
+        lines.push(l); placeLine(l);
       },
       update(dt) {
         for (let i = list.length - 1; i >= 0; i--) { const s = list[i]; if ((s.life -= dt) <= 0) { list.splice(i, 1); continue; } s.p.addScaledVector(s.v, dt); }
@@ -320,10 +386,11 @@
           const f = Math.min(1, s.life / 0.3); col.set([s.c.r * f, s.c.g * f, s.c.b * f], i * 3);
         }
         geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true;
+        geo.setDrawRange(0, Math.min(N, list.length)); pts.visible = list.length > 0;   // (only the sparks in use)
         booms.update(dt);
         for (const l of [...lines]) {
-          l.life -= dt; l.m.material.opacity = Math.max(0, l.life / l.max);
-          if (l.life <= 0) { scene.remove(l.m); l.m.material.dispose(); lines.splice(lines.indexOf(l), 1); }
+          l.s += l.speed * dt; placeLine(l);
+          if (l.s - l.streak >= l.len) { for (const m of l.parts) { scene.remove(m); m.material.dispose(); } lines.splice(lines.indexOf(l), 1); }
         }
       }
     };
@@ -712,20 +779,21 @@
   }
   const km = (m) => m >= 10000 ? Math.round(m / 1000) + " km" : m >= 1000 ? (m / 1000).toFixed(1) + " km" : Math.round(m) + " m";
   function renderMap() {
-    const list = planets.map((p) => ({ p, d: p.pos.distanceTo(ship.pos) - p.R })).sort((a, b) => a.d - b.d);
+    const list = [{ p: START, d: START.pos.distanceTo(ship.pos) }, ...planets.map((p) => ({ p, d: p.pos.distanceTo(ship.pos) - p.R })).sort((a, b) => a.d - b.d)];
     $("hmList").innerHTML = list.map(({ p, d }) =>
-      `<button class="hp${g.target === p ? " sel" : ""}" data-id="${p.id}"><span>${p.name}</span><b>${km(Math.max(0, d))}</b></button>`).join("");
-    $("hmList").querySelectorAll(".hp").forEach((b) => (b.onclick = () => { g.target = planets.find((q) => q.id === b.dataset.id); renderMap(); }));
+      `<button class="hp${g.target === p ? " sel" : ""}${p.isStart ? " start" : ""}" data-id="${p.id}"><span>${p.isStart ? "★ START (where Space Mode begins)" : p.name}</span><b>${km(Math.max(0, d))}</b></button>`).join("");
+    $("hmList").querySelectorAll(".hp").forEach((b) => (b.onclick = () => { g.target = b.dataset.id === "start" ? START : planets.find((q) => q.id === b.dataset.id); renderMap(); }));
     $("hmGo").disabled = !g.target;
     $("hmGo").textContent = g.target ? "GO HYPERSPACE TO " + g.target.name.toUpperCase() : "PICK A PLANET";
   }
   function startHyper() {
     const p = g.target;
     if (!p || g.state !== "space") return;
-    const d = p.pos.distanceTo(ship.pos) - p.R;
+    const stop = p.isStart ? 0 : p.R + HYPER_STOP;                    // (START: right back to the middle of the Start area)
+    const d = p.pos.distanceTo(ship.pos) - (p.isStart ? 0 : p.R);
     closeMap();
-    if (d < HYPER_STOP + 200) { banner("YOU ARE ALREADY AT " + p.name.toUpperCase()); return; }
-    const end = p.pos.clone().add(ship.pos.clone().sub(p.pos).normalize().multiplyScalar(p.R + HYPER_STOP));
+    if (d < (p.isStart ? 1500 : HYPER_STOP + 200)) { banner("YOU ARE ALREADY AT " + p.name.toUpperCase()); return; }
+    const end = p.pos.clone().add(ship.pos.clone().sub(p.pos).normalize().multiplyScalar(stop));
     g.state = "hyper";
     g.hyper = { p, t: 0, from: ship.pos.clone(), end, T: Math.min(7, 3.5 + d / 150000), turn: ship.quat.clone() };
     g.fire = false;
@@ -736,7 +804,8 @@
   function updateHyper(dt) {
     const H = g.hyper, CHARGE = 1.4;
     H.t += dt;
-    const face = new THREE.Quaternion().setFromUnitVectors(V(0, 0, -1), H.p.pos.clone().sub(ship.pos).normalize());
+    if (!H.face) H.face = new THREE.Quaternion().setFromUnitVectors(V(0, 0, -1), H.end.clone().sub(ship.pos).normalize());
+    const face = H.face;
     if (H.t < CHARGE) {
       ship.quat.slerp(face, Math.min(1, dt * 3));
       const k = H.t / CHARGE;
@@ -760,7 +829,8 @@
         $("flash").style.opacity = 0.7;
         for (const f of [...freighters]) if (f.pos.distanceTo(ship.pos) > 20000) { space.remove(f.root); freighters.splice(freighters.indexOf(f), 1); }   // (left far behind)
         if (!freighters.some((f) => !f.looted)) spawnFreighter();
-        banner("ARRIVED AT " + H.p.name.toUpperCase(), km(ship.pos.distanceTo(H.p.pos) - H.p.R) + " away · fly into it to land");
+        if (H.p.isStart) banner("BACK AT START", "Where Space Mode begins");
+        else banner("ARRIVED AT " + H.p.name.toUpperCase(), km(ship.pos.distanceTo(H.p.pos) - H.p.R) + " away · fly into it to land");
         Sound.play("hyperOut");
       }
     }
@@ -873,6 +943,7 @@
     ship.bump -= dt;
     const solids = rocks.map((r) => ({ c: r.m.position, r: r.r }));
     for (const f of freighters) solids.push(...freighterSpheres(f));
+    if (ship.pos.distanceTo(START.station) < 200) solids.push(...stationSpheres);
     for (const s of solids) {
       const d = ship.pos.distanceTo(s.c), min = s.r + 2.6;
       if (d < min) {
@@ -900,6 +971,7 @@
       for (const f of freighters) for (const t of f.turrets) if (t.alive) { const d = raySphere(o, dir, t.g.getWorldPosition(V()), 3.4); if (d < best) { best = d; hit = t; } }
       let blocked = false;
       for (const r of rocks) { const t = raySphere(o, dir, r.m.position, r.r); if (t < best) { best = t; hit = null; blocked = true; } }
+      for (const s2 of stationSpheres) { const t = raySphere(o, dir, s2.c, s2.r); if (t < best) { best = t; hit = null; blocked = true; } }
       for (const f of freighters) if (f.dying == null) for (const s of freighterSpheres(f)) { const t = raySphere(o, dir, s.c, s.r); if (t < best) { best = t; hit = { freighter: f }; blocked = false; } }
       for (const p of planets) { const t = raySphere(o, dir, p.pos, p.R); if (t < best) { best = t; hit = null; blocked = true; } }
       const end = o.addScaledVector(dir, best);
@@ -1221,6 +1293,11 @@
         if (!f.looted) marker(n++, hangarPoint(f), "fr", "HANGAR " + Math.round(hangarPoint(f).distanceTo(ship.pos)) + " m · " + hp);
         else marker(n++, f.root.position, "fr2", "LOOTED FREIGHTER · " + hp);
       }
+      {                                                               // the START area
+        const d = START.station.distanceTo(ship.pos), proxy = camera.position.clone().add(START.station.clone().sub(camera.position).setLength(Math.min(1000, d)));
+        if (g.target === START || d > 3000) marker(n++, proxy, "pl st", "★ START · " + km(d));
+        else n += marker(n, proxy, "pl st", "★ START", true) ? 1 : 0;
+      }
       for (const p of planets) {                                      // (far ones: shown by the direction they are in)
         const d = p.pos.distanceTo(ship.pos) - p.R, proxy = camera.position.clone().add(p.pos.clone().sub(camera.position).setLength(1000));
         const text = p.name + " · " + km(Math.max(0, d));
@@ -1247,6 +1324,7 @@
     $("flash").style.opacity = Math.max(0, (+$("flash").style.opacity || 0) - dt * 2.5);
     input.dx = input.dy = 0;
     for (const r of rocks) { r.m.rotation.x += r.spin.x * dt; r.m.rotation.y += r.spin.y * dt; }
+    updateStation(dt);
     for (const p of planets) { p.mesh.rotation.y += dt * 0.01; if (p.mesh.userData.clouds) p.mesh.userData.clouds.rotation.y += dt * 0.006; }
     fx.update(dt); ifx.update(dt);
     if (g.state !== "menu") updateHud(dt);
