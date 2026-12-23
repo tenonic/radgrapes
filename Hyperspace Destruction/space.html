@@ -69,6 +69,20 @@
   #cockpit .dash { position: absolute; left: 8%; right: 8%; bottom: 0; height: 17vh; border-radius: 50% 50% 0 0 / 30% 30% 0 0;
     background: linear-gradient(#262b33, #0d0f13 40%); box-shadow: 0 -6px 30px rgba(0,0,0,0.6), inset 0 2px 0 rgba(255,255,255,0.08); }
   #cockpit .dash i { position: absolute; bottom: 6vh; width: 7vw; height: 4.2vh; border-radius: 6px; background: radial-gradient(rgba(90,220,255,0.35), rgba(20,60,80,0.3)); box-shadow: 0 0 12px rgba(90,220,255,0.25); }
+  /* The hyperspace map. */
+  #hypermap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,4,14,0.55); z-index: 20; }
+  #hypermap .box { width: min(560px, 92vw); max-height: 86vh; overflow: auto; padding: 22px 26px; border-radius: 16px; text-align: center;
+    background: linear-gradient(160deg, rgba(14,24,48,0.95), rgba(6,10,22,0.95)); border: 1px solid rgba(120,190,255,0.35); box-shadow: 0 0 40px rgba(60,140,255,0.25); }
+  #hypermap h2 { margin: 0 0 4px; color: #9fe4ff; letter-spacing: 0.12em; font-size: 26px; }
+  #hypermap p { margin: 0 0 14px; color: #b8c8e0; font-size: 14px; }
+  #hmList { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+  #hmList .hp { display: flex; justify-content: space-between; font-size: 16px; padding: 10px 16px; color: #e8f4ff; background: rgba(255,255,255,0.07); box-shadow: none; border: 1px solid transparent; }
+  #hmList .hp b { color: #9fd8ff; }
+  #hmList .hp.sel { background: rgba(80,170,255,0.25); border-color: #7fd0ff; }
+  #hmGo { width: 100%; font-size: 18px; }
+  #hmGo:disabled { opacity: 0.4; cursor: default; }
+  .mk.pl.sel { color: #fff; font-size: 13px; text-shadow: 0 0 8px #3ab0ff, 0 1px 3px #000; }
+  #flash { position: fixed; inset: 0; background: #e8f4ff; opacity: 0; pointer-events: none; z-index: 6; }
   #fade { position: fixed; inset: 0; opacity: 0; pointer-events: none; z-index: 5; }
   .help { position: absolute; right: 30px; top: 20px; font-size: 13px; opacity: 0.7; text-align: right; }
 </style>
@@ -96,7 +110,7 @@
   <div class="title">HYPERSPACE<span>SPACE MODE</span></div>
   <div class="sub">A space battle! Shoot down the alien <b>UFOs</b>. Then fly into an alien <b>freighter's green hangar</b> to board it,
     beat its guards and take its resources (Star Crystals, Fuel Cells and Alien Alloy). They are sold for coins when you get back to your ship.
-    Shoot a freighter's hull enough and it <b>blows up</b>. Fly right into a <b>planet</b> to land on it.</div>
+    Shoot a freighter's hull enough and it <b>blows up</b>. The planets are very far away: press <b>H</b>, pick one and jump through <b>hyperspace</b>, then fly into it to land.</div>
   <div class="gear">Your ship: <b id="shipName">?</b> &nbsp;·&nbsp; Your gun: <b id="gunName">?</b> &nbsp;·&nbsp; (upgrades count too)</div>
   <button id="playBtn">LAUNCH</button>
   <div class="keys">
@@ -104,7 +118,7 @@
     <b>Mouse</b><span>steer</span><b>Left click</b><span>fire lasers</span>
     <b>W / S</b><span>faster / slower</span><b>Shift</b><span>boost</span>
     <b>A / D</b><span>roll</span><b>E</b><span>board a freighter (at its hangar)</span>
-    <b>V</b><span>switch views (behind, cockpit, far)</span><span></span><span></span>
+    <b>V</b><span>switch views (behind, cockpit, far)</span><b>H</b><span>hyperspace map (jump to a planet)</span>
     <div class="h">ON FOOT, INSIDE A FREIGHTER</div>
     <b>W A S D</b><span>move</span><b>Mouse</b><span>look and shoot</span>
     <b>Space</b><span>jump</span><b>E</b><span>back to your ship (on the green pad)</span>
@@ -125,6 +139,14 @@
   <button id="overMenuBtn" class="small">MAIN MENU</button>
 </div>
 
+<div id="hypermap" class="hidden"><div class="box">
+  <h2>HYPERSPACE MAP</h2>
+  <p>Pick a planet, then go hyperspace. You stop 1255 m away from it.</p>
+  <div id="hmList"></div>
+  <button id="hmGo">PICK A PLANET</button>
+  <p style="margin:12px 0 0;font-size:12px">Enter = go · H = close</p>
+</div></div>
+<div id="flash"></div>
 <div id="fade"></div>
 <script src="lib/three.min.js"></script>
 <script src="src/config.js"></script>

@@ -198,8 +198,9 @@
   const planets = [];
   Object.keys(CFG.maps).forEach((id, i, ids) => {
     const M = CFG.maps[id], rnd = mulberry(400 + i * 13), R = 600 + rnd() * 400;
-    const a = i / ids.length * Math.PI * 2 + rnd() * 0.25, d = 9000 + rnd() * 5000;     // far away: a long flight
-    const pos = V(Math.cos(a) * d, (rnd() - 0.5) * 2500, Math.sin(a) * d);
+    // VERY far away (200 to 600 km): too far to fly. Pick one on the hyperspace map (H) and jump there.
+    const a = i / ids.length * Math.PI * 2 + rnd() * 0.25, d = 200000 + rnd() * 400000;
+    const pos = V(Math.cos(a) * d, (rnd() - 0.5) * 60000, Math.sin(a) * d);
     const rgb = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
     const sand = rgb(M.sand), rock = rgb(M.rock), lake = M.lakeType ? LAKE_COLORS[M.lakeType] : null, o = i * 7.3;
     const sea = M.lakeType === "deep" ? 0.56 : M.lakeType === "water" ? 0.42 : 0.38;
@@ -664,6 +665,119 @@
     if (e.t > 3.2 && !e.gone) { e.gone = true; goToPage("index.html", save, "land"); }
   }
 
+  // ---- Hyperspace: pick a planet on the map (H), then jump. You drop out 1255 m from it. ----
+  const HYPER_STOP = 1255;
+  const streaks = (() => {                                          // the stars stretch into lines as you jump
+    const n = 900, pos = new Float32Array(n * 6), col = new Float32Array(n * 6), data = [];
+    for (let i = 0; i < n; i++) {
+      const a = rand() * Math.PI * 2, r = 6 + Math.pow(rand(), 0.6) * 70;
+      data.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: -rand() * 900 });
+      const c = rand() < 0.3 ? [0.6, 0.75, 1.6] : [1.3, 1.35, 1.5];
+      col.set([...c, c[0] * 0.15, c[1] * 0.2, c[2] * 0.4], i * 6);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    const lines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    lines.frustumCulled = false; lines.visible = false;
+    space.add(lines);
+    return { lines, data, pos, geo };
+  })();
+  function updateStreaks(dt, power, speed) {                        // power 0..1 (how stretched), speed in m/s past you
+    const S = streaks;
+    S.lines.visible = power > 0.01;
+    if (!S.lines.visible) return;
+    S.lines.material.opacity = Math.min(1, power * 1.3);
+    S.lines.position.copy(camera.position); S.lines.quaternion.copy(ship.quat);
+    const len = 2 + power * power * 260;
+    S.data.forEach((d, i) => {
+      d.z += speed * dt;
+      if (d.z > 40) d.z -= 940;
+      S.pos.set([d.x, d.y, d.z, d.x, d.y, d.z - len], i * 6);
+    });
+    S.geo.attributes.position.needsUpdate = true;
+  }
+  // The map: a list of every planet with how far away it is.
+  g.mapOpen = false; g.target = null;
+  function openMap() {
+    if (g.state !== "space") return;
+    g.mapOpen = true; g.fire = false;
+    renderMap();
+    $("hypermap").classList.remove("hidden");
+    if (document.pointerLockElement) document.exitPointerLock();      // (so you can click; the game keeps going)
+  }
+  function closeMap() {
+    g.mapOpen = false;
+    $("hypermap").classList.add("hidden");
+    lock();
+  }
+  const km = (m) => m >= 10000 ? Math.round(m / 1000) + " km" : m >= 1000 ? (m / 1000).toFixed(1) + " km" : Math.round(m) + " m";
+  function renderMap() {
+    const list = planets.map((p) => ({ p, d: p.pos.distanceTo(ship.pos) - p.R })).sort((a, b) => a.d - b.d);
+    $("hmList").innerHTML = list.map(({ p, d }) =>
+      `<button class="hp${g.target === p ? " sel" : ""}" data-id="${p.id}"><span>${p.name}</span><b>${km(Math.max(0, d))}</b></button>`).join("");
+    $("hmList").querySelectorAll(".hp").forEach((b) => (b.onclick = () => { g.target = planets.find((q) => q.id === b.dataset.id); renderMap(); }));
+    $("hmGo").disabled = !g.target;
+    $("hmGo").textContent = g.target ? "GO HYPERSPACE TO " + g.target.name.toUpperCase() : "PICK A PLANET";
+  }
+  function startHyper() {
+    const p = g.target;
+    if (!p || g.state !== "space") return;
+    const d = p.pos.distanceTo(ship.pos) - p.R;
+    closeMap();
+    if (d < HYPER_STOP + 200) { banner("YOU ARE ALREADY AT " + p.name.toUpperCase()); return; }
+    const end = p.pos.clone().add(ship.pos.clone().sub(p.pos).normalize().multiplyScalar(p.R + HYPER_STOP));
+    g.state = "hyper";
+    g.hyper = { p, t: 0, from: ship.pos.clone(), end, T: Math.min(7, 3.5 + d / 150000), turn: ship.quat.clone() };
+    g.fire = false;
+    banner("HYPERSPACE", "Jumping to " + p.name + " · " + km(d));
+    Sound.play("hyper");
+  }
+  // 1) turn to face the planet and charge up, 2) jump (the stars streak past), 3) drop out next to it.
+  function updateHyper(dt) {
+    const H = g.hyper, CHARGE = 1.4;
+    H.t += dt;
+    const face = new THREE.Quaternion().setFromUnitVectors(V(0, 0, -1), H.p.pos.clone().sub(ship.pos).normalize());
+    if (H.t < CHARGE) {
+      ship.quat.slerp(face, Math.min(1, dt * 3));
+      const k = H.t / CHARGE;
+      updateStreaks(dt, k * 0.25, 200 * k);
+      fx.booms.shake = Math.max(fx.booms.shake, 0.12 * k);
+      ship.pos.addScaledVector(fwd(), ship.speed * dt * (1 - k));
+      if (H.t + dt >= CHARGE) { H.from.copy(ship.pos); $("flash").style.opacity = 0.9; }
+    } else {
+      ship.quat.copy(face);
+      const u = Math.min(1, (H.t - CHARGE) / H.T), e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;   // speed up, then slow down
+      const before = ship.pos.clone();
+      ship.pos.lerpVectors(H.from, H.end, e);
+      const v = ship.pos.distanceTo(before) / Math.max(dt, 1e-4);
+      for (const x of ufos) { x.pos.add(ship.pos.clone().sub(before)); x.m.root.position.copy(x.pos); }   // (the UFOs chasing you jump too)
+      const power = Math.min(1, Math.sin(u * Math.PI) * 1.6);
+      updateStreaks(dt, power, Math.min(4000, 400 + v * 0.02));
+      fx.booms.shake = Math.max(fx.booms.shake, 0.18 * power);
+      if (u >= 1) {                                                   // drop out of hyperspace
+        g.state = "space"; ship.speed = stats.speed;
+        updateStreaks(dt, 0, 0);
+        $("flash").style.opacity = 0.7;
+        for (const f of [...freighters]) if (f.pos.distanceTo(ship.pos) > 20000) { space.remove(f.root); freighters.splice(freighters.indexOf(f), 1); }   // (left far behind)
+        if (!freighters.some((f) => !f.looted)) spawnFreighter();
+        banner("ARRIVED AT " + H.p.name.toUpperCase(), km(ship.pos.distanceTo(H.p.pos) - H.p.R) + " away · fly into it to land");
+        Sound.play("hyperOut");
+      }
+    }
+    ship.model.root.position.copy(ship.pos); ship.model.root.quaternion.copy(ship.quat);
+    for (const f of ship.model.flames) f.scale.set(1, 1, 1.5 + Math.random() * 0.4);
+    Sound.engine(0.9);
+  }
+  // Planets too far to draw are drawn smaller and closer, in the same direction (so they look exactly the same size).
+  function placePlanets() {
+    const FAR = 18000;
+    for (const p of planets) {
+      const d = p.pos.distanceTo(camera.position);
+      if (d <= FAR) { p.mesh.position.copy(p.pos); p.mesh.scale.setScalar(1); }
+      else { p.mesh.position.copy(camera.position).add(p.pos.clone().sub(camera.position).multiplyScalar(FAR / d)); p.mesh.scale.setScalar(FAR / d); }
+    }
+  }
+
   // ---- Waves ----
   function startWave() {
     g.wave++;
@@ -679,9 +793,11 @@
   const SHIP_VIEWS = ["BEHIND THE SHIP", "COCKPIT", "FAR BEHIND"], FOOT_VIEWS = ["OVER THE SHOULDER", "FIRST PERSON"];
   g.shipView = (save.views && save.views.ship) || 0; g.footView = (save.views && save.views.foot) || 0;
   window.addEventListener("keydown", (e) => {
-    if (g.state !== "space" && g.state !== "inside") return;
+    if (g.state !== "space" && g.state !== "inside" && g.state !== "hyper") return;
     g.keys[e.code] = true;
     if (e.code === "Space") e.preventDefault();
+    if (e.code === "KeyH" && !e.repeat && g.state === "space") { g.mapOpen ? closeMap() : openMap(); }
+    if (e.code === "Enter" && g.mapOpen) startHyper();
     if (e.code === "KeyV" && !e.repeat) {                          // switch views
       if (g.state === "space") { g.shipView = (g.shipView + 1) % SHIP_VIEWS.length; banner("VIEW: " + SHIP_VIEWS[g.shipView], "Press V to switch views"); }
       else { g.footView = (g.footView + 1) % FOOT_VIEWS.length; banner("VIEW: " + FOOT_VIEWS[g.footView], "Press V to switch views"); }
@@ -696,6 +812,7 @@
   window.addEventListener("keyup", (e) => { g.keys[e.code] = false; });
   window.addEventListener("blur", () => { g.keys = {}; g.fire = false; });
   canvas.addEventListener("mousedown", (e) => {
+    if (g.mapOpen) { closeMap(); return; }
     if (g.state !== "space" && g.state !== "inside") return;
     if (!document.pointerLockElement) lock();
     if (e.button === 0) g.fire = true;
@@ -707,7 +824,8 @@
   let hadLock = false, pausedFrom = null;
   document.addEventListener("pointerlockchange", () => {
     if (document.pointerLockElement === canvas) hadLock = true;
-    else if (hadLock && (g.state === "space" || g.state === "inside")) { pausedFrom = g.state; g.state = "paused"; g.keys = {}; g.fire = false; Sound.engine(0); $("pause").classList.remove("hidden"); }
+    else if (hadLock && !g.mapOpen && (g.state === "space" || g.state === "inside")) {
+      pausedFrom = g.state; g.state = "paused"; g.keys = {}; g.fire = false; Sound.engine(0); $("pause").classList.remove("hidden"); }
   });
   function play() {
     Sound.start();
@@ -717,6 +835,7 @@
     lock();
   }
   $("playBtn").onclick = play;
+  $("hmGo").onclick = startHyper;
   // You flew up and out of a planet in the main game: you come out of its air, right next to it, flying away.
   if (location.hash === "#launch") setTimeout(() => {           // (after everything is set up)
     history.replaceState(null, "", location.pathname);
@@ -1014,7 +1133,7 @@
   function spaceCamera(dt) {
     const view = g.state === "entering" ? 0 : g.shipView, cockpit = view === 1;
     const want = ship.pos.clone().add((cockpit ? V(0, 0.55, -1.2) : view === 2 ? V(0, 7, 30) : V(0, 3.4, 14)).applyQuaternion(ship.quat));
-    if (cockpit) camera.position.copy(want);                         // inside: you sit still in the seat
+    if (cockpit || g.state === "hyper") camera.position.copy(want);  // in the seat (or in hyperspace, far too fast to follow smoothly)
     else camera.position.lerp(want, Math.min(1, dt * 8));
     ship.model.root.visible = !cockpit && ship.health > 0;
     $("cockpit").classList.toggle("hidden", !cockpit || g.state !== "space");
@@ -1022,7 +1141,8 @@
     camera.lookAt(ship.pos.clone().addScaledVector(fwd(), 80));
     fx.booms.shakeCamera(camera);
     fill.position.copy(camera.position); fill.target.position.copy(ship.pos);
-    camera.fov = 70 + Math.max(0, ship.speed / stats.speed - 1) * 12; camera.updateProjectionMatrix();
+    const hyperFov = g.state === "hyper" ? Math.min(1, Math.sin(Math.min(1, Math.max(0, (g.hyper.t - 1.4) / g.hyper.T)) * Math.PI) * 1.6) * 30 : 0;
+    camera.fov = 70 + Math.max(0, Math.min(2, ship.speed / stats.speed - 1)) * 12 + hyperFov; camera.updateProjectionMatrix();
     sunGlow.position.copy(camera.position).addScaledVector(sun.position.clone().normalize(), 9000);
     starField.position.copy(camera.position);
     // Space dust wraps around you.
@@ -1089,6 +1209,7 @@
     $("shieldFill").style.width = Math.max(0, ranger.shield / stats.shield * 100) + "%"; $("shieldNum").textContent = Math.ceil(ranger.shield);
     let prompt = null;
     if (g.state === "space" && g.near) prompt = "<b>E</b> board the alien freighter";
+    else if (g.state === "space" && !g.mapOpen && !planets.some((p) => p.pos.distanceTo(ship.pos) - p.R < 5000)) prompt = "<b>H</b> hyperspace map: pick a planet and jump";
 
     if (inS && ranger.pos.distanceTo(hold.exit) < 2.6) prompt = "<b>E</b> go back to your ship" + (hold.items.length ? " (" + hold.items.length + " resources left)" : "");
     $("prompt").classList.toggle("hidden", !prompt); if (prompt) $("prompt").innerHTML = prompt;
@@ -1100,9 +1221,11 @@
         if (!f.looted) marker(n++, hangarPoint(f), "fr", "HANGAR " + Math.round(hangarPoint(f).distanceTo(ship.pos)) + " m · " + hp);
         else marker(n++, f.root.position, "fr2", "LOOTED FREIGHTER · " + hp);
       }
-      for (const p of planets) {
-        const d = p.pos.distanceTo(ship.pos) - p.R;
-        if (d < 16000) n += marker(n, p.pos, "pl", p.name + " · " + Math.max(0, Math.round(d)) + " m", true) ? 1 : 0;
+      for (const p of planets) {                                      // (far ones: shown by the direction they are in)
+        const d = p.pos.distanceTo(ship.pos) - p.R, proxy = camera.position.clone().add(p.pos.clone().sub(camera.position).setLength(1000));
+        const text = p.name + " · " + km(Math.max(0, d));
+        if (p === g.target) marker(n++, proxy, "pl sel", "▶ " + text);
+        else n += marker(n, proxy, "pl", text, true) ? 1 : 0;
       }
       for (const u of ufos) marker(n++, u.pos, "ufo", "");
     } else if (inS && !hold.guards.length && hold.items.length === 0) marker(n++, hold.exit.clone().setY(1), "fr", "EXIT");
@@ -1114,10 +1237,14 @@
   // ---- The main loop ----
   function step(dt) {
     g.time += dt;
-    if (g.state === "space") { updateShip(dt); updateUfos(dt); updateWaves(dt); spaceCamera(dt); }
+    if (g.state === "space" && g.mapOpen) spaceCamera(dt);           // (everything waits while you look at the map)
+    else if (g.state === "space") { updateShip(dt); updateUfos(dt); updateWaves(dt); spaceCamera(dt); }
     else if (g.state === "entering") { updateEntry(dt); spaceCamera(dt); }
+    else if (g.state === "hyper") { updateHyper(dt); spaceCamera(dt); }
     else if (g.state === "inside") { updateRanger(dt); updateGuards(dt); insideCamera(); }
     else if (g.state === "menu") menuCamera();
+    if (g.state !== "inside") placePlanets();
+    $("flash").style.opacity = Math.max(0, (+$("flash").style.opacity || 0) - dt * 2.5);
     input.dx = input.dy = 0;
     for (const r of rocks) { r.m.rotation.x += r.spin.x * dt; r.m.rotation.y += r.spin.y * dt; }
     for (const p of planets) { p.mesh.rotation.y += dt * 0.01; if (p.mesh.userData.clouds) p.mesh.userData.clouds.rotation.y += dt * 0.006; }

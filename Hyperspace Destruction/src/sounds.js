@@ -111,6 +111,12 @@ const Sound = (() => {
       tone("sawtooth", 45, 70, 3.2, 0.12, 0, master, 1.0);
       for (let i = 0; i < 14; i++) noise(0.06, 0.1, "bandpass", 2000 + Math.random() * 2000, 900, 0.8 + Math.random() * 2.2);
     },
+    hyper() {                                                         // hyperspace: a rising whine, then a deep whoosh
+      tone("sawtooth", 80, 900, 1.4, 0.07, 0, master, 1.2); tone("sine", 160, 1800, 1.4, 0.06, 0, master, 1.2);
+      noise(1.2, 0.3, "bandpass", 300, 3000, 0, master, 1.0);
+      boom(1.6, 0); noise(4, 0.35, "lowpass", 1800, 200, 1.4, master, 0.05); tone("sine", 70, 40, 4, 0.3, 1.4, master, 0.05);
+    },
+    hyperOut() { noise(1.2, 0.3, "lowpass", 2500, 150, 0, master, 0.01); tone("sine", 400, 60, 0.9, 0.18); },
     hurt() { tone("sawtooth", 220, 90, 0.22, 0.18); noise(0.15, 0.2, "lowpass", 900, 200); },
     shieldHit() { tone("sine", 900, 400, 0.18, 0.15); tone("sine", 1350, 600, 0.18, 0.08); },
     jump() { noise(0.12, 0.08, "bandpass", 500, 1400); },
