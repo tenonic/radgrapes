@@ -37,6 +37,7 @@
 
   // ---- The space scene: a starry sky with nebulas, the sun, asteroids and the planets ----
   const space = new THREE.Scene();
+  const STARS = [];
   const sky = (() => {                                             // real-looking stars and the Milky Way
     const W = 4096, H = 2048, c = document.createElement("canvas"); c.width = W; c.height = H;
     const x = c.getContext("2d"), rnd = mulberry(77);
@@ -59,6 +60,8 @@
     for (let i = 0; i < 26000; i++) {                               // stars: most faint, a few bright, more of them along the band
       const u = rnd(), inBand = rnd() < 0.45, y = inBand ? bandY(u) + (rnd() + rnd() - 1) * H * 0.1 : rnd() * H;
       const b = Math.pow(rnd(), 5), [r, g2, bl] = starColor();
+      STARS.push([u, y / H, b, r, g2, bl]);                         // (drawn sharp and round on screen; see starField below)
+      continue;
       x.fillStyle = `rgba(${r},${g2},${bl},${0.25 + b * 0.75})`;
       const sz = b > 0.7 ? 2.4 : b > 0.3 ? 1.6 : 1;
       x.fillRect(u * W, y, sz, sz);
@@ -73,6 +76,33 @@
     return t;
   })();
   space.background = sky;
+  // The stars: real points of light, perfectly sharp and round at any screen size (not pixels in a picture).
+  const starField = (() => {
+    const n = STARS.length, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n);
+    STARS.forEach(([u, v, b, r, gg, bl], i) => {
+      const lat = (0.5 - v) * Math.PI, lon = (u - 0.5) * Math.PI * 2, R = 20000;
+      pos[i * 3] = Math.cos(lat) * Math.cos(lon) * R; pos[i * 3 + 1] = Math.sin(lat) * R; pos[i * 3 + 2] = Math.cos(lat) * Math.sin(lon) * R;
+      const lum = 0.08 + b * b * 2.6;                                  // (the brightest ones bloom)
+      col[i * 3] = Math.pow(r / 255, 2.2) * lum; col[i * 3 + 1] = Math.pow(gg / 255, 2.2) * lum; col[i * 3 + 2] = Math.pow(bl / 255, 2.2) * lum;
+      size[i] = 1.3 + b * 3.2;
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    geo.setAttribute("size", new THREE.BufferAttribute(size, 1));
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { pr: { value: renderer.getPixelRatio() } },
+      vertexShader: `attribute float size; attribute vec3 color; varying vec3 vC; uniform float pr;
+        void main() { vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * pr; }`,
+      fragmentShader: `varying vec3 vC;
+        void main() { vec2 d = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.0, length(d)); gl_FragColor = vec4(vC * a * a, 1.0); }`,
+      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const pts = new THREE.Points(geo, mat);
+    pts.frustumCulled = false; pts.renderOrder = -1;
+    space.add(pts);
+    return pts;
+  })();
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envMap = pmrem.fromEquirectangular(sky).texture;
   space.environment = envMap;
@@ -110,7 +140,7 @@
   }
   // Clouds: white swirls (see-through where there are none).
   function cloudTexture(seed) {
-    const W = 512, H = 256, c = document.createElement("canvas"); c.width = W; c.height = H;
+    const W = 1024, H = 512, c = document.createElement("canvas"); c.width = W; c.height = H;
     const x = c.getContext("2d"), img = x.createImageData(W, H), o = seed * 5.1;
     for (let y = 0; y < H; y++) for (let u = 0; u < W; u++) {
       const n = fbm(u / W * 10 + o, y / H * 5 + Math.sin(u / W * 6.28 + o) * 0.3, 6, 10), a = Math.max(0, Math.min(1, (n - 0.5) * 3.2));
@@ -120,6 +150,47 @@
     const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = THREE.RepeatWrapping;
     return t;
   }
+  // A planet's surface picture and height map, painted one row at a time.
+  function planetMaps(TW, TH) {
+    const cc = document.createElement("canvas"), hc = document.createElement("canvas");
+    cc.width = hc.width = TW; cc.height = hc.height = TH;
+    const ci = cc.getContext("2d").createImageData(TW, TH), hi = hc.getContext("2d").createImageData(TW, TH), px = [0, 0, 0, 0];
+    const api = { TW, TH, y: 0 };
+    api.row = (paint, y) => {
+      for (let x = 0; x < TW; x++) {
+        paint(x / TW, y / TH, px);
+        const at = (y * TW + x) * 4;
+        ci.data[at] = px[0]; ci.data[at + 1] = px[1]; ci.data[at + 2] = px[2]; ci.data[at + 3] = 255;
+        hi.data[at] = hi.data[at + 1] = hi.data[at + 2] = px[3]; hi.data[at + 3] = 255;
+      }
+    };
+    api.done = () => {
+      cc.getContext("2d").putImageData(ci, 0, 0); hc.getContext("2d").putImageData(hi, 0, 0);
+      api.tex = new THREE.CanvasTexture(cc); api.bump = new THREE.CanvasTexture(hc);
+      api.tex.encoding = THREE.sRGBEncoding;
+      for (const t of [api.tex, api.bump]) { t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.wrapS = THREE.RepeatWrapping; }
+    };
+    return api;
+  }
+  // In the background, a few milliseconds each frame, the nearest planet gets a big sharp surface (2048 x 1024).
+  let sharpening = null;
+  function sharpenPlanets() {
+    if (!sharpening) {
+      const todo = planets.filter((p) => !p.sharp).sort((a, b) => a.pos.distanceTo(ship.pos) - b.pos.distanceTo(ship.pos));
+      if (!todo.length) return;
+      sharpening = { p: todo[0], maps: planetMaps(2048, 1024) };
+    }
+    const S = sharpening, t0 = performance.now();
+    while (S.maps.y < S.maps.TH && performance.now() - t0 < 5) S.maps.row(S.p.paint, S.maps.y++);
+    if (S.maps.y < S.maps.TH) return;
+    S.maps.done();
+    const mat = S.p.mesh.material;
+    mat.map.dispose(); mat.bumpMap.dispose();
+    mat.map = S.maps.tex; mat.bumpMap = S.maps.bump; mat.needsUpdate = true;
+    S.p.sharp = true; sharpening = null;
+  }
+  g.sharpenAll = () => { while (planets.some((p) => !p.sharp)) sharpenPlanets(); };   // (for testing)
+
   // ---- The planets: every planet from the main game, out in space. Fly close to one and press E to land on it. ----
   const LAKE_COLORS = { water: [42, 106, 168], deep: [12, 58, 110], lava: [255, 96, 30], acid: [140, 230, 60], ice: [215, 236, 255] };
   const planets = [];
@@ -130,39 +201,66 @@
     const rgb = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
     const sand = rgb(M.sand), rock = rgb(M.rock), lake = M.lakeType ? LAKE_COLORS[M.lakeType] : null, o = i * 7.3;
     const sea = M.lakeType === "deep" ? 0.56 : M.lakeType === "water" ? 0.42 : 0.38;
-    const tex = noiseTexture(256, (u, v) => {                      // land, rock and seas (or lava, acid, ice)
-      const n = fbm(u * 8 + o, v * 4 + o, 5, 8), m = fbm(u * 24, v * 12 + o, 3, 24);
-      if (lake && n < sea) return lake.map((c) => c * (0.85 + m * 0.3));
-      const k = Math.min(1, Math.max(0, (n - 0.42) * 3));
-      return sand.map((c, j) => (c * (1 - k) + rock[j] * k) * (0.8 + m * 0.4));
-    }, 1);
-    tex.encoding = THREE.sRGBEncoding;
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 32), new THREE.MeshStandardMaterial({ map: tex, roughness: 1, metalness: 0,
+    const airless = (M.gravity || 1) < 1;                           // moons have no air
+    // Land, rock and seas (or lava, acid, ice), plus a height map so mountains catch the sunlight.
+    // A small map is made now; a big sharp one is painted in the background later (see sharpenPlanets).
+    const paint = (u, v, out) => {
+      const polar = Math.pow(Math.abs(v - 0.5) * 2, 6);
+      const n = fbm(u * 8 + o, v * 4 + o, 7, 8), m = fbm(u * 24, v * 12 + o, 4, 24);
+      let c, h;
+      if (lake && n < sea) { c = lake.map((q) => q * (0.85 + m * 0.3) * (0.8 + (n / sea) * 0.25)); h = 0; }
+      else {
+        const k = Math.min(1, Math.max(0, (n - 0.42) * 3));
+        c = sand.map((q, j) => (q * (1 - k) + rock[j] * k) * (0.75 + m * 0.5));
+        h = Math.min(255, Math.max(0, (n - sea) * 600 + m * 60));
+      }
+      if (!airless && M.lakeType !== "lava") c = c.map((q) => q + (235 - q) * polar);       // ice caps at the poles
+      out[0] = c[0]; out[1] = c[1]; out[2] = c[2]; out[3] = h;
+    };
+    const maps = planetMaps(512, 256);
+    for (let y = 0; y < 256; y++) maps.row(paint, y);
+    maps.done();
+    const tex = maps.tex, bump = maps.bump;
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(R, 160, 80), new THREE.MeshStandardMaterial({ map: tex, bumpMap: bump, bumpScale: 2.5, roughness: 0.95, metalness: 0,
       emissive: M.lakeType === "lava" ? 0x5a1a08 : 0x000000 }));
     mesh.position.copy(pos); mesh.rotation.z = (rnd() - 0.5) * 0.6;
-    const airless = (M.gravity || 1) < 1;                           // moons have no air
     if (!airless) {
       const [hr, hg, hb] = M.sky.horizon;
-      mesh.add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.035, 64, 32), atmosphereMat(new THREE.Color(hr, hg, hb))));
-      const clouds = new THREE.Mesh(new THREE.SphereGeometry(R * 1.012, 64, 32), new THREE.MeshStandardMaterial({ map: cloudTexture(i), color: M.fog || 0xffffff,
+      mesh.add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.035, 128, 64), atmosphereMat(new THREE.Color(hr, hg, hb))));
+      const clouds = new THREE.Mesh(new THREE.SphereGeometry(R * 1.012, 128, 64), new THREE.MeshStandardMaterial({ map: cloudTexture(i), color: M.fog || 0xffffff,
         transparent: true, depthWrite: false, roughness: 1, metalness: 0 }));
       mesh.add(clouds); mesh.userData.clouds = clouds;
     }
     space.add(mesh);
-    planets.push({ id, name: M.name, pos, R, mesh, air: airless ? R * 1.02 : R * 1.09, sky: M.fog || 0x9ad8ff });
+    planets.push({ id, name: M.name, paint, pos, R, mesh, air: airless ? R * 1.02 : R * 1.09, sky: M.fog || 0x9ad8ff });
   });
   // Asteroids (you crash into them, and they block shots).
   const rocks = [];
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x6e665e, roughness: 0.95, metalness: 0.05, flatShading: true });
+  // Asteroids: smooth, lumpy rock with craters, a stony texture and fine bumps (no blocky faces).
+  const rockTex = rockTexture([0.62, 0.58, 0.54]); rockTex.repeat.set(3, 2);
+  const rockBump = noiseTexture(512, (u, v) => { const n = (fbm(u * 16, v * 16, 6, 16) * 0.75 + hash2(Math.floor(u * 512), Math.floor(v * 512)) * 0.25) * 255; return [n, n, n]; }, 3);
+  const rockMat = new THREE.MeshStandardMaterial({ map: rockTex, bumpMap: rockBump, bumpScale: 0.06, roughness: 0.95, metalness: 0.02 });
   const rockGeos = [0, 1, 2, 3, 4].map((k) => {
-    const geo = new THREE.IcosahedronGeometry(1, 2), p = geo.attributes.position;
+    const geo = new THREE.IcosahedronGeometry(1, 24), p = geo.attributes.position, rr = mulberry(50 + k);
+    const craters = Array.from({ length: 7 }, () => ({ c: V(rr() - 0.5, rr() - 0.5, rr() - 0.5).normalize(), r: 0.15 + rr() * 0.3 }));
     for (let i = 0; i < p.count; i++) {
-      const v = V(p.getX(i), p.getY(i), p.getZ(i)), n = 0.75 + fbm(v.x * 1.6 + k * 9, v.y * 1.6 + v.z * 1.3, 3) * 0.6;
+      const v = V(p.getX(i), p.getY(i), p.getZ(i)).normalize();
+      let n = 0.72 + fbm(v.x * 1.6 + k * 9 + 20, v.y * 1.6 + v.z * 1.3 + 20, 3) * 0.55 + fbm(v.x * 6 + v.z * 3 + 40, v.y * 6 + 40, 4) * 0.12;
+      for (const c of craters) { const d = v.distanceTo(c.c) / c.r; if (d < 1.25) n += d < 1 ? -(1 - d * d) * c.r * 0.35 : (1.25 - d) * c.r * 0.25; }
       v.multiplyScalar(n); p.setXYZ(i, v.x * 1.15, v.y * 0.85, v.z);
     }
-    geo.computeVertexNormals();
+    smoothNormals(geo);
     return geo;
   });
+  // Icosahedron corners are split into separate points (for the texture); give the copies one shared,
+  // averaged direction so the rock bends smoothly instead of showing flat faces.
+  function smoothNormals(geo) {
+    geo.computeVertexNormals();
+    const p = geo.attributes.position, nrm = geo.attributes.normal, sum = new Map(), key = (i) => p.getX(i).toFixed(4) + "," + p.getY(i).toFixed(4) + "," + p.getZ(i).toFixed(4);
+    for (let i = 0; i < p.count; i++) { const k = key(i), v = sum.get(k) || V(); v.x += nrm.getX(i); v.y += nrm.getY(i); v.z += nrm.getZ(i); sum.set(k, v); }
+    for (let i = 0; i < p.count; i++) { const v = sum.get(key(i)).clone().normalize(); nrm.setXYZ(i, v.x, v.y, v.z); }
+    nrm.needsUpdate = true;
+  }
   function addRocks() {
     const rnd = mulberry(1234);
     for (let i = 0; i < 160; i++) {
@@ -180,7 +278,7 @@
   const dustN = 700, dustPos = new Float32Array(dustN * 3);
   for (let i = 0; i < dustN * 3; i++) dustPos[i] = (rand() - 0.5) * 300;
   const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
-  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xbfd8ff, size: 0.35, transparent: true, opacity: 0.6, depthWrite: false }));
+  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xbfd8ff, size: 0.5, map: glowTex, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
   dust.frustumCulled = false;
   space.add(dust);
 
@@ -576,10 +674,17 @@
 
   // ---- Controls ----
   const input = { dx: 0, dy: 0 };
+  const SHIP_VIEWS = ["BEHIND THE SHIP", "COCKPIT", "FAR BEHIND"], FOOT_VIEWS = ["OVER THE SHOULDER", "FIRST PERSON"];
+  g.shipView = (save.views && save.views.ship) || 0; g.footView = (save.views && save.views.foot) || 0;
   window.addEventListener("keydown", (e) => {
     if (g.state !== "space" && g.state !== "inside") return;
     g.keys[e.code] = true;
     if (e.code === "Space") e.preventDefault();
+    if (e.code === "KeyV" && !e.repeat) {                          // switch views
+      if (g.state === "space") { g.shipView = (g.shipView + 1) % SHIP_VIEWS.length; banner("VIEW: " + SHIP_VIEWS[g.shipView], "Press V to switch views"); }
+      else { g.footView = (g.footView + 1) % FOOT_VIEWS.length; banner("VIEW: " + FOOT_VIEWS[g.footView], "Press V to switch views"); }
+      save.views = { ship: g.shipView, foot: g.footView }; store();
+    }
     if (e.code === "KeyE" && !e.repeat) {
       if (g.state === "space" && g.near) board(g.near);
 
@@ -610,6 +715,21 @@
     lock();
   }
   $("playBtn").onclick = play;
+  // You flew up and out of a planet in the main game: you come out of its air, right next to it, flying away.
+  if (location.hash === "#launch") setTimeout(() => {           // (after everything is set up)
+    history.replaceState(null, "", location.pathname);
+    const p = planets.find((q) => q.id === save.map) || planets[0];
+    const out = V(0, 0, 0).sub(p.pos).normalize();                  // (toward where the action is)
+    ship.pos.copy(p.pos).addScaledVector(out, p.air + 60);
+    ship.quat.setFromUnitVectors(V(0, 0, -1), out);
+    ship.speed = stats.boost;
+    camera.position.copy(ship.pos).add(V(0, 3.4, 14).applyQuaternion(ship.quat));
+    const c = new THREE.Color(p.sky);
+    $("fade").style.background = "#" + c.getHexString(); $("fade").style.opacity = 1;
+    g.launchFade = 1.6;
+    play();
+    banner("YOU LEFT " + p.name.toUpperCase(), "Back in space");
+  });
   $("resumeBtn").onclick = play;
   $("againBtn").onclick = () => location.reload();
   for (const id of ["backBtn", "quitBtn", "overMenuBtn"]) $(id).onclick = () => goToPage("index.html", save);
@@ -890,14 +1010,19 @@
 
   // ---- Cameras ----
   function spaceCamera(dt) {
-    const want = ship.pos.clone().add(V(0, 3.4, 14).applyQuaternion(ship.quat));
-    camera.position.lerp(want, Math.min(1, dt * 8));
+    const view = g.state === "entering" ? 0 : g.shipView, cockpit = view === 1;
+    const want = ship.pos.clone().add((cockpit ? V(0, 0.55, -1.2) : view === 2 ? V(0, 7, 30) : V(0, 3.4, 14)).applyQuaternion(ship.quat));
+    if (cockpit) camera.position.copy(want);                         // inside: you sit still in the seat
+    else camera.position.lerp(want, Math.min(1, dt * 8));
+    ship.model.root.visible = !cockpit && ship.health > 0;
+    $("cockpit").classList.toggle("hidden", !cockpit || g.state !== "space");
     camera.up.copy(V(0, 1, 0).applyQuaternion(ship.quat));
     camera.lookAt(ship.pos.clone().addScaledVector(fwd(), 80));
     fx.booms.shakeCamera(camera);
     fill.position.copy(camera.position); fill.target.position.copy(ship.pos);
     camera.fov = 70 + Math.max(0, ship.speed / stats.speed - 1) * 12; camera.updateProjectionMatrix();
     sunGlow.position.copy(camera.position).addScaledVector(sun.position.clone().normalize(), 9000);
+    starField.position.copy(camera.position);
     // Space dust wraps around you.
     for (let i = 0; i < dustN; i++) for (let a = 0; a < 3; a++) {
       const c = ship.pos.getComponent(a), v = dustPos[i * 3 + a];
@@ -908,8 +1033,10 @@
   function insideCamera() {
     const r = ranger, cp = Math.cos(r.pitch);
     const dir = V(-Math.sin(r.yaw) * cp, Math.sin(r.pitch), -Math.cos(r.yaw) * cp), right = V(Math.cos(r.yaw), 0, -Math.sin(r.yaw));
-    const pivot = r.pos.clone().add(V(0, 1.6, 0)).addScaledVector(right, 0.6);
-    const back = Math.min(4.2, rayBlocks(pivot, dir.clone().negate(), 4.2) - 0.3);
+    const first = g.footView === 1;
+    r.m.root.visible = !first && r.health > 0;
+    const pivot = first ? r.pos.clone().add(V(0, 1.62 + r.m.body.position.y * 0.5, 0)) : r.pos.clone().add(V(0, 1.6, 0)).addScaledVector(right, 0.6);
+    const back = first ? 0 : Math.min(4.2, rayBlocks(pivot, dir.clone().negate(), 4.2) - 0.3);
     camera.position.copy(pivot).addScaledVector(dir, -back);
     camera.up.set(0, 1, 0);
     camera.lookAt(pivot.clone().addScaledVector(dir, 30));
@@ -924,6 +1051,7 @@
     camera.up.set(0, 1, 0);
     camera.lookAt(ship.pos);
     sunGlow.position.copy(camera.position).addScaledVector(sun.position.clone().normalize(), 9000);
+    starField.position.copy(camera.position);
   }
 
   // ---- The screen (HUD) ----
@@ -993,6 +1121,8 @@
     for (const p of planets) { p.mesh.rotation.y += dt * 0.01; if (p.mesh.userData.clouds) p.mesh.userData.clouds.rotation.y += dt * 0.006; }
     fx.update(dt); ifx.update(dt);
     if (g.state !== "menu") updateHud(dt);
+    sharpenPlanets();
+    if (g.launchFade > 0) { g.launchFade -= dt; $("fade").style.opacity = Math.max(0, g.launchFade / 1.6); }   // the sky fades away behind you
     post.render(g.state === "inside" || g.overInside ? inside : space, camera);
   }
   g.step = step;                                                     // (for testing)

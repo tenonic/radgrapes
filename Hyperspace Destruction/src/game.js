@@ -26,7 +26,14 @@ function createGame(scene, camera, world, hooks) {
   const sparkGeo = new THREE.BufferGeometry();
   sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkPos, 3));
   sparkGeo.setAttribute("color", new THREE.BufferAttribute(sparkCol, 3));
-  const sparkPoints = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ size: 0.13, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  function roundDot() {                                  // sparks are soft round dots (not squares)
+    const c = document.createElement("canvas"); c.width = c.height = 64;
+    const x = c.getContext("2d"), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.35, "rgba(255,255,255,0.8)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  }
+  const sparkPoints = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ size: 0.18, map: roundDot(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
   sparkPoints.frustumCulled = false;
   scene.add(sparkPoints);
   function burst(at, count, color, speed = 6, up = 2) {
@@ -1003,7 +1010,14 @@ function createGame(scene, camera, world, hooks) {
     const floor = inWater(ship.pos.x, ship.pos.z) ? heightAt(ship.pos.x, ship.pos.z) + 0.5 : standAt(ship.pos.x, ship.pos.z) + SH.minHeight;   // (over water you can fly right down into it)
     if (ship.pos.y < floor) { ship.pos.y = floor; if (ship.vel.y < 0) ship.vel.y = 0; }
     if (shipInWater()) return;
-    if (ship.pos.y > SH.maxHeight) { ship.pos.y = SH.maxHeight; if (ship.vel.y > 0) ship.vel.y = 0; }
+    // Fly high enough and keep going up: you leave the planet and come out in space (Space Mode).
+    if (ship.pos.y > SH.maxHeight * 0.75 && u > 0 && !g.leaveHint) { g.leaveHint = true; hooks.banner("KEEP GOING UP TO LEAVE " + PLANET.name.toUpperCase()); }
+    if (ship.pos.y < SH.maxHeight * 0.6) g.leaveHint = false;
+    if (g.leaving) { ship.vel.y = Math.max(ship.vel.y, SH.climb * 2); }
+    else if (ship.pos.y > SH.maxHeight) {
+      if (u > 0) { g.leaving = true; hooks.sound("shipEnter"); if (hooks.leavePlanet) hooks.leavePlanet(); }
+      else { ship.pos.y = SH.maxHeight; if (ship.vel.y > 0) ship.vel.y = 0; }
+    }
     pushOut(ship.pos, SH.radius * 0.8);
     // The ship turns to where you look, and leans into turns.
     let turn = player.yaw - ship.yaw;
@@ -1103,6 +1117,15 @@ function createGame(scene, camera, world, hooks) {
     player.yaw -= dx * s;
     player.pitch = Math.max(-1.1, Math.min(0.95, player.pitch - dy * s));
   };
+  // Views (V switches): on foot over the shoulder or first person; in the ship behind it, in the cockpit, or far behind.
+  const FOOT_VIEWS = ["OVER THE SHOULDER", "FIRST PERSON"], SHIP_VIEWS = ["BEHIND THE SHIP", "COCKPIT", "FAR BEHIND"];
+  g.views = { foot: 0, ship: 0 };
+  g.switchView = () => {
+    if (g.state !== "playing") return;
+    if (player.inShip) { g.views.ship = (g.views.ship + 1) % SHIP_VIEWS.length; hooks.banner("VIEW: " + SHIP_VIEWS[g.views.ship]); }
+    else { g.views.foot = (g.views.foot + 1) % FOOT_VIEWS.length; hooks.banner("VIEW: " + FOOT_VIEWS[g.views.foot]); }
+    if (hooks.views) hooks.views(g.views);
+  };
   function updateCamera(dt) {
     if (g.shopView === "ship") {                                 // the shop's ships: a slow turn around your spaceship
       const a = 0.5 + g.time * 0.35, p = ship.pos, right = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a));
@@ -1145,7 +1168,20 @@ function createGame(scene, camera, world, hooks) {
     cpv.x = target.x; cpv.z = target.z;
     cpv.y += (target.y - cpv.y) * Math.min(1, dt * (fly ? 20 : 12));
     const pivot = cpv.clone();
-    camera.position.copy(pivot).addScaledVector(dir, -dist);
+    const firstP = !fly && g.views.foot === 1 && g.state !== "over", cockpit = fly && g.views.ship === 1;
+    if (player.health > 0 && !fly) player.model.root.visible = !firstP;
+    if (!ship.broken) ship.model.root.visible = !cockpit;
+    if (hooks.cockpit) hooks.cockpit(cockpit && g.state === "playing");
+    if (firstP) {                                                    // from your own eyes
+      const eye = player.pos.clone().add(new THREE.Vector3(0, 1.62 + player.model.body.position.y * 0.6, 0));
+      if (player.swimming) eye.y = Math.max(eye.y - 1.1, waterTop() + 0.25);
+      pivot.copy(eye);
+      camera.position.copy(eye);
+    } else if (cockpit) {                                            // in the pilot's seat
+      const seat = new THREE.Vector3(0, 0.75, -0.6).applyEuler(new THREE.Euler(ship.pitch, ship.yaw, ship.roll)).add(ship.pos);
+      pivot.copy(seat);
+      camera.position.copy(seat);
+    } else camera.position.copy(pivot).addScaledVector(dir, fly && g.views.ship === 2 ? -dist * 2.2 : -dist);
     let floor = standAt(camera.position.x, camera.position.z) + 0.35;
     if (inWater(camera.position.x, camera.position.z)) floor = Math.max(floor, waterTop() + 0.4);   // never under the water
     if (camera.position.y < floor) camera.position.y = floor;

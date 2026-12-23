@@ -59,7 +59,7 @@ function createPost(renderer) {
       vec2 d = vUv - 0.5;
       c *= mix(1.0, smoothstep(0.85, 0.25, length(d * vec2(res.x / res.y, 1.0)) ), 0.38);   // vignette
       c = LinearTosRGB(vec4(clamp(c, 0.0, 1.0), 1.0)).rgb;
-      c += (hash(vUv * res + fract(time) * 91.0) - 0.5) * 0.022;   // film grain
+      c += (hash(vUv * res + fract(time) * 91.0) - 0.5) * 0.006;   // a whisper of film grain (so smooth colors don't band)
       gl_FragColor = vec4(c, 1.0);
     }`, { tex: { value: null }, b0: { value: null }, b1: { value: null }, b2: { value: null }, b3: { value: null },
           bloom: { value: 0.55 }, time: { value: 0 }, res: { value: new THREE.Vector2(1, 1) } });

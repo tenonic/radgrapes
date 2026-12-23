@@ -71,7 +71,7 @@ function noiseTexture(size, paint, repeat) {
   const tex = new THREE.CanvasTexture(can);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeat, repeat);
-  tex.anisotropy = 8;
+  tex.anisotropy = 16;
   return tex;
 }
 // Grainy sand and pebbles (gray, so the ground's own colors show through).
@@ -84,7 +84,7 @@ function groundTextures(tint = [1, 0.97, 0.94]) {
 }
 function rockTexture(tint = [1.05, 0.86, 0.76]) {
   const P = 4;
-  const tex = noiseTexture(256, (u, v) => {
+  const tex = noiseTexture(512, (u, v) => {
     const n = fbm(u * P, v * P, 6, P), streak = noise2(u * 2, v * 24, 0) * 0.25;
     const c = 120 + (n + streak) * 110;
     return [c * tint[0], c * tint[1], c * tint[2]];
@@ -120,15 +120,15 @@ function createWorld(scene, renderer) {
   scene.add(sky);
 
   // A ringed planet and two moons hanging in the sky.
-  const bands = noiseTexture(256, (u, v) => { const n = noise2(0, v * 18) * 0.6 + noise2(u * 6, v * 60, 6) * 0.15; const B = P.giant.bands, S = P.giant.shade; return [B[0] + n * S[0], B[1] + n * S[1], B[2] + n * S[2]]; }, 1);
+  const bands = noiseTexture(1024, (u, v) => { const n = noise2(0, v * 18) * 0.6 + noise2(u * 6, v * 60, 6) * 0.15; const B = P.giant.bands, S = P.giant.shade; return [B[0] + n * S[0], B[1] + n * S[1], B[2] + n * S[2]]; }, 1);
   bands.encoding = THREE.sRGBEncoding;
-  const giant = new THREE.Mesh(new THREE.SphereGeometry(170, 48, 32), new THREE.MeshStandardMaterial({ map: bands, roughness: 1, fog: false }));
+  const giant = new THREE.Mesh(new THREE.SphereGeometry(170, 128, 64), new THREE.MeshStandardMaterial({ map: bands, roughness: 1, fog: false }));
   giant.position.set(700, 520, -1100);
   giant.rotation.z = 0.35;
   giant.scale.setScalar(P.giant.size || 1);
   scene.add(giant);
-  const ringTex = noiseTexture(256, (u) => { const n = noise2(u * 40, 0) * 0.7 + 0.3; return [210 * n, 180 * n, 150 * n]; }, 1);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(220, 360, 96, 1), new THREE.MeshBasicMaterial({ map: ringTex, side: THREE.DoubleSide, transparent: true, opacity: 0.55, fog: false }));
+  const ringTex = noiseTexture(1024, (u) => { const n = noise2(u * 40, 0) * 0.7 + 0.3; return [210 * n, 180 * n, 150 * n]; }, 1);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(220, 360, 256, 1), new THREE.MeshBasicMaterial({ map: ringTex, side: THREE.DoubleSide, transparent: true, opacity: 0.55, fog: false }));
   // Map the ring texture across the ring's width.
   const pos = ring.geometry.attributes.position, uv = ring.geometry.attributes.uv;
   for (let i = 0; i < pos.count; i++) uv.setXY(i, (Math.hypot(pos.getX(i), pos.getY(i)) - 220) / 140, 0.5);
@@ -137,7 +137,7 @@ function createWorld(scene, renderer) {
   ring.scale.setScalar(P.giant.size || 1);
   if (P.giant.ring) scene.add(ring);
   for (const [x, y, z, r, c] of P.moons) {
-    const moon = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 16), new THREE.MeshStandardMaterial({ color: c, roughness: 1, fog: false }));
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(r, 96, 48), new THREE.MeshStandardMaterial({ color: c, roughness: 1, fog: false }));
     moon.position.set(x, y, z);
     scene.add(moon);
   }

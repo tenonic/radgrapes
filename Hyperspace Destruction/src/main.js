@@ -76,6 +76,15 @@
       else el.innerHTML = "<b>P</b> pick up <span style='color:" + hex(CFG.guns[type].color) + "'>" + CFG.guns[type].name + "</span>";
       el.classList.remove("hidden");
     },
+    views(v) { save.views = v; store(); },                          // (remembered, also in Space Mode)
+    cockpit(on) { $("cockpit").classList.toggle("hidden", !on); },
+    leavePlanet() {                                                 // you flew up out of the sky: off to space
+      $("fade").style.transition = "opacity 1.4s"; $("fade").style.background = "#000";
+      requestAnimationFrame(() => ($("fade").style.opacity = 1));
+      hooks.banner("LEAVING " + PLANET.name.toUpperCase());
+      save.map = pickedMap; store();
+      setTimeout(() => goToPage("space.html", save, "launch"), 1500);
+    },
     levelComplete() {
       Sound.play("win");
       game.input.keys = {}; game.input.fire = game.input.aim = false;   // you stop moving and shooting
@@ -109,6 +118,7 @@
     }
   };
   const game = createGame(scene, camera, world, hooks);
+  if (save.views) { game.views.foot = save.views.foot || 0; game.views.ship = save.views.ship || 0; }
   game.setSkin(save.skin);
   game.setShip(save.ship);
   game.applyStats(save);                                           // your ship and upgrades
@@ -170,6 +180,7 @@
     if (e.code === "KeyR") game.reload();
     if (e.code === "KeyP") game.pickUp();
     if (e.code === "KeyE" && !e.repeat) game.useShip();
+    if (e.code === "KeyV" && !e.repeat) game.switchView();
     if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3") game.switchTo(+e.code.slice(5) - 1);
     if (e.code === "Space") e.preventDefault();
     if (e.code === "Escape" && !document.pointerLockElement) pauseGame();
