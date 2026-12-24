@@ -1044,7 +1044,7 @@ function createGame(scene, camera, world, hooks) {
   // ---- Space cars, flying cars and boats (in BASE): E to get in or out, W/S go and back, A/D steer, Shift boost.
   // Flying cars: Space up, C down. Boats only go on water. ----
   const base = world.base, cars = base ? base.cars : [];
-  const NAMES = { car: "SPACE CAR", flyer: "FLYING CAR", boat: "BOAT" };
+  const NAMES = { car: "SPACE CAR", flyer: "FLYING CAR", boat: "BOAT", taxi: "TAXI: WHERE TO?" };
   const nearCar = () => {
     if (player.inCar || player.inShip) return null;
     let best = null, bestD = Infinity;
@@ -1057,7 +1057,19 @@ function createGame(scene, camera, world, hooks) {
   g.nearCar = nearCar;
   function useCar() {
     const c = player.inCar;
+    if (c && c.kind === "taxi" && c.ride && c.ride.phase !== "down") {   // in a taxi on the way: E stops here (it lands right below)
+      let x = c.pos.x, z = c.pos.z;
+      if (base.boxesAt(x, z).some((o) => Math.abs(x - o.x) < o.hx + 3 && Math.abs(z - o.z) < o.hz + 3)) {   // (over a building: it lands on the nearest road instead)
+        const rx = Math.round(x / 80) * 80, rz = Math.round(z / 80) * 80;
+        if (Math.abs(x - rx) < Math.abs(z - rz)) x = rx + (x < rx ? -5.5 : 5.5); else z = rz + (z < rz ? -5.5 : 5.5);
+      }
+      Object.assign(c.ride, { x, z, name: "here", phase: c.ride.phase === "up" ? "up" : "fly" });
+      hooks.banner("STOPPING HERE");
+      return;
+    }
+    if (c && c.ride) return;                            // (wait until it has landed)
     if (c) {
+      if (c.kind === "taxi") { g.taxiMenu = false; hooks.taxiMenu(null); }
       player.inCar = null;
       const left = new THREE.Vector3(-Math.cos(c.yaw), 0, Math.sin(c.yaw));
       player.pos.copy(c.pos).addScaledVector(left, 2.4);
@@ -1085,10 +1097,71 @@ function createGame(scene, camera, world, hooks) {
       player.yaw = car.yaw; player.pitch = -0.18;
       hooks.banner(NAMES[car.kind]);
       hooks.sound("shipEnter");
+      if (car.kind === "taxi") {                        // pick where to go (press its number)
+        g.taxiMenu = true;
+        hooks.taxiMenu(base.places.map((p) => ({ name: p.name, here: Math.hypot(p.x - car.pos.x, p.z - car.pos.z) < 30 })));
+      }
     }
   }
   g.useCar = useCar;
+  // ---- Taxis: they fly you to the place you pick, high enough to clear every building on the way ----
+  g.taxiMenuOpen = () => !!g.taxiMenu;
+  g.taxiGo = (i) => {
+    const c = player.inCar, p = base && base.places[i];
+    if (!g.taxiMenu || !c || c.kind !== "taxi" || !p) return;
+    if (Math.hypot(p.x - c.pos.x, p.z - c.pos.z) < 30) { hooks.banner("YOU ARE HERE ALREADY"); return; }
+    let high = 0;
+    const n = Math.ceil(Math.hypot(p.x - c.pos.x, p.z - c.pos.z) / 20);
+    for (let k = 0; k <= n; k++) for (const o of base.boxesAt(c.pos.x + (p.x - c.pos.x) * k / n, c.pos.z + (p.z - c.pos.z) * k / n)) high = Math.max(high, o.top);
+    let lx = p.x, lz = p.z;                             // land next to any taxi already waiting there
+    for (let k = 0; k < 8 && cars.some((o) => o !== c && Math.hypot(o.pos.x - lx, o.pos.z - lz) < 4.5); k++) { lx = p.x + (k % 2 ? 1 : -1) * Math.ceil((k + 1) / 2) * 5; lz = p.z; }
+    c.ride = { x: lx, z: lz, name: p.name, phase: "up", alt: Math.min(400, Math.max(60, high + 25)) };
+    g.taxiMenu = false; hooks.taxiMenu(null);
+    hooks.banner("TAXI TO " + p.name.toUpperCase());
+    hooks.sound("shipEnter");
+  };
+  function updateTaxi(dt) {
+    const c = player.inCar, r = c.ride, floor = Math.max(heightAt(c.pos.x, c.pos.z), waterTop()) + 0.6;
+    const turnTo = (x, z) => { let d = Math.atan2(-(x - c.pos.x), -(z - c.pos.z)) - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); c.yaw += d * Math.min(1, dt * 2); return d; };
+    let turn = 0;
+    if (!r) { c.pos.y += (floor - c.pos.y) * Math.min(1, dt * 4); c.speed = 0; }       // waiting for you to pick
+    else if (r.phase === "up") {                          // straight up
+      c.pos.y = Math.min(r.alt, c.pos.y + dt * 35); c.speed = 8;
+      turn = turnTo(r.x, r.z);
+      if (c.pos.y >= r.alt - 0.1) r.phase = "fly";
+    } else if (r.phase === "fly") {                       // across the city (fast, slowing down near the end)
+      const dx = r.x - c.pos.x, dz = r.z - c.pos.z, d = Math.hypot(dx, dz);
+      turn = turnTo(r.x, r.z);
+      c.speed += (Math.min(130, d * 0.7 + 6) - c.speed) * Math.min(1, dt * 1.2);
+      const step = Math.min(d, c.speed * dt);
+      if (d > 0.01) { c.pos.x += dx / d * step; c.pos.z += dz / d * step; }
+      c.pos.y = Math.max(c.pos.y, floor);
+      if (d < 0.5) r.phase = "down";
+    } else {                                              // down to land
+      c.speed = 4;
+      c.pos.y = Math.max(floor, c.pos.y - dt * Math.max(8, (c.pos.y - floor) * 0.8));
+      if (c.pos.y <= floor + 0.01) {
+        const name = r.name;
+        c.ride = null; c.speed = 0;
+        hooks.banner(name === "here" ? "TAXI STOPPED" : "ARRIVED: " + name.toUpperCase());
+        useCar();                                         // you get out
+        return;
+      }
+    }
+    c.roll += (-turn * 0.6 - c.roll) * Math.min(1, dt * 3);
+    c.pitch += ((r && r.phase === "fly" ? -Math.min(0.12, c.speed / 1000) : 0) - c.pitch) * Math.min(1, dt * 3);
+    if (g.time - (g.lastLook || -9) > 1) {
+      let d = c.yaw - player.yaw;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      player.yaw += d * Math.min(1, dt * 3);
+      player.pitch += ((r && r.phase !== "down" ? -0.3 : -0.18) - player.pitch) * Math.min(1, dt * 2);
+    }
+    player.pos.copy(c.pos);
+    world.follow(c.pos);
+    base.place(c, g.time);
+  }
   function updateCar(dt) {
+    if (player.inCar.kind === "taxi") return updateTaxi(dt);
     const c = player.inCar, k = g.input.keys, boat = c.kind === "boat", flyer = c.kind === "flyer";
     const go = (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0), steer = (k.KeyA ? 1 : 0) - (k.KeyD ? 1 : 0), boost = k.ShiftLeft || k.ShiftRight;
     const top = boat ? (boost ? 34 : 22) : flyer ? (boost ? 60 : 36) : (boost ? 48 : 30);
@@ -1359,7 +1432,11 @@ function createGame(scene, camera, world, hooks) {
   // ---- One step of time ----
   function updatePlayer(dt) {
     if (player.inShip) { updateShip(dt); hooks.prompt("flying"); return; }
-    if (player.inCar) { updateCar(dt); hooks.prompt({ car: "driving", flyer: "flyingcar", boat: "boating" }[player.inCar.kind]); return; }
+    if (player.inCar) {
+      updateCar(dt);
+      const c = player.inCar;                          // (a taxi lets you out when it arrives)
+      if (c) { hooks.prompt(c.kind === "taxi" ? (c.ride ? "taxiride" : "taxiwait") : { car: "driving", flyer: "flyingcar", boat: "boating" }[c.kind]); return; }
+    }
     const k = g.input.keys, f = (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0), s = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0);
     const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)), right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
     const wish = fwd.multiplyScalar(f).addScaledVector(right, s);

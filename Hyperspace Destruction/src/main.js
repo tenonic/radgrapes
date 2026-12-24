@@ -89,18 +89,25 @@ gl_Position = projectionMatrix * mvPosition;`;
       promptShown = type;
       const el = $("prompt");
       hud.classList.toggle("flying", type === "flying");
-      hud.classList.toggle("driving", type === "driving" || type === "flyingcar" || type === "boating");
+      hud.classList.toggle("driving", ["driving", "flyingcar", "boating", "taxiwait", "taxiride"].includes(type));
       if (!type) { el.classList.add("hidden"); return; }
       if (type === "ship") el.innerHTML = "<b>E</b> fly the spaceship";
       else if (type === "car") el.innerHTML = "<b>E</b> drive the space car";
       else if (type === "flyer") el.innerHTML = "<b>E</b> fly the flying car";
       else if (type === "boat") el.innerHTML = "<b>E</b> drive the boat";
+      else if (type === "taxi") el.innerHTML = "<b>E</b> take a taxi";
+      else if (type === "taxiwait") el.innerHTML = "<b>1</b>&ndash;<b>7</b> pick where to go &nbsp; <b>E</b> get out";
+      else if (type === "taxiride") el.innerHTML = "Sit back and enjoy the ride! &nbsp; <b>E</b> stop here";
       else if (type === "flyingcar") el.innerHTML = "<b>W</b> go &nbsp; <b>A D</b> steer &nbsp; <b>Space</b> up &nbsp; <b>C</b> down &nbsp; <b>Shift</b> boost &nbsp; <b>E</b> get out";
       else if (type === "boating") el.innerHTML = "<b>W</b> go &nbsp; <b>S</b> back &nbsp; <b>A D</b> steer &nbsp; <b>Shift</b> boost &nbsp; <b>E</b> get out";
       else if (type === "driving") el.innerHTML = "<b>W</b> go &nbsp; <b>S</b> back &nbsp; <b>A D</b> steer &nbsp; <b>Shift</b> boost &nbsp; <b>E</b> get out";
       else if (type === "flying") el.innerHTML = "<b>E</b> get out &nbsp; <b>Space</b> up &nbsp; <b>C</b> down &nbsp; <b>Shift</b> boost";
       else el.innerHTML = "<b>P</b> pick up <span style='color:" + hex(CFG.guns[type].color) + "'>" + CFG.guns[type].name + "</span>";
       el.classList.remove("hidden");
+    },
+    taxiMenu(list) {                                                // the taxi's list of places (null hides it)
+      $("taxiMenu").classList.toggle("hidden", !list);
+      if (list) $("taxiList").innerHTML = list.map((p, i) => `<div class="${p.here ? "here" : ""}"><b>${i + 1}</b>${p.name}${p.here ? " <i>(you are here)</i>" : ""}</div>`).join("");
     },
     cockpit(on) { $("cockpit").classList.toggle("hidden", !on); },
     leavePlanet() {                                                 // you flew up out of the sky: off to space
@@ -210,7 +217,8 @@ gl_Position = projectionMatrix * mvPosition;`;
     if (e.code === "KeyR") game.reload();
     if (e.code === "KeyP") game.pickUp();
     if (e.code === "KeyE" && !e.repeat) game.useShip();
-    if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3") game.switchTo(+e.code.slice(5) - 1);
+    if (game.taxiMenuOpen() && /^Digit[1-9]$/.test(e.code)) game.taxiGo(+e.code.slice(5) - 1);   // in a taxi: pick a place
+    else if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3") game.switchTo(+e.code.slice(5) - 1);
     if (e.code === "Space") e.preventDefault();
     if (e.code === "Escape" && !document.pointerLockElement) pauseGame();
   });

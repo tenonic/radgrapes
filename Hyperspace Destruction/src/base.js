@@ -17,11 +17,19 @@ const CAR_MATS = {
   head: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4e0, emissiveIntensity: 2.5 }),
   tail: new THREE.MeshStandardMaterial({ color: 0xff3030, emissive: 0xff1a1a, emissiveIntensity: 2.2 }),
   white: new THREE.MeshStandardMaterial({ color: 0xf2f2ee, metalness: 0.1, roughness: 0.35 }),
-  fire: new THREE.MeshStandardMaterial({ color: 0xffd0a0, emissive: 0xff8a3a, emissiveIntensity: 3 })
+  fire: new THREE.MeshStandardMaterial({ color: 0xffd0a0, emissive: 0xff8a3a, emissiveIntensity: 3 }),
+  sign: (() => {                                      // a glowing TAXI sign
+    const c = document.createElement("canvas"); c.width = 128; c.height = 48;
+    const x = c.getContext("2d");
+    x.fillStyle = "#ffe14a"; x.fillRect(0, 0, 128, 48);
+    x.fillStyle = "#1a1a1a"; x.font = "bold 34px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("TAXI", 64, 26);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+    return new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.4 });
+  })()
 };
 const PAINTS = {};
 let UNDER_MAT = null;
-// kind: "car" (hovers over the road), "flyer" (a flying car with wings and jets) or "boat".
+// kind: "car" (hovers over the road), "flyer" (a flying car with wings and jets), "taxi" (a yellow flying car with a TAXI sign) or "boat".
 function carShapes(kind) {
   const parts = {};
   const add = (geo, key, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0) => {
@@ -45,7 +53,8 @@ function carShapes(kind) {
   }
   for (const sx of [-0.55, 0.55]) add(new THREE.BoxGeometry(0.42, 0.1, 0.06), "head", sx, 0.47, -2.2);
   add(new THREE.BoxGeometry(1.5, 0.08, 0.06), "tail", 0, 0.5, 2.22);
-  if (kind === "flyer") {                                                  // wings and two jets at the back
+  if (kind === "taxi") add(new THREE.BoxGeometry(0.9, 0.3, 0.3), "sign", 0, 1.22, 0.25);   // the TAXI sign on the roof
+  if (kind === "flyer" || kind === "taxi") {                               // wings and two jets at the back
     for (const sx of [-1, 1]) {
       const wing = new THREE.BoxGeometry(1.5, 0.07, 1.3);
       wing.translate(sx * 0.75, 0, 0);
@@ -218,6 +227,16 @@ function createBase(scene, world) {
     }
   }
 
+  // The taxi stands (see the taxis below). No buildings right around them.
+  base.places = [
+    { name: "Start", x: -20, z: -42 },
+    { name: "Boats (canal)", x: 30, z: -66 },
+    { name: "Bridge", x: 1225, z: 26 },
+    { name: "Top of the bridge", x: (C.bridge.x0 + C.bridge.x1) / 2, z: -9.5 },
+    { name: "Island & lighthouse", x: C.island.x - 170, z: 40 },
+    { name: "South sea edge", x: 3.5, z: -C.half + 10 },
+    { name: "Far city corner", x: -1036, z: -1036 }
+  ];
   // ---- The city's buildings ----
   // The pieces of land between the roads (and canals) where buildings go.
   const lines = [-half, ...C.roads, half], spans = [];
@@ -235,6 +254,7 @@ function createBase(scene, world) {
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const lx0 = x0 + (x1 - x0) * i / nx, lx1 = x0 + (x1 - x0) * (i + 1) / nx, lz0 = z0 + (z1 - z0) * j / nz, lz1 = z0 + (z1 - z0) * (j + 1) / nz;
       const w = (lx1 - lx0 - 3) * (0.75 + rand() * 0.25), d = (lz1 - lz0 - 3) * (0.75 + rand() * 0.25);
+      if (base.places.some((p) => p.x > lx0 - 8 && p.x < lx1 + 8 && p.z > lz0 - 8 && p.z < lz1 + 8)) continue;   // an open square for a taxi stand
       const x = (lx0 + lx1) / 2, z = (lz0 + lz1) / 2, far = Math.max(Math.abs(x), Math.abs(z)) / half;
       const h = (16 + rand() * 40) * (1.9 - far * 1.1) * (rand() < 0.12 ? 1.8 : 1), kind = rand() < 0.5 ? "glass" : "metal";
       const o = box(kind, x, top, z, w, h, d);
@@ -417,7 +437,7 @@ function createBase(scene, world) {
   const COLORS = [0xd8343a, 0x2a6ad8, 0xf0f2f4, 0x1a1c20, 0xf0b020, 0x2ab87a, 0x9a4ad8, 0xff7a2a, 0x5ad0e8, 0xc0c4c8];
   function newCar(color, x, z, yaw, kind = "car") {
     const model = makeHoverCar(color, kind);
-    const car = { kind, model, pos: new THREE.Vector3(x, kind === "boat" ? waterTop() : heightAt(x, z) + 0.6, z), yaw, speed: 0, roll: 0, pitch: 0, bob: rand() * 6, vx: 0, vz: 0 };
+    const car = { kind, flies: kind === "flyer" || kind === "taxi", model, pos: new THREE.Vector3(x, kind === "boat" ? waterTop() : heightAt(x, z) + 0.6, z), yaw, speed: 0, roll: 0, pitch: 0, bob: rand() * 6, vx: 0, vz: 0 };
     scene.add(model.root);
     return car;
   }
@@ -439,6 +459,18 @@ function createBase(scene, world) {
   for (let i = 0; i < 3; i++) base.cars.push(newCar(COLORS[i * 3], I.x - 150 + i * 4.4, 22, Math.PI / 2));
   // Flying cars you can fly: a row on the square, to your right.
   for (let i = 0; i < 4; i++) base.cars.push(newCar(COLORS[(i * 3 + 1) % COLORS.length], 16 + i * 5.5, -34, 0, "flyer"));
+  // Taxis: a taxi stand at each of these places. Get in a taxi and pick where to go: it flies you there.
+  base.taxis = [];
+  const postGeo = new THREE.CylinderGeometry(0.08, 0.1, 3.2, 8); postGeo.translate(0, 1.6, 0);
+  const boardGeo = new THREE.BoxGeometry(1.4, 0.5, 0.12); boardGeo.translate(0, 3.2, 0);
+  for (const p of base.places) {
+    const taxi = newCar(0xffc81a, p.x, p.z, -Math.PI / 2, "taxi");
+    base.cars.push(taxi); base.taxis.push(taxi);
+    const post = new THREE.Mesh(postGeo, mastMat), board = new THREE.Mesh(boardGeo, CAR_MATS.sign);   // a TAXI sign on a post
+    const y = heightAt(p.x - 3, p.z + 3.5);
+    post.position.set(p.x - 3, y, p.z + 3.5); board.position.copy(post.position);
+    scene.add(post, board);
+  }
   // Boats: in the canal near the start, at the edge of the city by the sea, and next to the island.
   const BOAT = [0xf0f2f4, 0xd8343a, 0x2a6ad8, 0xf0b020, 0x1a1c20, 0x2ab87a];
   [[20, -111, -Math.PI / 2], [34, -111, -Math.PI / 2], [48, -111, -Math.PI / 2], [20, -129, Math.PI / 2], [-30, 111, -Math.PI / 2], [-44, 111, -Math.PI / 2],
@@ -501,7 +533,7 @@ function createBase(scene, world) {
     }
     for (const c of base.cars) {
       if (c === driving) continue;
-      if (c.kind === "flyer") {                        // a flying car you got out of floats gently down to the ground
+      if (c.flies && !c.ride) {                        // a flying car you got out of floats gently down to the ground
         const floor = Math.max(heightAt(c.pos.x, c.pos.z), waterTop()) + 0.6;
         if (c.pos.y > floor) c.pos.y = Math.max(floor, c.pos.y - dt * 5);
         c.pitch *= 0.95; c.roll *= 0.95;
