@@ -601,8 +601,16 @@ function createGame(scene, camera, world, hooks) {
     }
   }
 
+  function hitsObstacle(p) {                             // is this point inside a boulder, crystal or building?
+    return world.obstacles.some((o) => p.y < o.top && (o.hx ? Math.abs(p.x - o.x) < o.hx && Math.abs(p.z - o.z) < o.hz : Math.hypot(o.x - p.x, o.z - p.z) < o.r * 0.9));
+  }
   function pushOut(pos, radius) {
     for (const o of world.obstacles) {
+      if (o.hx) {                                       // a box (the buildings in BASE)
+        const bx = pos.x - o.x, bz = pos.z - o.z, px = o.hx + radius - Math.abs(bx), pz = o.hz + radius - Math.abs(bz);
+        if (px > 0 && pz > 0 && pos.y < o.top) { if (px < pz) pos.x += Math.sign(bx) * px; else pos.z += Math.sign(bz) * pz; }
+        continue;
+      }
       const dx = pos.x - o.x, dz = pos.z - o.z, d = Math.hypot(dx, dz), min = o.r + radius;
       if (d < min && d > 0.0001 && pos.y < o.top) { pos.x = o.x + dx / d * min; pos.z = o.z + dz / d * min; }
     }
@@ -936,7 +944,7 @@ function createGame(scene, camera, world, hooks) {
       p.addScaledVector(rk.v, dt);
       burst(p.clone(), 2, 0xffb070, 1.2, 0.5);                       // smoke trail
       const touch = rk.life <= 0 || p.y < standAt(p.x, p.z) ||
-        world.obstacles.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r * 0.9 && p.y < o.top) ||
+        hitsObstacle(p) ||
         g.robots.some((r) => tmp.copy(r.pos).setY(r.pos.y + (r.def.centerY ?? 1.4)).distanceTo(p) < r.def.radius + 0.5);
       if (touch) blowUp(rk);
     }
@@ -1010,6 +1018,7 @@ function createGame(scene, camera, world, hooks) {
   const nearShip = () => !ship.broken && !player.inShip && Math.hypot(ship.pos.x - player.pos.x, ship.pos.z - player.pos.z) < SH.enterRange && Math.abs(ship.pos.y - player.pos.y) < 5;
   g.useShip = () => {
     if (g.state !== "playing" || player.health <= 0) return;
+    if (player.inCar || (!player.inShip && nearCar() && !nearShip())) { useCar(); return; }
     if (player.inShip) {                                // get out: you hop out beside the ship, and it lands by itself
       player.inShip = false;
       const right = new THREE.Vector3(Math.cos(ship.yaw), 0, -Math.sin(ship.yaw));
@@ -1031,6 +1040,70 @@ function createGame(scene, camera, world, hooks) {
       hooks.sound("shipEnter");
     }
   };
+  // ---- Space cars (in BASE): E to get in or out, W/S go and back, A/D steer, Shift boost ----
+  const base = world.base, cars = base ? base.cars : [];
+  const nearCar = () => !player.inCar && !player.inShip &&
+    cars.find((c) => Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) < 3.6 && Math.abs(c.pos.y - player.pos.y) < 3);
+  function useCar() {
+    const c = player.inCar;
+    if (c) {                                            // get out on the left side
+      player.inCar = null;
+      const left = new THREE.Vector3(-Math.cos(c.yaw), 0, Math.sin(c.yaw));
+      player.pos.copy(c.pos).addScaledVector(left, 2.4);
+      player.pos.y = standAt(player.pos.x, player.pos.z);
+      pushOut(player.pos, P.radius);
+      player.vel.set(0, 0, 0);
+      player.model.root.visible = true;
+      c.speed = 0; c.roll = c.pitch = 0;
+      hooks.sound("shipExit");
+    } else {
+      const car = nearCar();
+      if (!car) return;
+      player.inCar = car;
+      player.model.root.visible = false;
+      player.reloading = 0;
+      player.yaw = car.yaw; player.pitch = -0.18;
+      hooks.banner("SPACE CAR");
+      hooks.sound("shipEnter");
+    }
+  }
+  g.useCar = useCar;
+  function updateCar(dt) {
+    const c = player.inCar, k = g.input.keys;
+    const go = (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0), steer = (k.KeyA ? 1 : 0) - (k.KeyD ? 1 : 0), boost = k.ShiftLeft || k.ShiftRight;
+    const want = go > 0 ? (boost ? 48 : 30) : go < 0 ? -10 : 0, before = c.speed;
+    c.speed += (want - c.speed) * Math.min(1, dt * (go ? (Math.sign(want) !== Math.sign(c.speed) && c.speed ? 2.5 : 1.1) : 0.7));
+    c.yaw += steer * dt * 1.9 * Math.max(-1, Math.min(1, c.speed / 8));
+    const old = c.pos.clone();
+    c.pos.x -= Math.sin(c.yaw) * c.speed * dt;
+    c.pos.z -= Math.cos(c.yaw) * c.speed * dt;
+    pushOut(c.pos, 1.5);
+    for (const o of [...base.traffic, ...cars]) {              // bump into other cars
+      if (o === c) continue;
+      const dx = c.pos.x - o.pos.x, dz = c.pos.z - o.pos.z, d = Math.hypot(dx, dz);
+      if (d < 3.4 && d > 0.01) { c.pos.x = o.pos.x + dx / d * 3.4; c.pos.z = o.pos.z + dz / d * 3.4; }
+    }
+    const moved = Math.hypot(c.pos.x - old.x, c.pos.z - old.z), meant = Math.abs(c.speed * dt);
+    if (meant > 0.05 && moved < meant * 0.6) {                // crashed into something: slow right down
+      if (Math.abs(c.speed) > 15) { hooks.sound("land"); burst(c.pos.clone().setY(c.pos.y + 0.5), 12, 0xdfe8ff, 4, 1.5); }
+      c.speed *= 0.3;
+    }
+    const floor = Math.max(heightAt(c.pos.x, c.pos.z), waterTop()) + 0.6;   // it hovers over the road and over water
+    c.pos.y += (floor - c.pos.y) * Math.min(1, dt * 6);
+    c.roll += (-steer * Math.min(1, Math.abs(c.speed) / 30) * 0.22 - c.roll) * Math.min(1, dt * 5);
+    c.pitch += (Math.max(-0.08, Math.min(0.08, (c.speed - before) / dt * 0.004)) - c.pitch) * Math.min(1, dt * 4);
+    for (const gl of c.model.glows) gl.scale.setScalar(1 + Math.abs(c.speed) / 40);
+    // The camera swings back behind the car (unless you looked around in the last second).
+    if (g.time - (g.lastLook || -9) > 1) {
+      let d = c.yaw - player.yaw;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      player.yaw += d * Math.min(1, dt * 3);
+      player.pitch += (-0.18 - player.pitch) * Math.min(1, dt * 2);
+    }
+    player.pos.copy(c.pos);
+    world.follow(c.pos);
+    base.place(c, g.time);
+  }
   function updateShip(dt) {                            // flying, with you inside
     const k = g.input.keys;
     const f = (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0), s = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0), u = (k.Space ? 1 : 0) - (k.KeyC || k.ControlLeft ? 1 : 0);
@@ -1148,6 +1221,7 @@ function createGame(scene, camera, world, hooks) {
   // ---- Looking around and the camera ----
   g.look = (dx, dy) => {
     const s = C.sensitivity * (1 - player.aimT * 0.45);
+    if (dx || dy) g.lastLook = g.time;
     player.yaw -= dx * s;
     player.pitch = Math.max(-1.1, Math.min(0.95, player.pitch - dy * s));
   };
@@ -1188,13 +1262,13 @@ function createGame(scene, camera, world, hooks) {
       return;
     }
     player.aimT += ((g.input.aim && g.state === "playing" ? 1 : 0) - player.aimT) * Math.min(1, dt * 12);
-    const fly = player.inShip;
-    const dist = fly ? THREE.MathUtils.lerp(SH.camDistance, SH.aimDistance, player.aimT) : THREE.MathUtils.lerp(C.distance, C.aimDistance, player.aimT);
+    const fly = player.inShip, drive = player.inCar;
+    const dist = drive ? 8 : fly ? THREE.MathUtils.lerp(SH.camDistance, SH.aimDistance, player.aimT) : THREE.MathUtils.lerp(C.distance, C.aimDistance, player.aimT);
     camera.fov = THREE.MathUtils.lerp(C.fov, fly ? SH.aimFov : GUNS[g.gun().type].aimFov || C.aimFov, player.aimT) + (fly ? ship.throttle * 6 : 0);
     camera.updateProjectionMatrix();
     const cp = Math.cos(player.pitch), dir = tmp.set(-Math.sin(player.yaw) * cp, Math.sin(player.pitch), -Math.cos(player.yaw) * cp);
     const right = tmp2.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
-    const target = fly ? ship.pos.clone().add(new THREE.Vector3(0, 2.6, 0))
+    const target = drive ? drive.pos.clone().add(new THREE.Vector3(0, 2.0, 0)) : fly ? ship.pos.clone().add(new THREE.Vector3(0, 2.6, 0))
       : player.pos.clone().add(new THREE.Vector3(0, C.height - (player.dipS || 0) * 0.12, 0)).addScaledVector(right, C.side * (1 - player.aimT * 0.3));
     // The camera follows smoothly: sideways it stays locked on, up and down it eases (no jolts on steps and landings).
     if (!g.camPivot || g.camPivot.distanceTo(target) > 6) g.camPivot = target.clone();
@@ -1203,7 +1277,7 @@ function createGame(scene, camera, world, hooks) {
     cpv.y += (target.y - cpv.y) * Math.min(1, dt * (fly ? 20 : 12));
     const pivot = cpv.clone();
     const firstP = !fly && g.views.foot === 1 && g.state !== "over", cockpit = fly && g.views.ship === 1;
-    if (player.health > 0 && !fly) player.model.root.visible = !firstP;
+    if (player.health > 0 && !fly) player.model.root.visible = !firstP && !drive;
     if (!ship.broken) ship.model.root.visible = !cockpit;
     if (hooks.cockpit) hooks.cockpit(cockpit && g.state === "playing");
     if (firstP) {                                                    // from your own eyes
@@ -1216,6 +1290,15 @@ function createGame(scene, camera, world, hooks) {
       pivot.copy(seat);
       camera.position.copy(seat);
     } else camera.position.copy(pivot).addScaledVector(dir, fly && g.views.ship === 2 ? -dist * 2.2 : -dist);
+    if (base && !firstP && !cockpit) {                               // in BASE: never inside a building (the camera comes closer instead)
+      const from = pivot.clone(), step = camera.position.clone().sub(from).divideScalar(16);
+      for (let i = 1; i <= 16; i++) {
+        tmp2.copy(from).addScaledVector(step, i);
+        if (base.boxes.some((o) => tmp2.y < o.top + 0.5 && Math.abs(tmp2.x - o.x) < o.hx + 0.4 && Math.abs(tmp2.z - o.z) < o.hz + 0.4)) {
+          camera.position.copy(from).addScaledVector(step, i - 1); break;
+        }
+      }
+    }
     let floor = standAt(camera.position.x, camera.position.z) + 0.35;
     if (inWater(camera.position.x, camera.position.z)) floor = Math.max(floor, waterTop() + 0.4);   // never under the water
     if (camera.position.y < floor) camera.position.y = floor;
@@ -1227,6 +1310,7 @@ function createGame(scene, camera, world, hooks) {
   // ---- One step of time ----
   function updatePlayer(dt) {
     if (player.inShip) { updateShip(dt); hooks.prompt("flying"); return; }
+    if (player.inCar) { updateCar(dt); hooks.prompt("driving"); return; }
     const k = g.input.keys, f = (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0), s = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0);
     const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)), right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
     const wish = fwd.multiplyScalar(f).addScaledVector(right, s);
@@ -1244,6 +1328,10 @@ function createGame(scene, camera, world, hooks) {
     player.vel.y -= P.gravity * (PLANET.gravity || 1) * dt;          // low gravity on some planets: you jump higher
     player.pos.addScaledVector(player.vel, dt);
     pushOut(player.pos, P.radius);
+    if (base) for (const c of [...cars, ...base.traffic]) {        // you can't walk through the space cars
+      const dx = player.pos.x - c.pos.x, dz = player.pos.z - c.pos.z, d = Math.hypot(dx, dz), min = 1.5 + P.radius;
+      if (d < min && d > 0.001 && player.pos.y < c.pos.y + 1) { player.pos.x = c.pos.x + dx / d * min; player.pos.z = c.pos.z + dz / d * min; }
+    }
     const ground = standAt(player.pos.x, player.pos.z);
     if (player.pos.y <= ground || (player.onGround && player.vel.y <= 0 && player.pos.y - ground < 0.45)) {
       if (!player.onGround && player.vel.y < -12) hooks.sound("land");
@@ -1311,7 +1399,7 @@ function createGame(scene, camera, world, hooks) {
     if (g.input.fire && (gun.auto || !player.triggerUsed) && player.fireTimer <= 0 && slot.ammo > 0 && player.reloading <= 0) fire();
     // Guns on the ground nearby.
     const near = nearestGun();
-    hooks.prompt(near ? near.type : nearShip() ? "ship" : null);
+    hooks.prompt(near ? near.type : nearShip() ? "ship" : nearCar() ? "car" : null);
     // Pickups.
     for (const d of [...g.drops]) {
       if (d.m.position.distanceTo(tmp.copy(player.pos).setY(player.pos.y + 0.8)) < 1.7) {
@@ -1332,6 +1420,7 @@ function createGame(scene, camera, world, hooks) {
     hooks.levelComplete();
   }
   function updateWaves(dt) {
+    if (PLANET.peaceful) return;                           // BASE: no robots, ever
     if (g.wave >= CFG.waves.levelEnd && !g.robots.length && g.toSpawn === 0) { winLevel(); return; }   // there is no wave 11
     if (g.robots.length || g.toSpawn > 0) {
       if (g.toSpawn > 0 && (g.spawnTimer -= dt) <= 0) {        // the robots of a wave arrive one after another
@@ -1405,7 +1494,7 @@ function createGame(scene, camera, world, hooks) {
       let gone = b.life <= 0, hit = false;
       if (player.inShip && p.distanceTo(ship.pos) < SH.radius + b.radius - 0.55) { hurtShip(b.damage); gone = hit = true; }
       else if (!player.inShip && player.health > 0 && Math.hypot(p.x - body.x, p.y - hitY, p.z - body.z) < b.radius) { hurtPlayer(b.damage); gone = hit = true; }
-      else if (p.y < standAt(p.x, p.z) || world.obstacles.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r * 0.9 && p.y < o.top)) gone = true;
+      else if (p.y < standAt(p.x, p.z) || hitsObstacle(p)) gone = true;
       if (gone && b.ice) { burst(p.clone(), 25, 0xcff2ff, 5, 2); hooks.sound("iceCrack", p); }
       else if (gone && b.leaves) { burst(p.clone(), 30, 0x4f9a2c, 5, 3); burst(p.clone(), 12, 0x7a5a3a, 4, 2); hooks.sound("treeCrash", p); }
       else if (gone && b.splash) {              // splashes: hurts you if you are close, even if it missed
@@ -1453,6 +1542,7 @@ function createGame(scene, camera, world, hooks) {
 
   g.update = (dt) => {
     g.time += dt;
+    if (base && g.state !== "paused") base.update(dt, player.pos, player.inCar);
     if (g.state === "playing") {
       updatePlayer(dt);
       if (!player.inShip) updateEmptyShip(dt);
@@ -1475,7 +1565,7 @@ function createGame(scene, camera, world, hooks) {
       setRangerGun(player.model, player.slots[0].type);
     }
     g.state = "playing";
-    hooks.banner("GET READY");
+    hooks.banner(PLANET.peaceful ? "WELCOME TO " + PLANET.name.toUpperCase() : "GET READY");
   };
   g.setSkin = (id) => setRangerSkin(player.model, id);
   // Your bought ship and upgrades change the stats (from the normal ones, kept here).

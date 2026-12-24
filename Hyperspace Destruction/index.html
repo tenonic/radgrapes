@@ -32,6 +32,8 @@
 
   /* Shop (on the right; your ranger shows on the left) */
   .row { display: flex; gap: 12px; justify-content: center; }
+  button.basebtn { color: #fff; background: linear-gradient(180deg, #9aa4b0, #4a525c); box-shadow: 0 5px 0 #2a3038, 0 0 24px rgba(180,200,220,0.45); }
+  button.basebtn.on { outline: 3px solid #5fe8ff; }
   button.spacebtn { color: #fff; background: linear-gradient(180deg, #4a7dff, #1a2a9a); box-shadow: 0 5px 0 #0e165a, 0 0 24px rgba(80,130,255,0.55); }
   button.upbtn { font-size: 18px; padding: 10px 30px; color: #fff; background: linear-gradient(180deg, #3affb0, #10a870); box-shadow: 0 4px 0 #0a6a46, 0 0 20px rgba(60,255,170,0.45); }
   .shoptitle.up { color: #5affc0; text-shadow: 0 0 16px rgba(60,255,170,0.6); font-size: 38px; }
@@ -118,10 +120,10 @@
   #bossFill { height: 100%; width: 100%; background: linear-gradient(180deg, #ff8a5a, #d11a0a); box-shadow: 0 0 12px #ff3a1a; transition: width 0.15s; }
   #prompt { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); font-size: 20px; font-weight: 800; background: rgba(0,0,0,0.55);
             padding: 8px 18px; border-radius: 8px; text-shadow: 0 1px 2px #000; }
-  #hud.flying #prompt { top: auto; bottom: 22px; font-size: 14px; padding: 6px 14px; opacity: 0.85; }
+  #hud.flying #prompt, #hud.driving #prompt { top: auto; bottom: 22px; font-size: 14px; padding: 6px 14px; opacity: 0.85; }
   #prompt b { display: inline-block; background: #fff; color: #111; border-radius: 4px; padding: 0 8px; margin-right: 6px; text-shadow: none; }
   #shipFill { background: linear-gradient(180deg, #ffd27a, #ff8a1a); box-shadow: 0 0 12px #ff8a1a; }
-  .shipbar, #hud.flying #slots { display: none; }
+  .shipbar, #hud.flying #slots, #hud.driving #slots, #hud.driving #ammo, #hud.driving #cross { display: none; }
   #hud.flying .shipbar { display: block; }
   #ammo { position: absolute; right: 30px; bottom: 30px; font-size: 34px; font-weight: 900; text-shadow: 0 2px 4px #000; }
   #ammo.low { color: #ff8a5a; }
@@ -182,7 +184,7 @@
   <div class="sub">You are exploring exoplanets, and robots and aliens are coming at you in waves!</div>
   <div class="maplabel">CHOOSE A PLANET</div>
   <div id="maps"></div>
-  <div class="row"><button id="playBtn">PLAY</button><button id="spaceBtn" class="spacebtn">SPACE MODE</button></div>
+  <div class="row"><button id="playBtn">PLAY</button><button id="spaceBtn" class="spacebtn">SPACE MODE</button><button id="baseBtn" class="basebtn">BASE</button></div>
   <div class="keys">
     <b>W A S D</b><span>move</span>
     <b>Shift</b><span>sprint</span>
@@ -193,7 +195,7 @@
     <b>R</b><span>reload</span>
     <b>P</b><span>pick up a gun</span>
     <b>1 2 3 / wheel</b><span>switch guns</span>
-    <b>E</b><span>get in / out of the spaceship</span>
+    <b>E</b><span>get in / out of the spaceship (or a space car in BASE)</span>
     <b>Esc</b><span>pause</span>
   </div>
   <div class="row"><button id="shopBtn" class="shopbtn">SHOP</button><button id="upBtn" class="upbtn">UPGRADE ZONE</button></div>
@@ -241,6 +243,7 @@
 <script src="src/world.js"></script>
 <script src="src/realism.js"></script>
 <script src="src/characters.js"></script>
+<script src="src/base.js"></script>
 <script src="src/boom.js"></script>
 <script src="src/post.js"></script>
 <script src="src/planet-enemies.js"></script>

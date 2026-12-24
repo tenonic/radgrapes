@@ -39,6 +39,7 @@ gl_Position = projectionMatrix * mvPosition;`;
   setPlanet(pickedMap);
   const world = createWorld(scene, renderer);
   const real = addRealism(scene, renderer, world);                  // grass, clouds, rippling water, detailed ground (realism.js)
+  if (PLANET.metal) world.base = createBase(scene, world);         // BASE: the metal city and its space cars (base.js)
 
   const $ = (id) => document.getElementById(id);
 
@@ -88,8 +89,11 @@ gl_Position = projectionMatrix * mvPosition;`;
       promptShown = type;
       const el = $("prompt");
       hud.classList.toggle("flying", type === "flying");
+      hud.classList.toggle("driving", type === "driving");
       if (!type) { el.classList.add("hidden"); return; }
       if (type === "ship") el.innerHTML = "<b>E</b> fly the spaceship";
+      else if (type === "car") el.innerHTML = "<b>E</b> drive the space car";
+      else if (type === "driving") el.innerHTML = "<b>W</b> go &nbsp; <b>S</b> back &nbsp; <b>A D</b> steer &nbsp; <b>Shift</b> boost &nbsp; <b>E</b> get out";
       else if (type === "flying") el.innerHTML = "<b>E</b> get out &nbsp; <b>Space</b> up &nbsp; <b>C</b> down &nbsp; <b>Shift</b> boost";
       else el.innerHTML = "<b>P</b> pick up <span style='color:" + hex(CFG.guns[type].color) + "'>" + CFG.guns[type].name + "</span>";
       el.classList.remove("hidden");
@@ -105,7 +109,7 @@ gl_Position = projectionMatrix * mvPosition;`;
     levelComplete() {
       Sound.play("win");
       game.input.keys = {}; game.input.fire = game.input.aim = false;   // you stop moving and shooting
-      const ids = Object.keys(CFG.maps), next = ids[(ids.indexOf(pickedMap) + 1) % ids.length];
+      const ids = Object.keys(CFG.maps).filter((id) => !CFG.maps[id].hidden), next = ids[(ids.indexOf(pickedMap) + 1) % ids.length];
       if (!save.done.includes(pickedMap)) save.done.push(pickedMap);
       const bonus = CFG.coins.level;
       save.coins += bonus; runCoins += bonus; store();
@@ -156,10 +160,16 @@ gl_Position = projectionMatrix * mvPosition;`;
   }
   $("playBtn").onclick = play;
   $("spaceBtn").onclick = () => goToPage("space.html", save);        // Space Mode is its own page (your save goes along)
+  $("baseBtn").classList.toggle("on", !!PLANET.metal);
+  $("baseBtn").onclick = () => {                                    // BASE: the metal city (built when the page loads)
+    if (PLANET.metal) { play(); return; }
+    save.map = "base";
+    goToPage("index.html", save, "land");
+  };
   if (location.hash === "#land") {                                  // you landed here from Space Mode: start right away
     history.replaceState(null, "", location.pathname);
     play();
-    hooks.banner("LANDED ON " + PLANET.name.toUpperCase());
+    hooks.banner((PLANET.peaceful ? "WELCOME TO " : "LANDED ON ") + PLANET.name.toUpperCase());
   }
   $("resumeBtn").onclick = play;
   $("againBtn").onclick = () => location.reload();
@@ -315,7 +325,7 @@ gl_Position = projectionMatrix * mvPosition;`;
   $("shopBtn").onclick = () => { Sound.start(); openShop(menu); };
 
   // ---- Picking a planet in the main menu (the page reloads to build it) ----
-  $("maps").innerHTML = Object.entries(CFG.maps).map(([id, m]) =>
+  $("maps").innerHTML = Object.entries(CFG.maps).filter(([, m]) => !m.hidden).map(([id, m]) =>
     `<button class="map${id === pickedMap ? " on" : ""}" data-id="${id}"><b>${m.name}${save.done.includes(id) ? " ✓" : ""}</b><small>${m.about}</small></button>`).join("");
   $("maps").addEventListener("click", (e) => {
     const b = e.target.closest(".map");
@@ -404,7 +414,7 @@ gl_Position = projectionMatrix * mvPosition;`;
     const slot = game.gun(), gun = CFG.guns[slot.type];
     $("shipFill").style.width = Math.max(0, game.ship.health / CFG.ship.health * 100) + "%";
     $("shipNum").textContent = Math.max(0, Math.ceil(game.ship.health));
-    Sound.engine(p.inShip && game.state === "playing" ? 0.25 + game.ship.throttle * 0.6 : 0);
+    Sound.engine(game.state !== "playing" ? 0 : p.inShip ? 0.25 + game.ship.throttle * 0.6 : p.inCar ? 0.12 + Math.min(1, Math.abs(p.inCar.speed) / 48) * 0.5 : 0);
     if (p.inShip) { $("ammo").textContent = "SHIP LASERS"; $("ammo").className = ""; return finishHud(dt); }
     $("ammo").textContent = p.reloading > 0 ? "RELOADING" : slot.ammo + " / " + gun.magazine;
     $("ammo").className = p.reloading > 0 || slot.ammo <= Math.ceil(gun.magazine / 5) ? "low" : "";
@@ -420,8 +430,8 @@ gl_Position = projectionMatrix * mvPosition;`;
   }
   function finishHud(dt) {
     const p = game.player;
-    $("wave").textContent = "WAVE " + Math.max(1, game.wave);
-    $("left").textContent = PLANET.enemyWord + " LEFT: " + (game.robots.length + (game.toSpawn || 0));
+    $("wave").textContent = PLANET.peaceful ? PLANET.name.toUpperCase() : "WAVE " + Math.max(1, game.wave);
+    $("left").textContent = PLANET.peaceful ? "NO ROBOTS HERE" : PLANET.enemyWord + " LEFT: " + (game.robots.length + (game.toSpawn || 0));
     $("score").textContent = "SCORE " + game.score;
     const boss = game.robots.find((r) => r.isBoss);
     $("coins").textContent = "COINS " + save.coins;

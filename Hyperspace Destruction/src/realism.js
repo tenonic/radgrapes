@@ -34,7 +34,7 @@ function addRealism(scene, renderer, world) {
   // ---- 1. The ground ----
   const gm = world.ground.material;
   const PG = 8, grain = (u, v) => fbm(u * PG, v * PG, 6, PG) * 0.7 + hash2(Math.floor(u * 512), Math.floor(v * 512)) * 0.3;
-  gm.normalMap = normalTexture(512, grain, 2.2, 110);
+  gm.normalMap = P.metal ? normalTexture(512, (u, v) => metalPanel(u, v)[0], 6, 110) : normalTexture(512, grain, 2.2, 110);   // (BASE: grooves and rivets in the metal plates)
   gm.normalScale.set(1, 1);
   gm.bumpMap = null;
   const macro = noiseTexture(256, (u, v) => { const n = fbm(u * 6, v * 6, 5, 6) * 255; return [n, n, n]; }, 1);
@@ -52,9 +52,9 @@ function addRealism(scene, renderer, world) {
         // big soft patches (lighter and darker), so the ground never looks like a repeating pattern
         float macroN = texture2D(uMacro, vWP.xz * 0.0021).r * 0.6 + texture2D(uMacro, vWP.xz * 0.011).r * 0.4;
         diffuseColor.rgb *= 0.72 + macroN * 0.56;
-        diffuseColor.rgb *= mix(vec3(1.0), texture2D(map, vWP.xz * 0.019).rgb * 1.35, 0.4);
+        ${P.metal ? "" : "diffuseColor.rgb *= mix(vec3(1.0), texture2D(map, vWP.xz * 0.019).rgb * 1.35, 0.4);"}
         // stony rock on the slopes
-        float rockK = smoothstep(0.16, 0.4, 1.0 - vWN.y);
+        float rockK = ${P.metal ? "0.0" : "smoothstep(0.16, 0.4, 1.0 - vWN.y)"};
         vec3 bw = abs(vWN); bw /= (bw.x + bw.y + bw.z);
         vec3 rk = texture2D(uRock, vWP.zy * 0.09).rgb * bw.x + texture2D(uRock, vWP.xz * 0.09).rgb * bw.y + texture2D(uRock, vWP.xy * 0.09).rgb * bw.z;
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * rk * 2.1, rockK);`);
@@ -141,7 +141,7 @@ function addRealism(scene, renderer, world) {
   pg.computeVertexNormals();
   const pebbleMat = new THREE.MeshStandardMaterial({ color: lin(P.rockColor).multiplyScalar(0.55), roughness: 0.9, flatShading: true });
   pebbleMat.userData.frag = "diffuseColor.rgb *= 0.65 + vR * 0.7;";
-  field({ geo: pg, count: grassy ? 2500 : 7000, size: 56, material: pebbleMat, normal: "", place: `
+  if (!P.metal) field({ geo: pg, count: grassy ? 2500 : 7000, size: 56, material: pebbleMat, normal: "", place: `
     vH = 1.0; vR = aOff.w;
     float sc = (0.03 + pow(aOff.w, 3.0) * 0.22) * keep;
     vec3 p = position * sc;

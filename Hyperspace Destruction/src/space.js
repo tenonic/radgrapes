@@ -207,6 +207,7 @@
     const airless = (M.gravity || 1) < 1;                           // moons have no air
     // Land, rock and seas (or lava, acid, ice), plus a height map so mountains catch the sunlight.
     // A small map is made now; a big sharp one is painted in the background later (see sharpenPlanets).
+    const TWm = 2048, THm = 1024;                                     // (the lights' grid, the same on small and big pictures)
     const paint = (u, v, out) => {
       const polar = Math.pow(Math.abs(v - 0.5) * 2, 6);
       const n = fbm(u * 8 + o, v * 4 + o, 7, 8), m = fbm(u * 24, v * 12 + o, 4, 24);
@@ -217,7 +218,15 @@
         c = sand.map((q, j) => (q * (1 - k) + rock[j] * k) * (0.75 + m * 0.5));
         h = Math.min(255, Math.max(0, (n - sea) * 600 + m * 60));
       }
-      if (!airless && M.lakeType !== "lava") c = c.map((q) => q + (235 - q) * polar);       // ice caps at the poles
+      if (M.metal && !(lake && n < sea * 0.75)) {                    // BASE: a planet covered in metal city, with a few seas
+        const gu = u * 180, gv = v * 90, fu = gu - Math.floor(gu), fv = gv - Math.floor(gv);
+        const street = Math.min(fu, fv, 1 - fu, 1 - fv) < 0.08, block = hash2(Math.floor(gu), Math.floor(gv), 180);
+        const g = street ? 70 : 120 + block * 90 + m * 30;
+        c = [g * 0.94, g * 0.97, g * 1.02];
+        if (street && hash2(Math.floor(u * TWm), Math.floor(v * THm)) > 0.9) c = [255, 230, 170];   // city lights along the streets
+        h = street ? 0 : 40 + block * 120;
+      } else if (M.metal) { c = lake.map((q) => q * (0.85 + m * 0.3)); h = 0; }
+      if (!airless && M.lakeType !== "lava" && !M.metal) c = c.map((q) => q + (235 - q) * polar);       // ice caps at the poles
       out[0] = c[0]; out[1] = c[1]; out[2] = c[2]; out[3] = h;
     };
     const maps = planetMaps(512, 256);

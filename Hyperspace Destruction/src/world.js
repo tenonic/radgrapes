@@ -28,7 +28,33 @@ function setPlanet(id) { PLANET = CFG.maps[id] || CFG.maps.kessara; }
 
 // How high the ground is at a spot. Flat-ish in the middle, hills around, mountains at the edge.
 // On a planet with a frozen lake, you walk on the ice over the low places.
+// BASE (the metal city): its layout. Roads every 80 m both ways, canals of sea water between them,
+// and the open sea all around the city.
+const CITY = { half: 320, roads: [-240, -160, -80, 0, 80, 160, 240], roadW: 14, canals: [-120, 120], canalW: 24, top: 2 };
+function cityHeight(x, z) {
+  const C = CITY, m = Math.max(Math.abs(x), Math.abs(z));
+  if (m > C.half) return C.top - Math.min(1, (m - C.half) / 3) * 42;                 // the city's edge, then the deep sea
+  const road = C.roads.some((r) => Math.abs(x - r) < C.roadW / 2 + 1 || Math.abs(z - r) < C.roadW / 2 + 1);
+  let cd = Infinity;
+  for (const c of C.canals) cd = Math.min(cd, Math.abs(x - c), Math.abs(z - c));
+  if (cd < C.canalW / 2 && !road) return C.top - Math.min(1, (C.canalW / 2 - cd) / 2.5) * 10;   // a canal (roads cross on bridges)
+  return C.top;
+}
+// A metal floor plate pattern (u, v from 0 to 1, repeating): 2 x 2 plates with grooves between them and rivets.
+// Returns [height 0..1, shade 0..1].
+function metalPanel(u, v) {
+  const N = 2, pu = u * N, pv = v * N, cu = pu - Math.floor(pu), cv = pv - Math.floor(pv);
+  const edge = Math.min(cu, cv, 1 - cu, 1 - cv);
+  let h = smooth(0.004, 0.02, edge);                                   // the groove between plates
+  const ru = Math.min(cu, 1 - cu), rv = Math.min(cv, 1 - cv);
+  if (Math.hypot(ru - 0.05, rv - 0.05) < 0.014) h = 1.25;              // rivets in the corners
+  const plate = hash2(Math.floor(pu), Math.floor(pv), N);
+  const brushed = noise2(u * 3, v * 400, 0) * 0.5 + noise2(u * 300, v * 2, 0) * 0.15;
+  const shade = 0.78 + plate * 0.18 + brushed * 0.14 + fbm(u * 8, v * 8, 4, 8) * 0.1 - (1 - h) * 0.35;
+  return [h, shade];
+}
 function heightAt(x, z) {
+  if (PLANET.metal) return cityHeight(x, z);
   const P = PLANET, o = P.offset, d = Math.hypot(x, z);
   let h = (fbm(x * 0.0045 + o, z * 0.0045 + o, 5) - 0.45) * P.hills;
   h += (1 - Math.abs(noise2(x * 0.012 + o, z * 0.012) * 2 - 1)) * P.ridges;   // sharp ridges
@@ -181,7 +207,12 @@ function createWorld(scene, renderer) {
   }
   geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   const tex = groundTextures(P.grain);
-  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.color, bumpMap: tex.bump, bumpScale: 0.02, roughness: 0.97, metalness: 0, envMapIntensity: 0.4 }));
+  if (P.metal) {                                       // BASE: metal floor plates
+    tex.color = noiseTexture(512, (u, v) => { const c = 120 + metalPanel(u, v)[1] * 110; return [c * P.grain[0], c * P.grain[1], c * P.grain[2]]; }, 110);
+    tex.color.encoding = THREE.sRGBEncoding;
+  }
+  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.color, bumpMap: tex.bump, bumpScale: 0.02,
+    roughness: P.metal ? 0.42 : 0.97, metalness: P.metal ? 0.6 : 0, envMapIntensity: P.metal ? 1.0 : 0.4 }));
   ground.receiveShadow = true;
   scene.add(ground);
   world.ground = ground;
@@ -202,7 +233,7 @@ function createWorld(scene, renderer) {
     shapes.push(g);
   }
   const free = (x, z, r) => Math.hypot(x, z) > 14 && world.obstacles.every((o) => Math.hypot(o.x - x, o.z - z) > o.r + r + 1);
-  for (let i = 0, tries = 0; i < W.rocks && tries < W.rocks * 8; tries++) {
+  for (let i = 0, tries = 0, nRocks = P.rocks ?? W.rocks; i < nRocks && tries < nRocks * 8; tries++) {
     const x = (rand() - 0.5) * W.edge * 2, z = (rand() - 0.5) * W.edge * 2;
     const big = rand() < 0.12, s = big ? 4 + rand() * 6 : 0.6 + rand() * 2.4;
     if (Math.hypot(x, z) > W.edge || !free(x, z, s)) continue;
@@ -288,7 +319,7 @@ function createWorld(scene, renderer) {
   // A lake over the low places: shiny ice you can walk on, shallow water or acid you wade through,
   // or glowing lava (it burns!).
   if (P.lake != null) {
-    const type = P.lakeType || "ice", plane = new THREE.PlaneGeometry(W.size, W.size);
+    const type = P.lakeType || "ice", plane = new THREE.PlaneGeometry(W.size, W.size, 120, 120);   // (many pieces, so it curves with the round planet)
     let mat, y = P.lake + 0.02;
     if (type === "deep") { y = P.water; mat = new THREE.MeshStandardMaterial({ color: 0x0a3a6a, roughness: 0.15, metalness: 0, transparent: true, opacity: 0.88, envMapIntensity: 0.35 }); }
     else if (type === "ice") mat = new THREE.MeshStandardMaterial({ color: 0x9cc8e8, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.92 });

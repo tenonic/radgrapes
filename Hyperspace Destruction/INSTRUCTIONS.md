@@ -66,3 +66,4 @@ Instructions for the game, recorded in the order they were given.
 - Make it 100x more realistic: real bumps and big color patches on the ground (no repeating pattern), stony rock on slopes, thick grass that sways in the wind on green planets, small stones everywhere, clouds lit by the sun, and water with moving ripples that reflects the sky.
 - Remove the switch-view button again (the V key still switches views while playing).
 - Remove the V key view switching too: the camera is always over your shoulder (and behind the ship when flying).
+- Add a BASE button in the main game (next to SPACE MODE). BASE is a huge metal world, a bit like Ocr-685: a metal city on the sea with sunlight, water (canals and the open sea), metal roads with bridges, tall towers, and space cars (hover cars) you can drive on the roads (E to get in or out, W/S go and back, A/D steer, Shift boost). There are no robots at BASE. BASE is also a planet in Space Mode that you can fly to and land on.
