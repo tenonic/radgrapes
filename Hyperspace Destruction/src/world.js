@@ -24,15 +24,27 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 
 // The planet being played (picked in the main menu).
 let PLANET = CFG.maps.kessara;
-function setPlanet(id) { PLANET = CFG.maps[id] || CFG.maps.kessara; }
+function setPlanet(id) {
+  PLANET = CFG.maps[id] || CFG.maps.kessara;
+  if (PLANET.world) Object.assign(CFG.world, PLANET.world);           // (BASE is a much bigger world)
+}
 
 // How high the ground is at a spot. Flat-ish in the middle, hills around, mountains at the edge.
 // On a planet with a frozen lake, you walk on the ice over the low places.
 // BASE (the metal city): its layout. Roads every 80 m both ways, canals of sea water between them,
-// and the open sea all around the city.
-const CITY = { half: 320, roads: [-240, -160, -80, 0, 80, 160, 240], roadW: 14, canals: [-120, 120], canalW: 24, top: 2 };
+// and the open sea all around the city. A huge bridge goes east from the city, over the sea, to an island.
+const CITY = { half: 1240, roads: [], roadW: 14, canals: [-920, -520, -120, 120, 520, 920], canalW: 24, top: 2,
+  bridge: { x0: 1240, x1: 2460, width: 26, rise: 26 }, island: { x: 2660, z: 0, half: 200 } };
+for (let r = -1200; r <= 1200; r += 80) CITY.roads.push(r);
+// The bridge's road height: it rises in a long gentle arch over the sea and comes back down.
+function bridgeY(x) {
+  const B = CITY.bridge, t = Math.min(1, Math.max(0, (x - B.x0) / (B.x1 - B.x0)));
+  return CITY.top + Math.sin(Math.PI * t) * B.rise;
+}
 function cityHeight(x, z) {
-  const C = CITY, m = Math.max(Math.abs(x), Math.abs(z));
+  const C = CITY, B = C.bridge, I = C.island, m = Math.max(Math.abs(x), Math.abs(z));
+  if (x > B.x0 && x < B.x1 && Math.abs(z) < B.width / 2) return bridgeY(x);                  // on the bridge
+  if (Math.abs(x - I.x) < I.half && Math.abs(z - I.z) < I.half) return C.top;              // the island at the end of the bridge
   if (m > C.half) return C.top - Math.min(1, (m - C.half) / 3) * 42;                 // the city's edge, then the deep sea
   const road = C.roads.some((r) => Math.abs(x - r) < C.roadW / 2 + 1 || Math.abs(z - r) < C.roadW / 2 + 1);
   let cd = Infinity;
@@ -144,6 +156,8 @@ function createWorld(scene, renderer) {
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1800, 32, 16), skyMat);
   scene.add(sky);
+  const skyThings = new THREE.Group();                 // the sky, planet and moons move with you (they are very far away)
+  scene.add(skyThings);
 
   // A ringed planet and two moons hanging in the sky.
   const bands = noiseTexture(1024, (u, v) => { const n = noise2(0, v * 18) * 0.6 + noise2(u * 6, v * 60, 6) * 0.15; const B = P.giant.bands, S = P.giant.shade; return [B[0] + n * S[0], B[1] + n * S[1], B[2] + n * S[2]]; }, 1);
@@ -152,7 +166,7 @@ function createWorld(scene, renderer) {
   giant.position.set(700, 520, -1100);
   giant.rotation.z = 0.35;
   giant.scale.setScalar(P.giant.size || 1);
-  scene.add(giant);
+  skyThings.add(giant);
   const ringTex = noiseTexture(1024, (u) => { const n = noise2(u * 40, 0) * 0.7 + 0.3; return [210 * n, 180 * n, 150 * n]; }, 1);
   const ring = new THREE.Mesh(new THREE.RingGeometry(220, 360, 256, 1), new THREE.MeshBasicMaterial({ map: ringTex, side: THREE.DoubleSide, transparent: true, opacity: 0.55, fog: false }));
   // Map the ring texture across the ring's width.
@@ -161,11 +175,11 @@ function createWorld(scene, renderer) {
   ring.position.copy(giant.position);
   ring.rotation.set(-1.25, 0.2, 0.35);
   ring.scale.setScalar(P.giant.size || 1);
-  if (P.giant.ring) scene.add(ring);
+  if (P.giant.ring) skyThings.add(ring);
   for (const [x, y, z, r, c] of P.moons) {
     const moon = new THREE.Mesh(new THREE.SphereGeometry(r, 96, 48), new THREE.MeshStandardMaterial({ color: c, roughness: 1, fog: false }));
     moon.position.set(x, y, z);
-    scene.add(moon);
+    skyThings.add(moon);
   }
 
   // Light: warm low sun with soft shadows, plus light from the sky.
@@ -191,7 +205,9 @@ function createWorld(scene, renderer) {
   scene.environment = pmrem.fromScene(skyScene, 0.04).texture;
 
   // The ground. Its color: red sand on flat parts, dark rock on slopes, darker in the low places.
-  const geo = new THREE.PlaneGeometry(W.size, W.size, W.segments, W.segments);
+  const GS = P.metal ? CITY.half * 2 + 16 : W.size, GN = P.metal ? Math.round(GS / 4) : W.segments;   // (BASE: the ground covers the city in 4 m pieces)
+  world.groundRepeat = GS / (900 / 110);                                  // (the ground's pattern is always the same size)
+  const geo = new THREE.PlaneGeometry(GS, GS, GN, GN);
   geo.rotateX(-Math.PI / 2);
   const gp = geo.attributes.position;
   for (let i = 0; i < gp.count; i++) gp.setY(i, heightAt(gp.getX(i), gp.getZ(i)));
@@ -208,7 +224,7 @@ function createWorld(scene, renderer) {
   geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   const tex = groundTextures(P.grain);
   if (P.metal) {                                       // BASE: metal floor plates
-    tex.color = noiseTexture(512, (u, v) => { const c = 120 + metalPanel(u, v)[1] * 110; return [c * P.grain[0], c * P.grain[1], c * P.grain[2]]; }, 110);
+    tex.color = noiseTexture(512, (u, v) => { const c = 120 + metalPanel(u, v)[1] * 110; return [c * P.grain[0], c * P.grain[1], c * P.grain[2]]; }, world.groundRepeat);
     tex.color.encoding = THREE.sRGBEncoding;
   }
   const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.color, bumpMap: tex.bump, bumpScale: 0.02,
@@ -319,7 +335,7 @@ function createWorld(scene, renderer) {
   // A lake over the low places: shiny ice you can walk on, shallow water or acid you wade through,
   // or glowing lava (it burns!).
   if (P.lake != null) {
-    const type = P.lakeType || "ice", plane = new THREE.PlaneGeometry(W.size, W.size, 120, 120);   // (many pieces, so it curves with the round planet)
+    const type = P.lakeType || "ice", plane = new THREE.PlaneGeometry(W.size, W.size, Math.max(120, Math.ceil(W.size / 20)), Math.max(120, Math.ceil(W.size / 20)));   // (many pieces, so it curves with the round planet)
     let mat, y = P.lake + 0.02;
     if (type === "deep") { y = P.water; mat = new THREE.MeshStandardMaterial({ color: 0x0a3a6a, roughness: 0.15, metalness: 0, transparent: true, opacity: 0.88, envMapIntensity: 0.35 }); }
     else if (type === "ice") mat = new THREE.MeshStandardMaterial({ color: 0x9cc8e8, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.92 });
@@ -391,6 +407,7 @@ function createWorld(scene, renderer) {
   let t = 0;
   world.tick = (dt, cam) => {
     t += dt;
+    sky.position.copy(cam); skyThings.position.copy(cam);
     if (world.auroraMat) world.auroraMat.uniforms.time.value = t;
     if (P.lightning) {                  // storms: lightning flashes now and then, then thunder
       world.flash = Math.max(0, (world.flash || 0) - dt * 4);

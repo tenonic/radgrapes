@@ -34,7 +34,7 @@ function addRealism(scene, renderer, world) {
   // ---- 1. The ground ----
   const gm = world.ground.material;
   const PG = 8, grain = (u, v) => fbm(u * PG, v * PG, 6, PG) * 0.7 + hash2(Math.floor(u * 512), Math.floor(v * 512)) * 0.3;
-  gm.normalMap = P.metal ? normalTexture(512, (u, v) => metalPanel(u, v)[0], 6, 110) : normalTexture(512, grain, 2.2, 110);   // (BASE: grooves and rivets in the metal plates)
+  gm.normalMap = P.metal ? normalTexture(512, (u, v) => metalPanel(u, v)[0], 6, world.groundRepeat) : normalTexture(512, grain, 2.2, world.groundRepeat);   // (BASE: grooves and rivets in the metal plates)
   gm.normalScale.set(1, 1);
   gm.bumpMap = null;
   const macro = noiseTexture(256, (u, v) => { const n = fbm(u * 6, v * 6, 5, 6) * 255; return [n, n, n]; }, 1);
@@ -188,10 +188,11 @@ function addRealism(scene, renderer, world) {
   if (world.lake && (world.lakeType === "water" || world.lakeType === "deep" || world.lakeType === "acid")) {
     const m = world.lake.material, TAU = Math.PI * 2;
     const waves = (u, v) => Math.sin(u * TAU * 3 + Math.sin(v * TAU * 2) * 1.5) * 0.3 + Math.sin(v * TAU * 5 + u * TAU * 2) * 0.2 + fbm(u * 16, v * 16, 4, 16) * 0.9;
-    m.normalMap = normalTexture(512, waves, 3.2, 70);
+    m.normalMap = normalTexture(512, waves, 3.2, 70 * W.size / 900);   // (the ripples stay the same size in a bigger world)
     m.normalScale.set(0.45, 0.45);
     m.roughness = 0.03; m.metalness = 0; m.envMapIntensity = 1.1;
-    m.opacity = world.lakeType === "deep" ? 0.93 : 0.86;
+    m.opacity = world.lakeType === "deep" ? 1 : 0.86;
+    if (world.lakeType === "deep") m.transparent = false;      // (deep seas are solid: things far beyond the horizon must not show through)
     m.needsUpdate = true;
     updates.push(() => m.normalMap.offset.set(time * 0.006, time * 0.0035));
   }

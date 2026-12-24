@@ -149,9 +149,10 @@ const CFG = {
     base: {
       name: "Base", about: "A huge metal city on the sea, with roads and space cars",
       metal: true, peaceful: true, hidden: true,
+      world: { size: 6400, edge: 2900 },                // a much bigger world: the city is about 2.5 km across, and the bridge and island go east of it
       seed: 2100, offset: 0, hills: 0, ridges: 0, lake: -40, lakeType: "deep", water: 0, deepen: 1,
       sky: { horizon: [0.82, 0.90, 0.98], mid: [0.45, 0.68, 0.95], top: [0.12, 0.34, 0.78], glow: [1.0, 0.96, 0.86] },
-      sunDir: [0.35, 0.75, -0.45], sun: 0xfff6e8, sunPower: 3.4, hemiSky: 0xd8ecff, hemiGround: 0x4a5866, fog: 0xbcd8f0, fogDensity: 0.0024,
+      sunDir: [0.35, 0.75, -0.45], sun: 0xfff6e8, sunPower: 3.4, hemiSky: 0xd8ecff, hemiGround: 0x4a5866, fog: 0xbcd8f0, fogDensity: 0.0011,
       sand: 0x8a9098, dust: 0x9aa2aa, rock: 0x3a4048, grain: [0.96, 0.98, 1.02], rockColor: 0x7a8088, rockTint: [0.95, 0.97, 1.0],
       crystals: [0x3ad8ff], crystalCount: 0, crystalSize: 1, stalk: 0x6a7078, bulbs: [0x3ad8ff], plants: 0, rocks: 0, cloudCover: 0.42,
       giant: { bands: [200, 210, 230], shade: [30, 30, 30], ring: true }, moons: [[-700, 500, -1000, 26, 0xffffff]],

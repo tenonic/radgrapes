@@ -1294,7 +1294,7 @@ function createGame(scene, camera, world, hooks) {
       const from = pivot.clone(), step = camera.position.clone().sub(from).divideScalar(16);
       for (let i = 1; i <= 16; i++) {
         tmp2.copy(from).addScaledVector(step, i);
-        if (base.boxes.some((o) => tmp2.y < o.top + 0.5 && Math.abs(tmp2.x - o.x) < o.hx + 0.4 && Math.abs(tmp2.z - o.z) < o.hz + 0.4)) {
+        if (base.boxesAt(tmp2.x, tmp2.z).some((o) => tmp2.y < o.top + 0.5 && Math.abs(tmp2.x - o.x) < o.hx + 0.4 && Math.abs(tmp2.z - o.z) < o.hz + 0.4)) {
           camera.position.copy(from).addScaledVector(step, i - 1); break;
         }
       }
