@@ -9,17 +9,20 @@
 
 // A hover car. Its front points to -Z (the same way as the ranger and the ship).
 // Its parts are joined into one shape per material, made once and shared by every car (so many cars stay fast to draw).
-let CAR_SHAPES = null;
+const CAR_SHAPES = {};
 const CAR_MATS = {
   dark: new THREE.MeshStandardMaterial({ color: 0x1c2026, metalness: 0.6, roughness: 0.45 }),
   glass: new THREE.MeshStandardMaterial({ color: 0x0b1622, metalness: 0.9, roughness: 0.04, envMapIntensity: 1.4 }),
   glow: new THREE.MeshStandardMaterial({ color: 0x9ff4ff, emissive: 0x5fe8ff, emissiveIntensity: 2.2 }),
   head: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4e0, emissiveIntensity: 2.5 }),
-  tail: new THREE.MeshStandardMaterial({ color: 0xff3030, emissive: 0xff1a1a, emissiveIntensity: 2.2 })
+  tail: new THREE.MeshStandardMaterial({ color: 0xff3030, emissive: 0xff1a1a, emissiveIntensity: 2.2 }),
+  white: new THREE.MeshStandardMaterial({ color: 0xf2f2ee, metalness: 0.1, roughness: 0.35 }),
+  fire: new THREE.MeshStandardMaterial({ color: 0xffd0a0, emissive: 0xff8a3a, emissiveIntensity: 3 })
 };
 const PAINTS = {};
 let UNDER_MAT = null;
-function carShapes() {
+// kind: "car" (hovers over the road), "flyer" (a flying car with wings and jets) or "boat".
+function carShapes(kind) {
   const parts = {};
   const add = (geo, key, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0) => {
     const g = (geo.index ? geo.toNonIndexed() : geo.clone());
@@ -27,6 +30,7 @@ function carShapes() {
     (parts[key] = parts[key] || []).push(g);
   };
   const ball = new THREE.SphereGeometry(1, 40, 20);
+  if (kind === "boat") return joinShapes(boatParts(add, ball, parts));
   add(ball, "paint", 0, 0.45, 0, 1.05, 0.4, 2.25);                         // the smooth body
   add(new THREE.BoxGeometry(2.0, 0.28, 3.6), "dark", 0, 0.25, 0.1);           // the skirt underneath
   add(ball, "glass", 0, 0.72, 0.15, 0.72, 0.42, 1.05);                      // the glass bubble on top
@@ -41,6 +45,41 @@ function carShapes() {
   }
   for (const sx of [-0.55, 0.55]) add(new THREE.BoxGeometry(0.42, 0.1, 0.06), "head", sx, 0.47, -2.2);
   add(new THREE.BoxGeometry(1.5, 0.08, 0.06), "tail", 0, 0.5, 2.22);
+  if (kind === "flyer") {                                                  // wings and two jets at the back
+    for (const sx of [-1, 1]) {
+      const wing = new THREE.BoxGeometry(1.5, 0.07, 1.3);
+      wing.translate(sx * 0.75, 0, 0);
+      add(wing, "paint", sx * 0.9, 0.5, 0.7);
+      add(new THREE.BoxGeometry(0.06, 0.45, 0.7), "paint", sx * 2.2, 0.68, 0.9);   // wing tips
+      const jet = new THREE.CylinderGeometry(0.22, 0.28, 1.0, 16); jet.rotateX(Math.PI / 2);
+      add(jet, "dark", sx * 0.6, 0.55, 2.0);
+      const flame = new THREE.CircleGeometry(0.2, 16);
+      add(flame, "fire", sx * 0.6, 0.55, 2.51);
+    }
+  }
+  return joinShapes(parts);
+}
+// A speedboat: a pointed hull, a white deck, a windscreen, seats and a motor at the back.
+function boatParts(add, ball, parts) {
+  const hull = new THREE.BoxGeometry(2.3, 0.9, 5.2, 6, 3, 12), hp = hull.attributes.position;
+  for (let i = 0; i < hp.count; i++) {
+    const x = hp.getX(i), y = hp.getY(i), z = hp.getZ(i);
+    const front = Math.max(0, (-z - 0.8) / 1.8);                      // narrower toward the pointed front
+    hp.setX(i, x * (1 - front * front * 0.95) * (y < 0 ? 0.55 + 0.45 * (1 + y / 0.45) : 1));   // (a V shape underneath)
+    hp.setY(i, y + front * front * 0.35 * (y < 0 ? 1 : 0.4));       // (the front lifts up)
+  }
+  hull.computeVertexNormals();
+  add(hull, "paint", 0, 0.15, 0);
+  add(new THREE.BoxGeometry(2.0, 0.08, 3.4), "white", 0, 0.62, 0.55);       // the deck
+  add(new THREE.BoxGeometry(1.9, 0.55, 0.06), "glass", 0, 0.95, -0.75, 1, 1, 1, -0.6);   // the windscreen
+  add(new THREE.BoxGeometry(1.7, 0.4, 0.6), "white", 0, 0.82, -0.35);     // the dashboard
+  for (const sx of [-0.45, 0.45]) add(new THREE.BoxGeometry(0.6, 0.35, 0.6), "dark", sx, 0.85, 0.6);   // seats
+  add(new THREE.BoxGeometry(1.8, 0.35, 0.5), "dark", 0, 0.85, 1.75);      // the back seat
+  add(new THREE.BoxGeometry(0.5, 0.9, 0.55), "dark", 0, 0.6, 2.75);       // the motor
+  add(new THREE.BoxGeometry(2.32, 0.12, 4.0), "white", 0, 0.38, 0.4);     // a white stripe on the sides
+  return parts;
+}
+function joinShapes(parts) {
   const shapes = {};
   for (const key in parts) {
     const n = parts[key].reduce((s, g) => s + g.attributes.position.count, 0), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
@@ -54,13 +93,13 @@ function carShapes() {
   }
   return shapes;
 }
-function makeHoverCar(color) {
-  if (!CAR_SHAPES) CAR_SHAPES = carShapes();
+function makeHoverCar(color, kind = "car") {
+  const shapes = CAR_SHAPES[kind] = CAR_SHAPES[kind] || carShapes(kind);
   const root = new THREE.Group(), body = new THREE.Group();
   root.add(body);
   PAINTS[color] = PAINTS[color] || new THREE.MeshStandardMaterial({ color, metalness: 0.75, roughness: 0.25 });
-  for (const key in CAR_SHAPES) {
-    const m = new THREE.Mesh(CAR_SHAPES[key], key === "paint" ? PAINTS[color] : CAR_MATS[key]);
+  for (const key in shapes) {
+    const m = new THREE.Mesh(shapes[key], key === "paint" ? PAINTS[color] : CAR_MATS[key]);
     m.castShadow = true;
     body.add(m);
   }
@@ -74,6 +113,7 @@ function makeHoverCar(color) {
   }
   const under = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 5.4), UNDER_MAT);
   under.rotation.x = -Math.PI / 2;
+  under.visible = kind !== "boat";
   root.add(under);
   root.rotation.order = "YXZ";
   return { root, body, glows: [], under };
@@ -214,7 +254,7 @@ function createBase(scene, world) {
     arch("steel", B.x0, B.x1, 305, s * 12.4 - 0.2, s * 12.4 + 0.2, 0, 1.3);           // the side rails
     for (let k = 0; k < 20; k++) {                                                  // (you can't drive off the bridge)
       const xa = B.x0 + len * k / 20, xb = B.x0 + len * (k + 1) / 20;
-      solid({ x: (xa + xb) / 2, z: s * 12.6, hx: (xb - xa) / 2, hz: 0.3, r: (xb - xa) / 2, top: Math.max(bridgeY(xa), bridgeY(xb)) + 1.5 });
+      solid({ x: (xa + xb) / 2, z: s * 12.6, hx: (xb - xa) / 2, hz: 0.3, r: (xb - xa) / 2, top: Math.max(bridgeY(xa), bridgeY(xb)) + 1.5, bottom: Math.min(bridgeY(xa), bridgeY(xb)) - 3 });
     }
   }
   for (const xT of towers) {
@@ -285,7 +325,7 @@ function createBase(scene, world) {
   for (const r of C.roads) for (const along of ["x", "z"]) for (const c of C.canals) {
     const len2 = C.canalW + 2, P = (u, v) => along === "x" ? [c + u, v] : [v, c + u];
     const [dx, dz] = P(0, r);
-    box("steel", dx, top - 1.4, dz, along === "x" ? len2 : C.roadW + 2, 1.4, along === "x" ? C.roadW + 2 : len2, false);
+    box("steel", dx, top - 0.5, dz, along === "x" ? len2 : C.roadW + 2, 0.5, along === "x" ? C.roadW + 2 : len2, false);   // (thin, so boats fit under)
     for (const s of [-1, 1]) { const [rx, rz] = P(0, r + s * (C.roadW / 2 + 0.6)); box("steel", rx, top, rz, along === "x" ? len2 : 0.25, 1.0, along === "x" ? 0.25 : len2, false); }
   }
   // ---- Draw all the box shapes ----
@@ -375,14 +415,19 @@ function createBase(scene, world) {
 
   // ---- Space cars ----
   const COLORS = [0xd8343a, 0x2a6ad8, 0xf0f2f4, 0x1a1c20, 0xf0b020, 0x2ab87a, 0x9a4ad8, 0xff7a2a, 0x5ad0e8, 0xc0c4c8];
-  function newCar(color, x, z, yaw) {
-    const model = makeHoverCar(color);
-    const car = { model, pos: new THREE.Vector3(x, heightAt(x, z) + 0.6, z), yaw, speed: 0, roll: 0, pitch: 0, bob: rand() * 6 };
+  function newCar(color, x, z, yaw, kind = "car") {
+    const model = makeHoverCar(color, kind);
+    const car = { kind, model, pos: new THREE.Vector3(x, kind === "boat" ? waterTop() : heightAt(x, z) + 0.6, z), yaw, speed: 0, roll: 0, pitch: 0, bob: rand() * 6, vx: 0, vz: 0 };
     scene.add(model.root);
     return car;
   }
-  base.place = (car, t) => {                                   // hovering and gently bobbing
+  base.place = (car, t) => {                                   // hovering and gently bobbing (boats rock on the waves)
     const m = car.model.root;
+    if (car.kind === "boat") {
+      m.position.set(car.pos.x, car.pos.y + Math.sin(t * 1.6 + car.bob) * 0.08, car.pos.z);
+      m.rotation.set(car.pitch + Math.sin(t * 1.3 + car.bob) * 0.03, car.yaw, car.roll + Math.sin(t * 1.1 + car.bob * 2) * 0.05);
+      return;
+    }
     m.position.set(car.pos.x, car.pos.y + Math.sin(t * 2.2 + car.bob) * 0.06, car.pos.z);
     m.rotation.set(car.pitch, car.yaw, car.roll);
     const floor = Math.max(heightAt(car.pos.x, car.pos.z), waterTop());
@@ -392,6 +437,24 @@ function createBase(scene, world) {
   for (let i = 0; i < 6; i++) base.cars.push(newCar(COLORS[i], -16 - i * 4.4, -18, 0));
   for (let i = 0; i < 4; i++) base.cars.push(newCar(COLORS[6 + i], 18 + i * 4.4, 18, Math.PI));
   for (let i = 0; i < 3; i++) base.cars.push(newCar(COLORS[i * 3], I.x - 150 + i * 4.4, 22, Math.PI / 2));
+  // Flying cars you can fly: a row on the square, to your right.
+  for (let i = 0; i < 4; i++) base.cars.push(newCar(COLORS[(i * 3 + 1) % COLORS.length], 16 + i * 5.5, -34, 0, "flyer"));
+  // Boats: in the canal near the start, at the edge of the city by the sea, and next to the island.
+  const BOAT = [0xf0f2f4, 0xd8343a, 0x2a6ad8, 0xf0b020, 0x1a1c20, 0x2ab87a];
+  [[20, -111, -Math.PI / 2], [34, -111, -Math.PI / 2], [48, -111, -Math.PI / 2], [20, -129, Math.PI / 2], [-30, 111, -Math.PI / 2], [-44, 111, -Math.PI / 2],
+   [1244, 40, -Math.PI / 2], [1244, 52, -Math.PI / 2], [1244, -40, -Math.PI / 2], [I.x - I.half - 4, 60, Math.PI / 2], [I.x - I.half - 4, 72, Math.PI / 2], [10, -C.half - 4, Math.PI]]
+    .forEach(([x, z, yaw], i) => base.cars.push(newCar(BOAT[i % BOAT.length], x, z, yaw, "boat")));
+  // Flying traffic: flying cars cruising in the air above the roads, at different heights.
+  const sky = [];
+  const middle = C.roads.filter((r) => Math.abs(r) <= 400);                // (most of them fly over the middle of the city, where you start)
+  for (let i = 0; i < 90; i++) {
+    const roads = rand() < 0.7 ? middle : C.roads, r = roads[Math.floor(rand() * roads.length)], along = i % 2 ? "x" : "z", dir = rand() < 0.5 ? 1 : -1;
+    const car = newCar(COLORS[Math.floor(rand() * COLORS.length)], 0, 0, 0, "flyer");
+    car.model.under.visible = false;
+    Object.assign(car, { road: r, along, dir, alt: 14 + Math.floor(rand() * 4) * 10 + (dir > 0 ? 0 : 5), t: (rand() - 0.5) * (half * 2 - 40), cruise: 28 + rand() * 18 });
+    sky.push(car);
+  }
+  base.sky = sky;
   // Traffic: cars driving along the roads (on the right side), turning back at the end of the road.
   // Some drive along the main road east, over the bridge to the island.
   for (let i = 0; i < 70; i++) {
@@ -426,7 +489,25 @@ function createBase(scene, world) {
       c.model.root.visible = near;
       if (near) base.place(c, time);
     }
-    for (const c of base.cars) if (c !== driving) base.place(c, time);
+    for (const c of sky) {                              // flying cars: straight lines in the air, turning back at the edge of the city
+      if (c.t * c.dir > half - 30) c.dir = -c.dir;
+      c.t += c.dir * c.cruise * dt;
+      const fx = c.along === "x" ? c.dir : 0, fz = c.along === "z" ? c.dir : 0, lane = c.dir * 3;
+      c.pos.set(c.along === "x" ? c.t : c.road - lane, c.alt + Math.sin(time * 0.7 + c.bob) * 1.5, c.along === "x" ? c.road + lane : c.t);
+      c.yaw = Math.atan2(-fx, -fz);
+      const near = Math.abs(c.pos.x - you.x) < 700 && Math.abs(c.pos.z - you.z) < 700;
+      c.model.root.visible = near;
+      if (near) base.place(c, time);
+    }
+    for (const c of base.cars) {
+      if (c === driving) continue;
+      if (c.kind === "flyer") {                        // a flying car you got out of floats gently down to the ground
+        const floor = Math.max(heightAt(c.pos.x, c.pos.z), waterTop()) + 0.6;
+        if (c.pos.y > floor) c.pos.y = Math.max(floor, c.pos.y - dt * 5);
+        c.pitch *= 0.95; c.roll *= 0.95;
+      }
+      base.place(c, time);
+    }
     const on = Math.sin(time * 3) > 0.4;
     for (const l of blinkMeshes) l.visible = on;
     beam.rotation.y = time * 0.8;                       // the lighthouse light turns

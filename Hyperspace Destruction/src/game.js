@@ -606,6 +606,7 @@ function createGame(scene, camera, world, hooks) {
   }
   function pushOut(pos, radius) {
     for (const o of world.obstacles) {
+      if (o.bottom != null && pos.y < o.bottom) continue;  // (under it: like a boat under the bridge)
       if (o.hx) {                                       // a box (the buildings in BASE)
         const bx = pos.x - o.x, bz = pos.z - o.z, px = o.hx + radius - Math.abs(bx), pz = o.hz + radius - Math.abs(bz);
         if (px > 0 && pz > 0 && pos.y < o.top) { if (px < pz) pos.x += Math.sign(bx) * px; else pos.z += Math.sign(bz) * pz; }
@@ -1040,21 +1041,40 @@ function createGame(scene, camera, world, hooks) {
       hooks.sound("shipEnter");
     }
   };
-  // ---- Space cars (in BASE): E to get in or out, W/S go and back, A/D steer, Shift boost ----
+  // ---- Space cars, flying cars and boats (in BASE): E to get in or out, W/S go and back, A/D steer, Shift boost.
+  // Flying cars: Space up, C down. Boats only go on water. ----
   const base = world.base, cars = base ? base.cars : [];
-  const nearCar = () => !player.inCar && !player.inShip &&
-    cars.find((c) => Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) < 3.6 && Math.abs(c.pos.y - player.pos.y) < 3);
+  const NAMES = { car: "SPACE CAR", flyer: "FLYING CAR", boat: "BOAT" };
+  const nearCar = () => {
+    if (player.inCar || player.inShip) return null;
+    let best = null, bestD = Infinity;
+    for (const c of cars) {
+      const d = Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z);
+      if (d < (c.kind === "boat" ? 4.8 : 3.6) && Math.abs(c.pos.y - player.pos.y) < 4 && d < bestD) { best = c; bestD = d; }
+    }
+    return best;
+  };
+  g.nearCar = nearCar;
   function useCar() {
     const c = player.inCar;
-    if (c) {                                            // get out on the left side
+    if (c) {
       player.inCar = null;
       const left = new THREE.Vector3(-Math.cos(c.yaw), 0, Math.sin(c.yaw));
       player.pos.copy(c.pos).addScaledVector(left, 2.4);
-      player.pos.y = standAt(player.pos.x, player.pos.z);
+      if (c.kind === "boat") {                          // out of a boat: onto the nearest land if there is some close, or into the water
+        let best = null;
+        for (let d = 2.5; d <= 6 && !best; d += 0.5) for (let a = 0; a < 16; a++) {
+          const x = c.pos.x + Math.cos(a / 16 * Math.PI * 2) * d, z = c.pos.z + Math.sin(a / 16 * Math.PI * 2) * d;
+          if (heightAt(x, z) > waterTop() + 1) { best = [x, z]; break; }
+        }
+        if (best) { player.pos.x = best[0]; player.pos.z = best[1]; }
+      }
+      player.pos.y = Math.max(standAt(player.pos.x, player.pos.z), c.kind === "flyer" ? c.pos.y : -Infinity);   // (out of a flying car up high, you drop)
       pushOut(player.pos, P.radius);
       player.vel.set(0, 0, 0);
+      player.onGround = false;
       player.model.root.visible = true;
-      c.speed = 0; c.roll = c.pitch = 0;
+      c.speed = 0; c.vx = c.vz = 0; c.roll = c.pitch = 0; c.climb = 0;
       hooks.sound("shipExit");
     } else {
       const car = nearCar();
@@ -1063,36 +1083,65 @@ function createGame(scene, camera, world, hooks) {
       player.model.root.visible = false;
       player.reloading = 0;
       player.yaw = car.yaw; player.pitch = -0.18;
-      hooks.banner("SPACE CAR");
+      hooks.banner(NAMES[car.kind]);
       hooks.sound("shipEnter");
     }
   }
   g.useCar = useCar;
   function updateCar(dt) {
-    const c = player.inCar, k = g.input.keys;
+    const c = player.inCar, k = g.input.keys, boat = c.kind === "boat", flyer = c.kind === "flyer";
     const go = (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0), steer = (k.KeyA ? 1 : 0) - (k.KeyD ? 1 : 0), boost = k.ShiftLeft || k.ShiftRight;
-    const want = go > 0 ? (boost ? 48 : 30) : go < 0 ? -10 : 0, before = c.speed;
-    c.speed += (want - c.speed) * Math.min(1, dt * (go ? (Math.sign(want) !== Math.sign(c.speed) && c.speed ? 2.5 : 1.1) : 0.7));
-    c.yaw += steer * dt * 1.9 * Math.max(-1, Math.min(1, c.speed / 8));
-    const old = c.pos.clone();
-    c.pos.x -= Math.sin(c.yaw) * c.speed * dt;
-    c.pos.z -= Math.cos(c.yaw) * c.speed * dt;
-    pushOut(c.pos, 1.5);
-    for (const o of [...base.traffic, ...cars]) {              // bump into other cars
-      if (o === c) continue;
+    const top = boat ? (boost ? 34 : 22) : flyer ? (boost ? 60 : 36) : (boost ? 48 : 30);
+    const want = go > 0 ? top : go < 0 ? -10 : 0, before = c.speed;
+    c.speed += (want - c.speed) * Math.min(1, dt * (go ? (Math.sign(want) !== Math.sign(c.speed) && c.speed ? 2.5 : boat ? 0.8 : 1.1) : boat ? 0.5 : 0.7));
+    c.yaw += steer * dt * (boat ? 1.4 : 1.9) * Math.max(-1, Math.min(1, c.speed / 8));
+    const old = c.pos.clone(), fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
+    if (boat) {                                          // a boat slides a little in the turns
+      c.vx += (fx * c.speed - c.vx) * Math.min(1, dt * 2.2);
+      c.vz += (fz * c.speed - c.vz) * Math.min(1, dt * 2.2);
+      c.pos.x += c.vx * dt; c.pos.z += c.vz * dt;
+    } else { c.pos.x += fx * c.speed * dt; c.pos.z += fz * c.speed * dt; }
+    pushOut(c.pos, boat ? 1.3 : 1.5);
+    for (const o of [...base.traffic, ...cars]) {              // bump into other cars (and boats)
+      if (o === c || Math.abs(o.pos.y - c.pos.y) > 2.5) continue;
       const dx = c.pos.x - o.pos.x, dz = c.pos.z - o.pos.z, d = Math.hypot(dx, dz);
       if (d < 3.4 && d > 0.01) { c.pos.x = o.pos.x + dx / d * 3.4; c.pos.z = o.pos.z + dz / d * 3.4; }
     }
+    if (boat) {                                          // a boat can't go onto land: it bumps against the shore
+      const dir = Math.sign(c.speed) || 1;
+      if (!boatWater(c.pos.x, c.pos.z) || !boatWater(c.pos.x + fx * 2.4 * dir, c.pos.z + fz * 2.4 * dir)) {
+        c.pos.x = old.x; c.pos.z = old.z;
+        if (Math.abs(c.speed) > 8) { hooks.sound("splash"); burst(c.pos.clone().addScaledVector(new THREE.Vector3(fx, 0, fz), 2.5 * dir), 14, 0xdff4ff, 4, 2); }
+        c.speed *= -0.25; c.vx *= -0.25; c.vz *= -0.25;
+      }
+    }
     const moved = Math.hypot(c.pos.x - old.x, c.pos.z - old.z), meant = Math.abs(c.speed * dt);
-    if (meant > 0.05 && moved < meant * 0.6) {                // crashed into something: slow right down
+    if (!boat && meant > 0.05 && moved < meant * 0.6) {        // crashed into something: slow right down
       if (Math.abs(c.speed) > 15) { hooks.sound("land"); burst(c.pos.clone().setY(c.pos.y + 0.5), 12, 0xdfe8ff, 4, 1.5); }
       c.speed *= 0.3;
     }
     const floor = Math.max(heightAt(c.pos.x, c.pos.z), waterTop()) + 0.6;   // it hovers over the road and over water
-    c.pos.y += (floor - c.pos.y) * Math.min(1, dt * 6);
-    c.roll += (-steer * Math.min(1, Math.abs(c.speed) / 30) * 0.22 - c.roll) * Math.min(1, dt * 5);
-    c.pitch += (Math.max(-0.08, Math.min(0.08, (c.speed - before) / dt * 0.004)) - c.pitch) * Math.min(1, dt * 4);
-    for (const gl of c.model.glows) gl.scale.setScalar(1 + Math.abs(c.speed) / 40);
+    if (boat) {
+      c.pos.y = waterTop();
+      c.pitch += (Math.max(-0.05, Math.min(0.12, c.speed / 34 * 0.12)) - c.pitch) * Math.min(1, dt * 3);   // the front lifts when going fast
+      c.roll += (-steer * Math.min(1, Math.abs(c.speed) / 20) * 0.18 - c.roll) * Math.min(1, dt * 3);
+      if (Math.abs(c.speed) > 6 && Math.random() < dt * 30) {        // spray behind and beside the boat
+        const back = c.pos.clone().addScaledVector(new THREE.Vector3(fx, 0, fz), -2.6).setY(waterTop() + 0.2);
+        burst(back, 2, 0xf2fbff, 2 + Math.abs(c.speed) * 0.08, 2.5);
+      }
+    } else if (flyer) {                                  // flying: Space goes up, C goes down; it stays up when you let go
+      const u = (k.Space ? 1 : 0) - (k.KeyC || k.ControlLeft ? 1 : 0);
+      c.climb = (c.climb || 0) + (u * 16 - (c.climb || 0)) * Math.min(1, dt * 3);
+      c.pos.y = Math.min(140, Math.max(floor, c.pos.y + c.climb * dt));
+      if (c.pos.y === floor && c.climb < 0) c.climb = 0;
+      c.roll += (-steer * Math.min(1, Math.abs(c.speed) / 30) * 0.45 - c.roll) * Math.min(1, dt * 4);
+      c.pitch += (c.climb * 0.012 + Math.max(-0.08, Math.min(0.08, (c.speed - before) / dt * 0.004)) - c.pitch) * Math.min(1, dt * 4);
+    } else {
+      c.pos.y += (floor - c.pos.y) * Math.min(1, dt * 6);
+      const slope = (heightAt(c.pos.x + fx * 2, c.pos.z + fz * 2) - heightAt(c.pos.x - fx * 2, c.pos.z - fz * 2)) / 4;   // (up and down the bridge)
+      c.roll += (-steer * Math.min(1, Math.abs(c.speed) / 30) * 0.22 - c.roll) * Math.min(1, dt * 5);
+      c.pitch += (Math.atan(slope) + Math.max(-0.08, Math.min(0.08, (c.speed - before) / dt * 0.004)) - c.pitch) * Math.min(1, dt * 4);
+    }
     // The camera swings back behind the car (unless you looked around in the last second).
     if (g.time - (g.lastLook || -9) > 1) {
       let d = c.yaw - player.yaw;
@@ -1310,7 +1359,7 @@ function createGame(scene, camera, world, hooks) {
   // ---- One step of time ----
   function updatePlayer(dt) {
     if (player.inShip) { updateShip(dt); hooks.prompt("flying"); return; }
-    if (player.inCar) { updateCar(dt); hooks.prompt("driving"); return; }
+    if (player.inCar) { updateCar(dt); hooks.prompt({ car: "driving", flyer: "flyingcar", boat: "boating" }[player.inCar.kind]); return; }
     const k = g.input.keys, f = (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0), s = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0);
     const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)), right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
     const wish = fwd.multiplyScalar(f).addScaledVector(right, s);
@@ -1399,7 +1448,7 @@ function createGame(scene, camera, world, hooks) {
     if (g.input.fire && (gun.auto || !player.triggerUsed) && player.fireTimer <= 0 && slot.ammo > 0 && player.reloading <= 0) fire();
     // Guns on the ground nearby.
     const near = nearestGun();
-    hooks.prompt(near ? near.type : nearShip() ? "ship" : nearCar() ? "car" : null);
+    hooks.prompt(near ? near.type : nearShip() ? "ship" : nearCar() ? nearCar().kind : null);
     // Pickups.
     for (const d of [...g.drops]) {
       if (d.m.position.distanceTo(tmp.copy(player.pos).setY(player.pos.y + 0.8)) < 1.7) {

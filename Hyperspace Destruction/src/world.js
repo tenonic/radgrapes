@@ -52,6 +52,18 @@ function cityHeight(x, z) {
   if (cd < C.canalW / 2 && !road) return C.top - Math.min(1, (C.canalW / 2 - cd) / 2.5) * 10;   // a canal (roads cross on bridges)
   return C.top;
 }
+// Can a boat be here? (Water that's deep enough. Boats go under the canal bridges, and under the big bridge where it's high enough.)
+function boatWater(x, z) {
+  const C = CITY, B = C.bridge;
+  if (!PLANET.metal) return inWater(x, z);
+  if (x > B.x0 && x < B.x1 && Math.abs(z) < B.width / 2 && bridgeY(x) - 3 < 2.5) return false;   // the big bridge is too low here
+  const I = C.island, m = Math.max(Math.abs(x), Math.abs(z));
+  if (Math.abs(x - I.x) < I.half + 1 && Math.abs(z - I.z) < I.half + 1) return false;
+  if (m > C.half + 1) return true;                                              // the open sea
+  let cd = Infinity;
+  for (const c of C.canals) cd = Math.min(cd, Math.abs(x - c), Math.abs(z - c));
+  return cd < C.canalW / 2 - 1.5;                                               // a canal
+}
 // A metal floor plate pattern (u, v from 0 to 1, repeating): 2 x 2 plates with grooves between them and rivets.
 // Returns [height 0..1, shade 0..1].
 function metalPanel(u, v) {

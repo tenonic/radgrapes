@@ -89,10 +89,14 @@ gl_Position = projectionMatrix * mvPosition;`;
       promptShown = type;
       const el = $("prompt");
       hud.classList.toggle("flying", type === "flying");
-      hud.classList.toggle("driving", type === "driving");
+      hud.classList.toggle("driving", type === "driving" || type === "flyingcar" || type === "boating");
       if (!type) { el.classList.add("hidden"); return; }
       if (type === "ship") el.innerHTML = "<b>E</b> fly the spaceship";
       else if (type === "car") el.innerHTML = "<b>E</b> drive the space car";
+      else if (type === "flyer") el.innerHTML = "<b>E</b> fly the flying car";
+      else if (type === "boat") el.innerHTML = "<b>E</b> drive the boat";
+      else if (type === "flyingcar") el.innerHTML = "<b>W</b> go &nbsp; <b>A D</b> steer &nbsp; <b>Space</b> up &nbsp; <b>C</b> down &nbsp; <b>Shift</b> boost &nbsp; <b>E</b> get out";
+      else if (type === "boating") el.innerHTML = "<b>W</b> go &nbsp; <b>S</b> back &nbsp; <b>A D</b> steer &nbsp; <b>Shift</b> boost &nbsp; <b>E</b> get out";
       else if (type === "driving") el.innerHTML = "<b>W</b> go &nbsp; <b>S</b> back &nbsp; <b>A D</b> steer &nbsp; <b>Shift</b> boost &nbsp; <b>E</b> get out";
       else if (type === "flying") el.innerHTML = "<b>E</b> get out &nbsp; <b>Space</b> up &nbsp; <b>C</b> down &nbsp; <b>Shift</b> boost";
       else el.innerHTML = "<b>P</b> pick up <span style='color:" + hex(CFG.guns[type].color) + "'>" + CFG.guns[type].name + "</span>";
