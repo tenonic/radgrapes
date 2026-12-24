@@ -1638,7 +1638,7 @@ function createGame(scene, camera, world, hooks) {
     hooks.banner("ROBOT INVASION!");
     hooks.sound("siren");
     setTimeout(() => g.state === "playing" && hooks.banner("CITIZENS ARE COMING TO HELP!"), 2600);
-    spawnHelpers(4 + Math.min(4, INV.n));
+    spawnHelpers(2 + Math.min(3, INV.n));
   }
   g.startInvasion = () => { if (INV && !INV.active) startInvasion(); };   // (for testing)
   function updateInvasion(dt) {
@@ -1659,80 +1659,209 @@ function createGame(scene, camera, world, hooks) {
     if (!g.robots.length && g.toSpawn === 0) {
       INV.active = false; INV.timer = 150 + rand() * 60;
       hooks.banner("INVASION DEFEATED!"); hooks.sound("clear");
+      g.invWon = INV.n;                                    // (the citizens cheer)
       hooks.coins(Math.round(CFG.coins.level / 2));
     }
   }
-  // Citizens (rangers in different colors) come out of the doors of the buildings near you.
-  function spawnHelpers(n) {
-    if (!base) return;
+  // ---- Citizens: rangers in different colors who live in BASE. They walk around the city, say hello now and then,
+  // and fight with you in an invasion (more come out of the buildings). They can't shoot through walls. ----
+  const tmpL = new THREE.Vector3();
+  function clearLine(a, b) {                              // nothing solid between these two points? (buildings, towers, the bridge)
+    if (!base) return true;
+    const n = Math.ceil(a.distanceTo(b) / 1.5);
+    for (let i = 1; i < n; i++) {
+      tmpL.lerpVectors(a, b, i / n);
+      for (const o of base.boxesAt(tmpL.x, tmpL.z)) if (tmpL.y < o.top && Math.abs(tmpL.x - o.x) < o.hx && Math.abs(tmpL.z - o.z) < o.hz) return false;
+    }
+    return true;
+  }
+  // The way to go when a building is in the way: along the streets (every 80 m), like a person would.
+  function streetStep(h, goal) {
+    const R = 80, X = Math.round(h.pos.x / R) * R, Z = Math.round(h.pos.z / R) * R, gX = Math.round(goal.x / R) * R, gZ = Math.round(goal.z / R) * R;
+    const onX = Math.abs(h.pos.x - X) < 4, onZ = Math.abs(h.pos.z - Z) < 4;
+    if (!onX && !onZ) return Math.abs(h.pos.x - X) < Math.abs(h.pos.z - Z) ? tmpL.set(X, 0, h.pos.z) : tmpL.set(h.pos.x, 0, Z);   // to the nearest street
+    if (onX && onZ) {                                     // at a crossing: down the street that goes the most toward the goal
+      if (X === gX && Z === gZ) return goal;
+      return Math.abs(gX - X) > Math.abs(gZ - Z) ? tmpL.set(X + Math.sign(gX - X) * R, 0, Z) : tmpL.set(X, 0, Z + Math.sign(gZ - Z) * R);
+    }
+    // Along a street: straight on if it's the goal's street, or else to the next crossing on the way.
+    if (onX) { const sg = Math.sign(goal.z - h.pos.z) || 1; let nz = Z; if ((nz - h.pos.z) * sg < 0.5) nz += sg * R; return X === gX ? tmpL.set(X, 0, goal.z) : tmpL.set(X, 0, nz); }
+    const sg = Math.sign(goal.x - h.pos.x) || 1; let nx = X; if ((nx - h.pos.x) * sg < 0.5) nx += sg * R;
+    return Z === gZ ? tmpL.set(goal.x, 0, Z) : tmpL.set(nx, 0, Z);
+  }
+  // Speech bubbles over their heads.
+  const bubbleTex = {};
+  function bubble(h, text) {
+    if (!bubbleTex[text]) {
+      const c = document.createElement("canvas"), x = c.getContext("2d");
+      x.font = "bold 30px sans-serif";
+      const w = Math.ceil(x.measureText(text).width) + 44; c.width = w; c.height = 84;
+      x.font = "bold 30px sans-serif";
+      x.fillStyle = "#ffffff"; x.strokeStyle = "#1a2030"; x.lineWidth = 4;
+      x.beginPath(); x.roundRect(3, 3, w - 6, 58, 18); x.moveTo(w / 2 - 12, 60); x.lineTo(w / 2, 80); x.lineTo(w / 2 + 12, 60); x.fill(); x.stroke();
+      x.fillStyle = "#ffffff"; x.fillRect(w / 2 - 10, 56, 20, 5);
+      x.fillStyle = "#1a2030"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(text, w / 2, 33);
+      const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+      bubbleTex[text] = { t, w };
+    }
+    if (!h.bubble) { h.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ toneMapped: false, depthTest: true })); h.bubble.center.set(0.5, 0); scene.add(h.bubble); }
+    const B = bubbleTex[text];
+    h.bubble.material.map = B.t; h.bubble.material.needsUpdate = true;
+    h.bubble.scale.set(B.w / 84 * 0.75, 0.75, 1);
+    h.bubble.visible = true; h.talk = 3.5; h.saidAt = g.time;
+  }
+  const SAY = {
+    hello: ["Hi there!", "Hey, ranger!", "Nice day in BASE!", "Have you tried the subway?", "The view from the rooftops is amazing!", "Taxis go all over the city.",
+            "Watch out for robot invasions!", "Love your suit!", "The boats are in the canal by the start.", "Have you been over the big bridge?",
+            "There are flying cars on the roofs!", "Take the elevator to the top!", "Stay safe out there."],
+    night: ["Beautiful night, isn't it?", "Look at all the city lights!", "Can't sleep either?", "The lighthouse looks great at night."],
+    fight: ["I've got your back!", "Robots incoming!", "Let's do this!", "Over here!", "Cover me!", "For BASE!"],
+    hit: ["Got one!", "Take that!", "Boom!", "Nice!", "Another one down!"],
+    won: ["We did it!", "Great teamwork!", "That'll teach them!", "BASE is safe again!"]
+  };
+  const pick = (list) => list[Math.floor(rand() * list.length)];
+  function talk(h, kind) { if (g.time - (h.saidAt || -99) > 5) bubble(h, pick(SAY[kind])); }
+  function addCitizen(door, i, resident) {
+    const model = makeRanger(), gun = HELPER_GUNS[i % HELPER_GUNS.length];
+    setRangerSkin(model, SKINS[(i + 1) % SKINS.length]);
+    setRangerGun(model, gun);
+    scene.add(model.root);
+    const h = { model, gun, pos: door.clone(), door: door.clone(), yaw: rand() * 6.28, fire: 0.5 + rand(), walk: 0, run: 0, home: 0, resident, wander: null, rest: rand() * 3, see: 0, clear: false, side: rand() < 0.5 ? 1 : -1 };
+    g.helpers.push(h);
+    return h;
+  }
+  // Doors of the buildings near you (where citizens come out).
+  function doorsNear(min, max) {
     const seen = new Set(), doors = [];
-    for (let dx = -100; dx <= 100; dx += 25) for (let dz = -100; dz <= 100; dz += 25) for (const o of base.boxesAt(player.pos.x + dx, player.pos.z + dz)) {
+    for (let dx = -max; dx <= max; dx += 25) for (let dz = -max; dz <= max; dz += 25) for (const o of base.boxesAt(player.pos.x + dx, player.pos.z + dz)) {
       if (seen.has(o) || o.top - CITY.top < 10 || o.hx < 4 || o.hz < 4) continue;      // (buildings only)
       seen.add(o);
       const px = player.pos.x - o.x, pz = player.pos.z - o.z;
       const door = Math.abs(px) / o.hx > Math.abs(pz) / o.hz ? new THREE.Vector3(o.x + Math.sign(px) * (o.hx + 1.2), 0, o.z) : new THREE.Vector3(o.x, 0, o.z + Math.sign(pz) * (o.hz + 1.2));
       const d = Math.hypot(door.x - player.pos.x, door.z - player.pos.z);
-      if (d > 8 && d < 110 && !inWater(door.x, door.z)) { door.y = standAt(door.x, door.z); doors.push([d, door]); }
+      if (d > min && d < max && !inWater(door.x, door.z) && !hitsObstacle(door.clone().setY(CITY.top + 1))) { door.y = standAt(door.x, door.z); doors.push([d, door]); }
     }
-    doors.sort((a, b) => a[0] - b[0]);
+    return doors.sort((a, b) => a[0] - b[0]).map((d) => d[1]);
+  }
+  function spawnHelpers(n) {                             // more citizens come out of the doors to help
+    if (!base) return;
+    const doors = doorsNear(8, 110);
     for (let i = 0; i < n && i < doors.length; i++) {
-      const door = doors[i][1], model = makeRanger(), gun = HELPER_GUNS[i % HELPER_GUNS.length];
-      setRangerSkin(model, SKINS[(i + 1) % SKINS.length]);
-      setRangerGun(model, gun);
-      scene.add(model.root);
-      g.helpers.push({ model, gun, pos: door.clone(), door: door.clone(), yaw: 0, fire: 0.5 + rand(), walk: 0, run: 0, home: 0 });
-      burst(door.clone().setY(door.y + 1.2), 14, 0xbfefff, 3, 1.5);                  // the door opens: a flash of light
+      const h = addCitizen(doors[i], i, false);
+      burst(doors[i].clone().setY(doors[i].y + 1.2), 14, 0xbfefff, 3, 1.5);          // the door opens: a flash of light
+      if (i < 2) setTimeout(() => talk(h, "fight"), 600 + i * 900);
     }
+    for (const h of g.helpers) if (h.resident && rand() < 0.4) talk(h, "fight");
+  }
+  // Citizens living around you: always about 10 of them nearby. Ones left far behind come out of a door near you instead.
+  const CITIZENS = 10;
+  function keepCitizens() {
+    if (!base || player.pos.y < CITY.top - 4) return;
+    const res = g.helpers.filter((h) => h.resident);
+    const far = res.find((h) => Math.hypot(h.pos.x - player.pos.x, h.pos.z - player.pos.z) > 220);
+    if (res.length >= CITIZENS && !far) return;
+    const doors = doorsNear(30, 150);
+    if (!doors.length) return;
+    const door = doors[Math.floor(rand() * doors.length)];
+    if (far) { far.pos.copy(door); far.door.copy(door); far.wander = null; far.home = 0; }
+    else addCitizen(door, res.length + 3, true);
+  }
+  function randomSpot(h) {                               // somewhere nearby to walk to (on the street, nothing in the way)
+    for (let k = 0; k < 10; k++) {
+      const a = rand() * Math.PI * 2, d = 10 + rand() * 30, x = h.pos.x + Math.cos(a) * d, z = h.pos.z + Math.sin(a) * d;
+      const p = new THREE.Vector3(x, standAt(x, z), z);
+      if (Math.abs(x) > CITY.half - 6 || Math.abs(z) > CITY.half - 6 || inWater(x, z) || heightAt(x, z) < CITY.top - 0.1 || hitsObstacle(tmp2.set(x, CITY.top + 1, z))) continue;
+      if (clearLine(tmp2.copy(h.pos).setY(h.pos.y + 1.2), p.clone().setY(p.y + 1.2))) return p;
+    }
+    return null;
   }
   function updateHelpers(dt) {
+    if (base && (g.citizenTimer = (g.citizenTimer || 0) - dt) <= 0) { g.citizenTimer = 1; keepCitizens(); }
     for (const h of [...g.helpers]) {
       let target = null, best = Infinity;
       for (const r of g.robots) { const d = r.pos.distanceTo(h.pos); if (d < best) { best = d; target = r; } }
-      let goal = null, run = 0;
+      let goal = null, run = 0, aim = 0;
+      const eye = tmp2.copy(h.pos).setY(h.pos.y + 1.4);
       if (target) {
         h.home = 0;
-        if (best > 22 && !(best < 50 && h.stuck > 1.5)) { goal = target.pos; run = 1; }     // (if a building is in the way, it shoots from farther)
-        else {                                            // close enough: stand and shoot
+        if ((h.see -= dt) <= 0) {                         // can it see the robot? (checked a few times a second)
+          h.see = 0.25 + rand() * 0.1;
+          h.clear = best < 60 && clearLine(eye, target.pos.clone().setY(target.pos.y + (target.def.centerY ?? 1.4)));
+        }
+        if (h.clear && best < 40) {                       // in sight and close enough: shoot, stepping side to side like a player
           h.yaw = Math.atan2(-(target.pos.x - h.pos.x), -(target.pos.z - h.pos.z));
+          aim = Math.atan2(target.pos.y + 1 - eye.y, best);
+          if (rand() < dt * 0.4) h.side = -h.side;
+          const sx = Math.cos(h.yaw) * h.side, sz = -Math.sin(h.yaw) * h.side, bx = h.pos.x, bz = h.pos.z;
+          h.pos.x += sx * P.walk * 0.5 * dt; h.pos.z += sz * P.walk * 0.5 * dt;
+          pushOut(h.pos, P.radius);
+          if (Math.hypot(h.pos.x - bx, h.pos.z - bz) < P.walk * 0.1 * dt) h.side = -h.side;
+          h.strafe = h.side;
           if ((h.fire -= dt) <= 0) {
             const G = GUNS[h.gun];
             h.fire = h.gun === "storm" ? 0.18 : h.gun === "scatter" ? 0.8 : 0.4;
             const from = h.pos.clone().add(new THREE.Vector3(-Math.sin(h.yaw) * 0.7, 1.35, -Math.cos(h.yaw) * 0.7));
             const to = target.pos.clone().setY(target.pos.y + (target.def.centerY ?? 1.4)).add(new THREE.Vector3((rand() - 0.5) * 0.8, (rand() - 0.5) * 0.6, (rand() - 0.5) * 0.8));
             tracer(from, to, G.color);
-            target.health -= h.gun === "scatter" ? 13 : h.gun === "storm" ? 3.5 : 6.5;
+            target.health -= h.gun === "scatter" ? 8 : h.gun === "storm" ? 2.2 : 4;
             target.flash = 0.08; target.alert = true;
             burst(to, 4, G.color, 3, 1);
-            if (target.health <= 0) destroyRobot(target);
+            if (target.health <= 0) { destroyRobot(target); if (rand() < 0.5) talk(h, "hit"); }
           }
+        } else {                                          // can't see it (or too far): go there, around the buildings by the streets
+          goal = h.clear || best < 12 ? target.pos : streetStep(h, target.pos).clone(); run = 1; h.strafe = 0;
         }
       } else if (INV && INV.active) {                     // the robots haven't come yet: gather near you
-        if (h.pos.distanceTo(player.pos) > 7) { goal = player.pos; run = 1; }
-      } else {                                            // the robots are gone: back home through the door
+        if (h.pos.distanceTo(player.pos) > 7) { goal = clearLine(eye, tmp.copy(player.pos).setY(player.pos.y + 1.4)) ? player.pos : streetStep(h, player.pos).clone(); run = 1; }
+      } else if (!h.resident) {                            // the robots are gone: back home through the door
         goal = h.door; run = 0.3;
-        h.home += dt;
+        if ((h.home += dt) < dt * 1.5 && rand() < 0.5) talk(h, "won");
         if (h.pos.distanceTo(h.door) < 1.2 || h.home > 25) {
           burst(h.pos.clone().setY(h.pos.y + 1.2), 12, 0xbfefff, 3, 1.5);
+          if (h.bubble) scene.remove(h.bubble);
           scene.remove(h.model.root); g.helpers.splice(g.helpers.indexOf(h), 1); continue;
+        }
+      } else {                                            // a peaceful day: stroll around, stop now and then, say hello when you come by
+        if (g.invWon !== undefined && h.wonSaid !== g.invWon) { h.wonSaid = g.invWon; if (rand() < 0.5) talk(h, "won"); }
+        if (h.wander) {
+          goal = h.wander; run = 0.3;
+          if (Math.hypot(h.wander.x - h.pos.x, h.wander.z - h.pos.z) < 1 || (h.stuck || 0) > 1.5) { h.wander = null; h.rest = 1 + rand() * 5; h.stuck = 0; }
+        } else if ((h.rest -= dt) <= 0) { h.wander = randomSpot(h); h.rest = 2; }
+        const pd = Math.hypot(player.pos.x - h.pos.x, player.pos.z - h.pos.z);
+        if (pd < 6 && Math.abs(player.pos.y - h.pos.y) < 2 && !player.inCar && !player.inShip) {
+          if (!h.wander) h.yaw += Math.atan2(Math.sin(Math.atan2(-(player.pos.x - h.pos.x), -(player.pos.z - h.pos.z)) - h.yaw), Math.cos(Math.atan2(-(player.pos.x - h.pos.x), -(player.pos.z - h.pos.z)) - h.yaw)) * Math.min(1, dt * 4);   // turns to look at you
+          if (g.time - (h.saidAt || -99) > 25 && g.time - (g.lastTalk || -99) > 4) { g.lastTalk = g.time; talk(h, (world.night || 0) > 0.5 && rand() < 0.5 ? "night" : "hello"); }
         }
       }
       if (goal) {
         const dx = goal.x - h.pos.x, dz = goal.z - h.pos.z, d = Math.hypot(dx, dz);
         if (d > 0.5) {
-          h.yaw = Math.atan2(-dx, -dz);
-          const sp = run > 0.5 ? P.sprint * 0.85 : P.walk * 0.7;
+          let want = Math.atan2(-dx, -dz), turn = Math.atan2(Math.sin(want - h.yaw), Math.cos(want - h.yaw));
+          h.yaw += turn * Math.min(1, dt * 8);                       // (turns smoothly, like a person)
+          const sp = run > 0.5 ? P.sprint * 0.85 : P.walk * 0.55, bx = h.pos.x, bz = h.pos.z;
           h.pos.x += dx / d * sp * dt; h.pos.z += dz / d * sp * dt;
-          const bx = h.pos.x, bz = h.pos.z;
           pushOut(h.pos, P.radius);
-          h.stuck = Math.hypot(h.pos.x - bx, h.pos.z - bz) < sp * dt * 0.2 ? (h.stuck || 0) + dt : Math.max(0, (h.stuck || 0) - dt);
+          for (const o of g.helpers) if (o !== h) {               // (don't walk into each other)
+            const ox = h.pos.x - o.pos.x, oz = h.pos.z - o.pos.z, od = Math.hypot(ox, oz);
+            if (od < 1.1 && od > 0.01) { h.pos.x += ox / od * (1.1 - od) * 0.5; h.pos.z += oz / od * (1.1 - od) * 0.5; }
+          }
+          h.stuck = Math.hypot(h.pos.x - bx, h.pos.z - bz) < sp * dt * 0.3 ? (h.stuck || 0) + dt : Math.max(0, (h.stuck || 0) - dt);
         } else run = 0;
       }
       h.pos.y = standAt(h.pos.x, h.pos.z);
       h.run += (run - h.run) * Math.min(1, dt * 6);
-      h.walk += dt * (0.4 + h.run);
+      h.walk += dt * (0.4 + h.run + (h.strafe ? 0.4 : 0));
+      h.aimS = (h.aimS || 0) + (aim - (h.aimS || 0)) * Math.min(1, dt * 6);
       const m = h.model;
       m.root.position.copy(h.pos); m.root.rotation.y = h.yaw;
-      animateRanger(m, h.walk * 1.4, h.run, false, 0, { strafe: 0, lean: h.run * 0.06, bank: 0, dip: 0, airT: 0 });
+      const near = Math.abs(h.pos.x - player.pos.x) < 400 && Math.abs(h.pos.z - player.pos.z) < 400;
+      m.root.visible = near;
+      if (near) animateRanger(m, h.walk * 1.4, Math.max(h.run, h.strafe ? 0.35 : 0), false, h.aimS, { strafe: h.strafe ? h.strafe * 1.4 : 0, lean: h.run * 0.06, bank: 0, dip: 0, airT: 0 });
+      if (h.bubble) {                                    // the speech bubble floats over the head, then goes away
+        h.bubble.position.set(h.pos.x, h.pos.y + 2.35, h.pos.z);
+        h.talk -= dt;
+        h.bubble.visible = h.talk > 0 && h.pos.distanceTo(player.pos) < 40;
+      }
     }
   }
   function updateWaves(dt) {
