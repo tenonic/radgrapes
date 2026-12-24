@@ -159,6 +159,9 @@
   #cockpit .dash { position: absolute; left: 8%; right: 8%; bottom: 0; height: 17vh; border-radius: 50% 50% 0 0 / 30% 30% 0 0;
     background: linear-gradient(#262b33, #0d0f13 40%); box-shadow: 0 -6px 30px rgba(0,0,0,0.6), inset 0 2px 0 rgba(255,255,255,0.08); }
   #cockpit .dash i { position: absolute; bottom: 6vh; width: 7vw; height: 4.2vh; border-radius: 6px; background: radial-gradient(rgba(90,220,255,0.35), rgba(20,60,80,0.3)); box-shadow: 0 0 12px rgba(90,220,255,0.25); }
+  #liftFade { position: fixed; inset: 0; background: #07090c; opacity: 0; pointer-events: none; z-index: 40; transition: opacity 0.3s; display: flex; align-items: center; justify-content: center; }
+  #liftFade.on { opacity: 1; }
+  #liftText { font-size: 64px; font-weight: 900; color: #7affb0; letter-spacing: 0.1em; font-family: inherit; text-shadow: 0 0 18px rgba(122,255,176,0.6); }
   #fade { position: fixed; inset: 0; opacity: 0; pointer-events: none; z-index: 50; background: #000; }
 </style>
 </head>
@@ -175,6 +178,7 @@
   <div id="cross"></div>
   <div id="hitmark"></div>
   <div id="banner"></div>
+  <div id="liftFade"><div id="liftText"></div></div>
   <div class="bars">
     <div class="bar"><div class="fill" id="shieldFill"></div><span>SHIELD <b id="shieldNum">0</b></span></div>
     <div class="bar"><div class="fill" id="healthFill"></div><span>HEALTH <b id="healthNum">100</b></span></div>
@@ -203,7 +207,7 @@
     <b>R</b><span>reload</span>
     <b>P</b><span>pick up a gun</span>
     <b>1 2 3 / wheel</b><span>switch guns</span>
-    <b>E</b><span>get in / out of the spaceship (or a car, boat or taxi in BASE)</span>
+    <b>E</b><span>get in / out of the spaceship (in BASE also: cars, boats, taxis, the subway and elevators)</span>
     <b>Esc</b><span>pause</span>
   </div>
   <div class="row"><button id="shopBtn" class="shopbtn">SHOP</button><button id="upBtn" class="upbtn">UPGRADE ZONE</button></div>

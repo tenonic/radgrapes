@@ -602,14 +602,14 @@ function createGame(scene, camera, world, hooks) {
   }
 
   function hitsObstacle(p) {                             // is this point inside a boulder, crystal or building?
-    return world.obstacles.some((o) => p.y < o.top && (o.hx ? Math.abs(p.x - o.x) < o.hx && Math.abs(p.z - o.z) < o.hz : Math.hypot(o.x - p.x, o.z - p.z) < o.r * 0.9));
+    return world.obstacles.some((o) => p.y < o.top && (o.bottom == null || p.y >= o.bottom) && (o.hx ? Math.abs(p.x - o.x) < o.hx && Math.abs(p.z - o.z) < o.hz : Math.hypot(o.x - p.x, o.z - p.z) < o.r * 0.9));
   }
   function pushOut(pos, radius) {
     for (const o of world.obstacles) {
       if (o.bottom != null && pos.y < o.bottom) continue;  // (under it: like a boat under the bridge)
       if (o.hx) {                                       // a box (the buildings in BASE)
         const bx = pos.x - o.x, bz = pos.z - o.z, px = o.hx + radius - Math.abs(bx), pz = o.hz + radius - Math.abs(bz);
-        if (px > 0 && pz > 0 && pos.y < o.top) { if (px < pz) pos.x += Math.sign(bx) * px; else pos.z += Math.sign(bz) * pz; }
+        if (px > 0 && pz > 0 && pos.y < o.top - 0.4) { if (px < pz) pos.x += Math.sign(bx) * px; else pos.z += Math.sign(bz) * pz; }
         continue;
       }
       const dx = pos.x - o.x, dz = pos.z - o.z, d = Math.hypot(dx, dz), min = o.r + radius;
@@ -687,6 +687,7 @@ function createGame(scene, camera, world, hooks) {
       new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false })]);
   }
   function fireBolt(from, v, damage, size = 1, opts = {}) {
+    if (g.sheltered) return;                             // (inside a building or under the ground the robots can't hit you)
     let m = opts.mesh;
     if (!m) {
       const [core, halo] = opts.color ? shotLook(opts.color) : opts.blue ? [blueBoltMat, blueHaloMat] : [boltMat, haloMat];
@@ -1020,6 +1021,8 @@ function createGame(scene, camera, world, hooks) {
   g.useShip = () => {
     if (g.state !== "playing" || player.health <= 0) return;
     if (player.inCar || (!player.inShip && nearCar() && !nearShip())) { useCar(); return; }
+    const act = base && !player.inShip && !g.lift && base.actionAt(player.pos);
+    if (act) { startLift(act); return; }
     if (player.inShip) {                                // get out: you hop out beside the ship, and it lands by itself
       player.inShip = false;
       const right = new THREE.Vector3(Math.cos(ship.yaw), 0, -Math.sin(ship.yaw));
@@ -1048,9 +1051,10 @@ function createGame(scene, camera, world, hooks) {
   const trainSeat = { kind: "train", pos: new THREE.Vector3(), yaw: 0, speed: 0 };      // (riding the train works like being in a car)
   const nearCar = () => {
     if (player.inCar || player.inShip) return null;
-    if (base && base.train.state === "stop" && base.train.at >= 0) {           // at a station while the train is there: board it
-      const st = base.atStation(player.pos);
-      if (st && st === base.stations[base.train.at]) return trainSeat;
+    const st = base && base.atStation(player.pos);
+    if (st) {                                                                  // on a subway platform while a train is there: board it
+      const t = base.trains.find((t) => t.state === "stop" && base.stations[t.at] === st);
+      if (t) { trainSeat.train = t; return trainSeat; }
     }
     let best = null, bestD = Infinity;
     for (const c of cars) {
@@ -1074,12 +1078,13 @@ function createGame(scene, camera, world, hooks) {
     }
     if (c && c.ride) return;                            // (wait until it has landed)
     if (c && c.kind === "train") {                      // off the train: only at a station, down to the street
-      if (base.train.state !== "stop") { hooks.banner("WAIT FOR THE NEXT STATION"); return; }
+      const t = trainSeat.train;
+      if (t.state !== "stop") { hooks.banner("WAIT FOR THE NEXT STATION"); return; }
       player.inCar = null;
-      player.pos.copy(base.stations[base.train.at].ground);
+      player.pos.copy(base.stations[t.at].platform);
       player.vel.set(0, 0, 0); player.onGround = true;
       player.model.root.visible = true;
-      hooks.banner(base.stations[base.train.at].name.toUpperCase());
+      hooks.banner(base.stations[t.at].name.toUpperCase());
       return;
     }
     if (c) {
@@ -1113,7 +1118,7 @@ function createGame(scene, camera, world, hooks) {
       hooks.sound("shipEnter");
       if (car.kind === "taxi") {                        // pick where to go (press its number)
         g.taxiMenu = true;
-        hooks.taxiMenu(base.places.map((p) => ({ name: p.name, here: Math.hypot(p.x - car.pos.x, p.z - car.pos.z) < 30 })));
+        hooks.taxiMenu([...base.places.map((p) => ({ name: p.name, here: Math.hypot(p.x - car.pos.x, p.z - car.pos.z) < 30 })), { name: "Subway (any station)", subway: true }]);
       }
     }
   }
@@ -1121,7 +1126,13 @@ function createGame(scene, camera, world, hooks) {
   // ---- Taxis: they fly you to the place you pick, high enough to clear every building on the way ----
   g.taxiMenuOpen = () => !!g.taxiMenu;
   g.taxiGo = (i) => {
-    const c = player.inCar, p = base && base.places[i];
+    const c = player.inCar;
+    let p = base && base.places[i];
+    if (base && i === base.places.length) {             // "Subway": to one of the subway stations, picked at random (not the one you're at)
+      const far = base.stations.filter((st) => Math.hypot(st.taxi.x - c.pos.x, st.taxi.z - c.pos.z) > 30);
+      const st = far[Math.floor(Math.random() * far.length)];
+      p = { name: "Subway: " + st.name, x: st.taxi.x, z: st.taxi.z };
+    }
     if (!g.taxiMenu || !c || c.kind !== "taxi" || !p) return;
     if (Math.hypot(p.x - c.pos.x, p.z - c.pos.z) < 30) { hooks.banner("YOU ARE HERE ALREADY"); return; }
     let high = 0;
@@ -1175,13 +1186,13 @@ function createGame(scene, camera, world, hooks) {
     base.place(c, g.time);
   }
   function updateTrainRide(dt) {                         // sitting in the train: the camera follows it round the city
-    const t = base.train;
-    trainSeat.pos.copy(t.pos).setY(t.pos.y + 4.5); trainSeat.yaw = t.yaw; trainSeat.speed = t.speed;
+    const t = trainSeat.train;
+    trainSeat.pos.copy(t.front); trainSeat.yaw = t.yaw; trainSeat.speed = t.speed;
     if (g.time - (g.lastLook || -9) > 1) {
       let d = t.yaw - player.yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       player.yaw += d * Math.min(1, dt * 2);
-      player.pitch += (-0.22 - player.pitch) * Math.min(1, dt * 2);
+      player.pitch += (-0.04 - player.pitch) * Math.min(1, dt * 2);
     }
     player.pos.copy(trainSeat.pos);
     world.follow(trainSeat.pos);
@@ -1222,7 +1233,7 @@ function createGame(scene, camera, world, hooks) {
       if (Math.abs(c.speed) > 15) { hooks.sound("land"); burst(c.pos.clone().setY(c.pos.y + 0.5), 12, 0xdfe8ff, 4, 1.5); }
       c.speed *= 0.3;
     }
-    const floor = Math.max(heightAt(c.pos.x, c.pos.z), waterTop()) + 0.6;   // it hovers over the road and over water
+    const floor = Math.max(heightAt(c.pos.x, c.pos.z), waterTop(), flyer ? base.roofAt(c.pos.x, c.pos.z, c.pos.y) : -Infinity) + 0.6;   // it hovers over the road and over water (flying cars land on roofs too)
     if (boat) {
       c.pos.y = waterTop();
       c.pitch += (Math.max(-0.05, Math.min(0.12, c.speed / 34 * 0.12)) - c.pitch) * Math.min(1, dt * 3);   // the front lifts when going fast
@@ -1413,7 +1424,8 @@ function createGame(scene, camera, world, hooks) {
       return;
     }
     player.aimT += ((g.input.aim && g.state === "playing" ? 1 : 0) - player.aimT) * Math.min(1, dt * 12);
-    const fly = player.inShip, drive = player.inCar;
+    const fly = player.inShip, drive = player.inCar, trainCam = drive && drive.kind === "train";
+    const room = base && !fly && !drive ? base.roomAt(player.pos) : null;
     const dist = drive ? (drive.kind === "train" ? 26 : 8) : fly ? THREE.MathUtils.lerp(SH.camDistance, SH.aimDistance, player.aimT) : THREE.MathUtils.lerp(C.distance, C.aimDistance, player.aimT);
     camera.fov = THREE.MathUtils.lerp(C.fov, fly ? SH.aimFov : GUNS[g.gun().type].aimFov || C.aimFov, player.aimT) + (fly ? ship.throttle * 6 : 0);
     camera.updateProjectionMatrix();
@@ -1440,8 +1452,17 @@ function createGame(scene, camera, world, hooks) {
       const seat = new THREE.Vector3(0, 0.75, -0.6).applyEuler(new THREE.Euler(ship.pitch, ship.yaw, ship.roll)).add(ship.pos);
       pivot.copy(seat);
       camera.position.copy(seat);
+    } else if (trainCam) {                                           // in the subway: from the driver's seat at the front
+      pivot.copy(drive.pos);
+      camera.position.copy(drive.pos);
     } else camera.position.copy(pivot).addScaledVector(dir, fly && g.views.ship === 2 ? -dist * 2.2 : -dist);
-    if (base && !firstP && !cockpit) {                               // in BASE: never inside a building (the camera comes closer instead)
+    if (room) {                                                      // inside (a lobby or a subway station): the camera stays in the room
+      const v = room.view;
+      camera.position.x = Math.min(v[1], Math.max(v[0], camera.position.x));
+      camera.position.y = Math.min(v[3], Math.max(v[2], camera.position.y));
+      camera.position.z = Math.min(v[5], Math.max(v[4], camera.position.z));
+    }
+    if (base && !firstP && !cockpit && !room && !trainCam) {                               // in BASE: never inside a building (the camera comes closer instead)
       const from = pivot.clone(), step = camera.position.clone().sub(from).divideScalar(16);
       for (let i = 1; i <= 16; i++) {
         tmp2.copy(from).addScaledVector(step, i);
@@ -1450,8 +1471,8 @@ function createGame(scene, camera, world, hooks) {
         }
       }
     }
-    let floor = standAt(camera.position.x, camera.position.z) + 0.35;
-    if (inWater(camera.position.x, camera.position.z)) floor = Math.max(floor, waterTop() + 0.4);   // never under the water
+    let floor = room || trainCam ? -Infinity : standAt(camera.position.x, camera.position.z) + 0.35;
+    if (!room && !trainCam && inWater(camera.position.x, camera.position.z)) floor = Math.max(floor, waterTop() + 0.4);   // never under the water
     if (camera.position.y < floor) camera.position.y = floor;
     camera.lookAt(pivot.addScaledVector(dir, 30));
     booms.shakeCamera(camera);                                       // explosions shake the camera
@@ -1459,7 +1480,33 @@ function createGame(scene, camera, world, hooks) {
   }
 
   // ---- One step of time ----
+  // The elevator (and the stairs to the subway): the screen goes dark, the floors count up or down, and you come out at the other end.
+  function startLift(act) {
+    const lift = act.kind === "liftUp" || act.kind === "liftDown";
+    g.lift = { act, t: 0, dur: lift ? 2.6 : 1.2, moved: false };
+    player.vel.set(0, 0, 0);
+    hooks.sound(lift ? "pickup" : "jump");
+  }
+  function updateLift(dt) {
+    const L = g.lift, a = L.act, k = Math.min(1, L.t / L.dur);
+    L.t += dt;
+    const f = a.kind === "liftUp" ? 1 + Math.floor(k * (a.floors - 1)) : a.kind === "liftDown" ? a.floors - Math.floor(k * (a.floors - 1)) : 0;
+    hooks.fade(a.kind === "liftUp" ? (k >= 1 ? "ROOF" : "\u25B2 " + f) : a.kind === "liftDown" ? (k >= 1 ? "LOBBY" : "\u25BC " + f) : a.kind === "subDown" ? "\u25BC SUBWAY" : "\u25B2 STREET");
+    if (L.t >= L.dur && !L.moved) {
+      L.moved = true;
+      player.pos.copy(a.to); player.vel.set(0, 0, 0); player.onGround = true;
+      player.yaw = a.yaw; player.pitch = -0.08;
+      g.camPivot = null;
+      if (a.kind === "subDown") hooks.banner(a.name.toUpperCase());
+      if (a.kind === "liftUp") hooks.banner("ROOFTOP: FLYING CARS");
+    }
+    if (L.t >= L.dur + 0.35) { g.lift = null; hooks.fade(null); }
+    player.model.root.position.copy(player.pos);
+    world.follow(player.pos);
+  }
   function updatePlayer(dt) {
+    g.sheltered = !!(base && (g.lift || base.roomAt(player.pos) || (player.inCar && player.inCar.kind === "train")));
+    if (g.lift) { updateLift(dt); hooks.prompt(null); return; }
     if (player.inShip) { updateShip(dt); hooks.prompt("flying"); return; }
     if (player.inCar) {
       updateCar(dt);
@@ -1487,7 +1534,12 @@ function createGame(scene, camera, world, hooks) {
       const dx = player.pos.x - c.pos.x, dz = player.pos.z - c.pos.z, d = Math.hypot(dx, dz), min = 1.5 + P.radius;
       if (d < min && d > 0.001 && player.pos.y < c.pos.y + 1) { player.pos.x = c.pos.x + dx / d * min; player.pos.z = c.pos.z + dz / d * min; }
     }
-    const ground = standAt(player.pos.x, player.pos.z);
+    const room = base && base.roomAt(player.pos);
+    if (room && room.walk) {                                        // on a subway platform: you can't walk onto the track
+      const w = room.walk;
+      player.pos.x = Math.min(w[1], Math.max(w[0], player.pos.x)); player.pos.z = Math.min(w[3], Math.max(w[2], player.pos.z));
+    }
+    const ground = room && room.under ? room.y0 : base ? Math.max(standAt(player.pos.x, player.pos.z), base.roofAt(player.pos.x, player.pos.z, player.pos.y)) : standAt(player.pos.x, player.pos.z);
     if (player.pos.y <= ground || (player.onGround && player.vel.y <= 0 && player.pos.y - ground < 0.45)) {
       if (!player.onGround && player.vel.y < -12) hooks.sound("land");
       player.pos.y = ground; player.vel.y = 0; player.onGround = true;
@@ -1554,7 +1606,8 @@ function createGame(scene, camera, world, hooks) {
     if (g.input.fire && (gun.auto || !player.triggerUsed) && player.fireTimer <= 0 && slot.ammo > 0 && player.reloading <= 0) fire();
     // Guns on the ground nearby.
     const near = nearestGun();
-    hooks.prompt(near ? near.type : nearShip() ? "ship" : nearCar() ? nearCar().kind : base && base.atStation(player.pos) ? "trainwait" : null);
+    const act = base && !nearCar() && base.actionAt(player.pos);
+    hooks.prompt(near ? near.type : nearShip() ? "ship" : nearCar() ? nearCar().kind : act ? act.kind : base && base.atStation(player.pos) ? "trainwait" : null);
     // Pickups.
     for (const d of [...g.drops]) {
       if (d.m.position.distanceTo(tmp.copy(player.pos).setY(player.pos.y + 0.8)) < 1.7) {

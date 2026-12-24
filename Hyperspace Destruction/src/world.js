@@ -460,7 +460,7 @@ function createWorld(scene, renderer) {
   world.night = 0;
   if (P.dayNight) {
     const D = { len: 360, f: 0.33 }, sunDay = new THREE.Color(P.sun), sunLow = new THREE.Color(0xffa060), moonC = new THREE.Color(0x9ab4ff);
-    const hemiSky = hemi.color.clone(), hemiGround = hemi.groundColor.clone(), fogDay = scene.fog.color.clone(), fogNight = new THREE.Color(0x0a1222);
+    const hemiSky = hemi.color.clone(), hemiGround = hemi.groundColor.clone(), fogDay = scene.fog.color.clone(), fogNight = new THREE.Color(0x0a1222), fogIn = new THREE.Color(0x14171c);
     // Stars (only seen at night).
     const N = 2500, sp = new Float32Array(N * 3);
     for (let i = 0; i < N; i++) {
@@ -488,8 +488,11 @@ function createWorld(scene, renderer) {
       if (sunDir.y > -0.03) { lightDir.copy(sunDir); sun.color.copy(sunLow).lerp(sunDay, smooth(0, 0.45, sunDir.y)); sun.intensity = P.sunPower * up; }
       else { lightDir.copy(sunDir).negate(); sun.color.copy(moonC); sun.intensity = 0.85 * night; }   // moonlight
       hemi.intensity = 0.55 - night * 0.3;
+      const inside = world.indoor || 0;                                    // indoors and under the ground the sun doesn't reach
+      sun.intensity *= 1 - inside * 0.95; hemi.intensity *= 1 - inside * 0.55;
       hemi.color.copy(hemiSky).lerp(moonC, night * 0.7); hemi.groundColor.copy(hemiGround).multiplyScalar(1 - night * 0.7);
       scene.fog.color.copy(fogDay).lerp(fogNight, night).lerp(sunLow, (1 - night) * smooth(0.35, 0.0, Math.abs(sunDir.y)) * 0.35);
+      if (inside) scene.fog.color.lerp(fogIn, inside * 0.9);
       stars.material.opacity = night;
       if (Math.abs(night - envNight) > 0.04 || dt === 0) {                 // reflections of the sky change too (made again now and then)
         envNight = night;

@@ -3,6 +3,8 @@
 //  - towers of metal and glass (with lit windows), blinking lights on the tallest ones;
 //  - space cars: hover cars parked near the start that you can drive (E), and traffic driving around;
 //  - a huge bridge east over the sea (towers, cables), to an island with a lighthouse.
+//  - a subway in a tunnel under the city (stairs down from the street, 4 stations, 2 trains);
+//  - buildings you can go into: a lobby with an elevator up to the roof, where flying cars are parked.
 //
 // createBase(scene, world) returns { cars, traffic, boxes, boxesAt(x, z), place(car), update(dt, you, driving) }.
 // The city's layout (roads, canals, the sea) is CITY in world.js.
@@ -237,9 +239,88 @@ function createBase(scene, world) {
     { name: "South sea edge", x: 3.5, z: -C.half + 10 },
     { name: "Far city corner", x: -1036, z: -1036 }
   ];
-  // The train line: a loop over the roads 400 m out from the middle, with round corners (no buildings in the corners).
-  const TR = { half: 400, r: 40, y: top + 14 };
-  const TRAIN_CLEAR = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => [a * (TR.half - TR.r / 2), b * (TR.half - TR.r / 2)]);
+  // ---- Walls, floors and ceilings (for the lobbies inside buildings and the subway under the city) ----
+  // A wall facing (nx, nz), centered at (cx, cz), hr wide each way, from y0 to y1. sz is the size of its picture in metres.
+  function wall(kind, cx, cz, nx, nz, hr, y0, y1, sz = 16, u0 = 0) {
+    const P = bucket(kind, cx, cz), rx = nz, rz = -nx;
+    const a = [cx - rx * hr, y0, cz - rz * hr], b = [cx + rx * hr, y0, cz + rz * hr], u1 = u0 + hr * 2 / sz;
+    quad(P, a, b, [b[0], y1, b[2]], [a[0], y1, a[2]], [nx, 0, nz], [[u0, y0 / sz], [u1, y0 / sz], [u1, y1 / sz], [u0, y1 / sz]]);
+  }
+  // The same wall with a doorway in the middle (dw wide, dh high).
+  function doorWall(kind, cx, cz, nx, nz, hr, y0, y1, dw, dh, sz = 16) {
+    const rx = nz, rz = -nx, side = (hr - dw / 2) / 2, off = dw / 2 + side;
+    wall(kind, cx - rx * off, cz - rz * off, nx, nz, side, y0, y1, sz);
+    wall(kind, cx + rx * off, cz + rz * off, nx, nz, side, y0, y1, sz, (hr + dw / 2) / sz);
+    if (y1 > y0 + dh) wall(kind, cx, cz, nx, nz, dw / 2, y0 + dh, y1, sz, (hr - dw / 2) / sz);
+  }
+  function flat(kind, x0, x1, z0, z1, y, up, sz = 8) {           // a floor (facing up) or a ceiling (facing down)
+    const P = bucket(kind, (x0 + x1) / 2, (z0 + z1) / 2), uv = [[x0 / sz, z1 / sz], [x1 / sz, z1 / sz], [x1 / sz, z0 / sz], [x0 / sz, z0 / sz]];
+    if (up) quad(P, [x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [0, 1, 0], uv);
+    else quad(P, [x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [0, -1, 0], [uv[3], uv[2], uv[1], uv[0]]);
+  }
+  base.rooms = []; base.lifts = [];
+  const LOBBY_H = 6, DOOR_W = 3.2, DOOR_H = 4;
+  // A building you can go into: a door facing the street, a lobby with an elevator, and flying cars on the roof.
+  function enterable(kind, x, z, w, d, h, dn) {
+    const y1 = top + h, [dx, dz] = dn, rx = dz, rz = -dx, hnD = dx ? w / 2 : d / 2;
+    for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const hn = nx ? w / 2 : d / 2, hr = nx ? d / 2 : w / 2, door = nx === dx && nz === dz;
+      if (door) doorWall(kind, x + nx * hn, z + nz * hn, nx, nz, hr, top, y1, DOOR_W, DOOR_H);
+      else wall(kind, x + nx * hn, z + nz * hn, nx, nz, hr, top, y1);
+      const ih = hn - 0.3, ihr = hr - 0.3;                         // the lobby's wall, facing in
+      if (door) doorWall("lobbyWall", x + nx * ih, z + nz * ih, -nx, -nz, ihr, top, top + LOBBY_H, DOOR_W, DOOR_H, 4);
+      else wall("lobbyWall", x + nx * ih, z + nz * ih, -nx, -nz, ihr, top, top + LOBBY_H, 4);
+      // The wall around the lobby is solid (with a gap for the door). Above the lobby the whole building is solid.
+      const t = { r: 1, top: top + LOBBY_H + 0.3 };
+      if (!door) world.obstacles.push(Object.assign({ x: x + nx * (hn - 0.15), z: z + nz * (hn - 0.15), hx: nx ? 0.15 : w / 2, hz: nx ? d / 2 : 0.15 }, t));
+      else for (const s of [-1, 1]) {
+        const len = (hr - DOOR_W / 2) / 2, o = DOOR_W / 2 + len, cx = x + nx * (hn - 0.15) + rx * o * s, cz = z + nz * (hn - 0.15) + rz * o * s;
+        world.obstacles.push(Object.assign({ x: cx, z: cz, hx: nx ? 0.15 : len, hz: nx ? len : 0.15 }, t));
+      }
+    }
+    flat("roof", x - w / 2, x + w / 2, z - d / 2, z + d / 2, y1, true);
+    flat("lobbyFloor", x - w / 2 + 0.3, x + w / 2 - 0.3, z - d / 2 + 0.3, z + d / 2 - 0.3, top + 0.04, true, 4);
+    flat("lobbyCeil", x - w / 2 + 0.3, x + w / 2 - 0.3, z - d / 2 + 0.3, z + d / 2 - 0.3, top + LOBBY_H, false, 4);
+    // The sides and top of the doorway, and a glowing frame around it.
+    const dcx = x + dx * (hnD - 0.15), dcz = z + dz * (hnD - 0.15);
+    for (const s of [-1, 1]) wall("steel", dcx + rx * s * DOOR_W / 2, dcz + rz * s * DOOR_W / 2, -rx * s, -rz * s, 0.15, top, top + DOOR_H, 4);
+    const lx = [dcx - rx * DOOR_W / 2 - dx * 0.15, dcx + rx * DOOR_W / 2 + dx * 0.15], lz = [dcz - rz * DOOR_W / 2 - dz * 0.15, dcz + rz * DOOR_W / 2 + dz * 0.15];
+    flat("steel", Math.min(...lx), Math.max(...lx), Math.min(...lz), Math.max(...lz), top + DOOR_H, false, 4);
+    const fx = x + dx * (hnD + 0.06), fz = z + dz * (hnD + 0.06);
+    for (const s of [-1, 1]) box("glow", fx + rx * s * (DOOR_W / 2 + 0.12), top, fz + rz * s * (DOOR_W / 2 + 0.12), 0.24, DOOR_H + 0.24, 0.24, false);
+    box("glow", fx, top + DOOR_H, fz, dx ? 0.24 : DOOR_W + 0.48, 0.24, dx ? DOOR_W + 0.48 : 0.24, false);
+    doorSigns.push([fx + dx * 0.1, top + DOOR_H + 1.1, fz + dz * 0.1, Math.atan2(dx, dz)]);
+    // The elevator, on the back wall of the lobby.
+    const hnB = hnD - 0.3, bx = x - dx * hnB, bz = z - dz * hnB;
+    liftDoors(bx, bz, dx, dz, top, false);
+    // On the roof: the elevator's little house, a landing pad and two flying cars. A low railing all around.
+    const hut = [bx + dx * 2.15, bz + dz * 2.15];
+    box("roof", hut[0], y1, hut[1], dx ? 4 : 5.4, 3.6, dx ? 5.4 : 4, true).bottom = y1 - 0.5;
+    liftDoors(bx + dx * 4.15, bz + dz * 4.15, dx, dz, y1, true);
+    for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const hn = nx ? w / 2 : d / 2, cx = x + nx * (hn - 0.1), cz = z + nz * (hn - 0.1);
+      box("steel", cx, y1, cz, nx ? 0.14 : w, 1.05, nx ? d : 0.14, false);
+      world.obstacles.push({ x: cx, z: cz, hx: nx ? 0.1 : w / 2, hz: nx ? d / 2 : 0.1, r: 1, top: y1 + 1.05, bottom: y1 - 0.6 });
+    }
+    const pad = [x + dx * Math.min(5, hnD * 0.3), z + dz * Math.min(5, hnD * 0.3)];
+    pads.push([pad[0], y1 + 0.05, pad[1]]);
+    const roofCars = [-1, 1].map((s) => [pad[0] + rx * s * 2.8, pad[1] + rz * s * 2.8, Math.atan2(-dx, -dz), y1]);
+    const room = { lobby: true, view: [x - w / 2 + 0.4, x + w / 2 - 0.4, top + 0.2, top + LOBBY_H - 0.3, z - d / 2 + 0.4, z + d / 2 - 0.4], light: new THREE.Vector3(x, top + LOBBY_H - 1, z) };
+    base.rooms.push(room);
+    base.lifts.push({ lobby: new THREE.Vector3(bx + dx * 2.2, top, bz + dz * 2.2), roof: new THREE.Vector3(bx + dx * 6, y1, bz + dz * 6), roofY: y1, floors: Math.max(5, Math.round(h / 4)), yaw: Math.atan2(-dx, -dz) });
+    return { o: solid({ x, z, hx: w / 2, hz: d / 2, r: Math.hypot(w, d) / 2, top: y1, bottom: top + LOBBY_H + 0.3, lobby: room }), roofCars };
+  }
+  // Elevator doors on a wall facing (dx, dz): a steel frame, two shiny doors, a call button and an arrow sign.
+  function liftDoors(cx, cz, dx, dz, y0, roof) {
+    const rx = dz, rz = -dx;
+    wall("steel", cx + dx * 0.03, cz + dz * 0.03, dx, dz, 1.45, y0, y0 + 3.3, 4);
+    wall("liftdoor", cx + dx * 0.06, cz + dz * 0.06, dx, dz, 1.1, y0, y0 + 2.95, 2.2);
+    wall("glow", cx + dx * 0.05 + rx * 1.9, cz + dz * 0.05 + rz * 1.9, dx, dz, 0.16, y0 + 1.15, y0 + 1.55, 1);
+    liftSigns.push([cx + dx * 0.08, y0 + 3.65, cz + dz * 0.08, Math.atan2(dx, dz), roof]);
+  }
+  const doorSigns = [], liftSigns = [], pads = [], roofCarSpots = [];
+  // The subway runs in a tunnel under the city (a loop 400 m out from the middle), deep below the street and the canals.
+  const SUB = { half: 400, r: 40, y: top - 22, tw: 4.5, th: 6.6 };
   // ---- The city's buildings ----
   // The pieces of land between the roads (and canals) where buildings go.
   const lines = [-half, ...C.roads, half], spans = [];
@@ -249,6 +330,7 @@ function createBase(scene, world) {
     if (canal == null) spans.push([a, b]);
     else { spans.push([a, canal - C.canalW / 2 - 2], [canal + C.canalW / 2 + 2, b]); }
   }
+  const lots = [];
   for (const [x0, x1] of spans) for (const [z0, z1] of spans) {
     if (x1 - x0 < 8 || z1 - z0 < 8) continue;
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
@@ -256,20 +338,51 @@ function createBase(scene, world) {
     const nx = x1 - x0 > 40 ? 2 : 1, nz = z1 - z0 > 40 ? 2 : 1;
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const lx0 = x0 + (x1 - x0) * i / nx, lx1 = x0 + (x1 - x0) * (i + 1) / nx, lz0 = z0 + (z1 - z0) * j / nz, lz1 = z0 + (z1 - z0) * (j + 1) / nz;
-      const w = (lx1 - lx0 - 3) * (0.75 + rand() * 0.25), d = (lz1 - lz0 - 3) * (0.75 + rand() * 0.25);
       if (base.places.some((p) => p.x > lx0 - 8 && p.x < lx1 + 8 && p.z > lz0 - 8 && p.z < lz1 + 8)) continue;   // an open square for a taxi stand
-      if (TRAIN_CLEAR.some(([px, pz]) => px > lx0 - 26 && px < lx1 + 26 && pz > lz0 - 26 && pz < lz1 + 26)) continue;   // room for the train's curves
-      const x = (lx0 + lx1) / 2, z = (lz0 + lz1) / 2, far = Math.max(Math.abs(x), Math.abs(z)) / half;
-      const h = (16 + rand() * 40) * (1.9 - far * 1.1) * (rand() < 0.12 ? 1.8 : 1), kind = rand() < 0.5 ? "glass" : "metal";
-      const o = box(kind, x, top, z, w, h, d);
-      if (h > 45 && rand() < 0.7) {                                      // a narrower tower on top
-        const h2 = h * (0.25 + rand() * 0.4);
-        box(kind, x, top + h, z, w * 0.65, h2, d * 0.65, false);
-        o.top = top + h + h2;
-        if (h + h2 > 90) blinkers.push(new THREE.Vector3(x, top + h + h2 + 6, z));
-      } else for (let k = 0; k < 2; k++) box("roof", x + (rand() - 0.5) * w * 0.6, top + h, z + (rand() - 0.5) * d * 0.6, 2 + rand() * 3, 1 + rand() * 1.5, 2 + rand() * 3, false);   // machines on the roof
+      lots.push({ lx0, lx1, lz0, lz1, x: (lx0 + lx1) / 2, z: (lz0 + lz1) / 2 });
     }
   }
+  // Which way is the nearest road from this lot? (The door goes on that side.)
+  const roadSide = (L) => {
+    let best = null, bd = Infinity;
+    for (const [dx, dz, edge] of [[1, 0, L.lx1], [-1, 0, L.lx0], [0, 1, L.lz1], [0, -1, L.lz0]]) {
+      const r = C.roads.find((q) => Math.abs(q - edge) < C.roadW / 2 + 5);
+      if (r != null && Math.abs(r - edge) < bd) { bd = Math.abs(r - edge); best = [dx, dz]; }
+    }
+    return best;
+  };
+  // The buildings you can go into: 16 of the big ones near the start (no two in the same block).
+  const blocks = new Set(), ENTER = new Set();
+  for (const L of [...lots].sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))) {
+    if (ENTER.size >= 16) break;
+    const key = Math.round(L.x / 80) + "," + Math.round(L.z / 80);
+    if (blocks.has(key) || L.lx1 - L.lx0 < 24 || L.lz1 - L.lz0 < 24 || !roadSide(L)) continue;
+    blocks.add(key); ENTER.add(L);
+  }
+  for (const L of lots) {
+    const { lx0, lx1, lz0, lz1, x, z } = L;
+    const w = (lx1 - lx0 - 3) * (0.75 + rand() * 0.25), d = (lz1 - lz0 - 3) * (0.75 + rand() * 0.25);
+    const far = Math.max(Math.abs(x), Math.abs(z)) / half;
+    const h = (16 + rand() * 40) * (1.9 - far * 1.1) * (rand() < 0.12 ? 1.8 : 1), kind = rand() < 0.5 ? "glass" : "metal";
+    if (ENTER.has(L)) {                                                  // (a building you can go into: as big as its lot, with a flat roof)
+      const dn = roadSide(L), ww = lx1 - lx0 - 3, dd = lz1 - lz0 - 3;
+      const e = enterable(kind, x + dn[0] * 0, z + dn[1] * 0, ww, dd, Math.max(36, Math.min(80, h)), dn);
+      roofCarSpots.push(...e.roofCars);
+      continue;
+    }
+    const o = box(kind, x, top, z, w, h, d);
+    if (h > 45 && rand() < 0.7) {                                      // a narrower tower on top (solid too: you can stand on the lower roof)
+      const h2 = h * (0.25 + rand() * 0.4);
+      box(kind, x, top + h, z, w * 0.65, h2, d * 0.65, true);
+      if (h + h2 > 90) blinkers.push(new THREE.Vector3(x, top + h + h2 + 6, z));
+    } else for (let k = 0; k < 2; k++) box("roof", x + (rand() - 0.5) * w * 0.6, top + h, z + (rand() - 0.5) * d * 0.6, 2 + rand() * 3, 1 + rand() * 1.5, 2 + rand() * 3, false);   // machines on the roof
+  }
+  // Is there a roof (or the top of a building) right under this point? Its height, or -Infinity.
+  base.roofAt = (x, z, y) => {
+    let f = -Infinity;
+    for (const o of base.boxesAt(x, z)) if (o.top > f && o.top <= y + 0.75 && Math.abs(x - o.x) <= o.hx && Math.abs(z - o.z) <= o.hz) f = o.top;
+    return f;
+  };
 
   // ---- The huge bridge: a long arch over the sea, two giant towers and the cables that hold it up ----
   const B = C.bridge, I = C.island, len = B.x1 - B.x0, towers = [B.x0 + 250, B.x1 - 250], TOP = 132;
@@ -346,8 +459,8 @@ function createBase(scene, world) {
   world.obstacles.push({ x: LH.x, z: LH.z, r: 6.3, top: top + 62 });
 
   const mastMat = new THREE.MeshStandardMaterial({ color: 0x8a9098, metalness: 0.8, roughness: 0.3 });
-  // ---- The train: an elevated track on pillars, 4 stations, and a 4-car train going round and round ----
-  const tp = new THREE.CurvePath(), V3 = (x, z) => new THREE.Vector3(x, TR.y, z), H = TR.half, R = TR.r;
+  // ---- The subway: a tunnel loop under the city, 4 underground stations, and a 4-car train going round and round ----
+  const tp = new THREE.CurvePath(), V3 = (x, z) => new THREE.Vector3(x, SUB.y, z), H = SUB.half, R = SUB.r, TW = SUB.tw, TH = SUB.th;
   tp.add(new THREE.LineCurve3(V3(-H + R, -H), V3(H - R, -H)));
   tp.add(new THREE.QuadraticBezierCurve3(V3(H - R, -H), V3(H, -H), V3(H, -H + R)));
   tp.add(new THREE.LineCurve3(V3(H, -H + R), V3(H, H - R)));
@@ -358,85 +471,181 @@ function createBase(scene, world) {
   tp.add(new THREE.QuadraticBezierCurve3(V3(-H, -H + R), V3(-H, -H), V3(-H + R, -H)));
   const TL = tp.getLength(), NS = Math.ceil(TL / 4);
   const at = (s) => tp.getPointAt(((s % TL) + TL) % TL / TL), dirAt = (s) => tp.getTangentAt(((s % TL) + TL) % TL / TL);
-  for (let i = 0; i < NS; i++) {                                  // the track: a steel beam with two rails on top
-    const a = at(i * TL / NS), b = at((i + 1) * TL / NS), ta = dirAt(i * TL / NS), tb = dirAt((i + 1) * TL / NS);
-    const na = [-ta.z, ta.x], nb = [-tb.z, tb.x], P = bucket("steel", a.x, a.z), uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
-    const side = (o, y0, y1) => {                                // one side of the beam (at distance o from the middle)
-      const A0 = [a.x + na[0] * o, a.y + y0, a.z + na[1] * o], B0 = [b.x + nb[0] * o, b.y + y0, b.z + nb[1] * o];
-      const A1 = [A0[0], a.y + y1, A0[2]], B1 = [B0[0], b.y + y1, B0[2]];
-      if (o > 0) quad(P, B0, A0, A1, B1, [na[0], 0, na[1]], uv); else quad(P, A0, B0, B1, A1, [-na[0], 0, -na[1]], uv);
-    };
-    const topQ = (o0, o1, y) => quad(P, [a.x + na[0] * o1, a.y + y, a.z + na[1] * o1], [b.x + nb[0] * o1, b.y + y, b.z + nb[1] * o1], [b.x + nb[0] * o0, b.y + y, b.z + nb[1] * o0], [a.x + na[0] * o0, a.y + y, a.z + na[1] * o0], [0, 1, 0], uv);
-    side(2.2, -1.6, 0); side(-2.2, -1.6, 0); topQ(-2.2, 2.2, 0);
-    for (const r of [-0.75, 0.75]) { side(r + 0.08, 0, 0.18); side(r - 0.08, 0, 0.18); topQ(r - 0.08, r + 0.08, 0.18); }
-  }
-  for (let s = 0; s < TL; s += 24) {                              // pillars
-    const p = at(s);
-    box("steel", p.x, top, p.z, 1.3, TR.y - 1.6 - top, 1.3, false);
-    world.obstacles.push({ x: p.x, z: p.z, r: 0.9, top: TR.y });
-  }
+  const HALL = 30, PW = 12, PY = SUB.y + 1.1;                       // a station hall is 60 m long; the platform is 1.1 m up, beside the track
   const stations = [["South Station", 0, -H], ["East Station", H, 0], ["North Station", 0, H], ["West Station", -H, 0]].map(([name, x, z]) => {
     let best = 0, bd = Infinity;                                  // (where it is along the track)
     for (let s = 0; s < TL; s += 1) { const p = at(s), d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = s; } }
-    const t = dirAt(best), n = [-t.z, t.x];
-    box("steel", x + n[0] * 4.6, TR.y - 1.4, z + n[1] * 4.6, Math.abs(n[0]) * 3 + Math.abs(t.x) * 40 + 0.1, 0.9, Math.abs(n[1]) * 3 + Math.abs(t.z) * 40 + 0.1, false);   // the platform
-    box("roof", x + n[0] * 4.6, TR.y + 4.5, z + n[1] * 4.6, Math.abs(n[0]) * 5 + Math.abs(t.x) * 42 + 0.1, 0.4, Math.abs(n[1]) * 5 + Math.abs(t.z) * 42 + 0.1, false);   // its roof
-    for (const k of [-16, 0, 16]) box("steel", x + n[0] * 6 + t.x * k, TR.y - 1.4, z + n[1] * 6 + t.z * k, 0.4, 6, 0.4, false);
-    // Where you get on, down on the street: at the edge of the road, just past the crossing, with a TRAIN sign.
-    const gx = x + t.x * 12 + n[0] * 5.5, gz = z + t.z * 12 + n[1] * 5.5;
-    return { name, s: best, x, z, ground: new THREE.Vector3(gx, top, gz) };
+    const t = dirAt(best), n = [-t.z, t.x];                       // (n points to the middle of the city: the platform is on that side)
+    const P2 = (along, lat) => [x + t.x * along + n[0] * lat, z + t.z * along + n[1] * lat];
+    const area = (a0, a1, l0, l1) => {                            // a box given along / across the track: [x0, x1, z0, z1]
+      const p = P2(a0, l0), q = P2(a1, l1);
+      return [Math.min(p[0], q[0]), Math.max(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[1], q[1])];
+    };
+    return { name, s: best, x, z, t, n, P2, area };
   });
-  base.stations = stations;
+  const inHall = (s) => stations.some((st) => { const d = Math.abs(((s - st.s) % TL + TL * 1.5) % TL - TL / 2); return d < HALL; });
+  for (let i = 0; i < NS; i++) {                                  // the tunnel: walls, a ceiling with a light, the track bed and two rails
+    const s0 = i * TL / NS, s1 = (i + 1) * TL / NS, a = at(s0), b = at(s1), ta = dirAt(s0), tb = dirAt(s1);
+    const na = [-ta.z, ta.x], nb = [-tb.z, tb.x], uv = [[s0 / 4, 0], [s1 / 4, 0], [s1 / 4, 1], [s0 / 4, 1]];
+    const A = (o, y) => [a.x + na[0] * o, a.y + y, a.z + na[1] * o], B = (o, y) => [b.x + nb[0] * o, b.y + y, b.z + nb[1] * o];
+    const wallUV = (y0, y1) => [[s0 / 4, y0 / 4], [s1 / 4, y0 / 4], [s1 / 4, y1 / 4], [s0 / 4, y1 / 4]];
+    const up = (kind, o0, o1, y) => quad(bucket(kind, a.x, a.z), A(o0, y), A(o1, y), B(o1, y), B(o0, y), [0, 1, 0], uv);
+    const down = (kind, o0, o1, y) => quad(bucket(kind, a.x, a.z), A(o0, y), B(o0, y), B(o1, y), A(o1, y), [0, -1, 0], uv);
+    const facePlus = (kind, o, y0, y1) => quad(bucket(kind, a.x, a.z), A(o, y0), B(o, y0), B(o, y1), A(o, y1), [na[0], 0, na[1]], wallUV(y0, y1));    // facing +n
+    const faceMinus = (kind, o, y0, y1) => quad(bucket(kind, a.x, a.z), B(o, y0), A(o, y0), A(o, y1), B(o, y1), [-na[0], 0, -na[1]], wallUV(y0, y1)); // facing -n
+    for (const r of [-0.75, 0.75]) { up("rail", r - 0.07, r + 0.07, 0); facePlus("rail", r + 0.07, -0.25, 0); faceMinus("rail", r - 0.07, -0.25, 0); }
+    if (inHall((s0 + s1) / 2)) continue;                          // (in a station the hall is the tunnel)
+    up("trackbed", -TW, TW, -0.25);
+    facePlus("tile", -TW, -0.25, TH); faceMinus("tile", TW, -0.25, TH);
+    down("tunnelTop", -TW, TW, TH);
+    down("glow", -0.35, 0.35, TH - 0.02);
+    if (i % 6 === 0) { facePlus("glow", -TW + 0.02, 2.6, 2.9); faceMinus("glow", TW - 0.02, 2.6, 2.9); }   // lights along the walls
+  }
   const trainSign = (() => {
     const c = document.createElement("canvas"); c.width = 256; c.height = 64;
     const x = c.getContext("2d");
-    x.fillStyle = "#1a3a8a"; x.fillRect(0, 0, 256, 64); x.fillStyle = "#fff"; x.font = "bold 40px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("TRAIN", 128, 34);
+    x.fillStyle = "#1a3a8a"; x.fillRect(0, 0, 256, 64);
+    x.fillStyle = "#fff"; x.beginPath(); x.arc(34, 32, 22, 0, Math.PI * 2); x.fill();
+    x.fillStyle = "#1a3a8a"; x.font = "bold 30px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("M", 34, 34);
+    x.fillStyle = "#fff"; x.font = "bold 38px sans-serif"; x.fillText("SUBWAY", 152, 34);
     const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
     return new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.8 });
   })();
+  const textSign = (text, bg, fg) => {
+    const c = document.createElement("canvas"); c.width = 512; c.height = 96;
+    const x = c.getContext("2d");
+    x.fillStyle = bg; x.fillRect(0, 0, 512, 96);
+    let size = 54;
+    do x.font = "bold " + size + "px sans-serif"; while (x.measureText(text).width > 480 && (size -= 2) > 10);   // (smaller letters if it's long)
+    x.fillStyle = fg; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(text, 256, 50);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+    return new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 1 });
+  };
   const ringMat = new THREE.MeshBasicMaterial({ color: 0x6ac8ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+  const ringAt = (x, y, z) => { const ring = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.0, 32), ringMat); ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + 0.06, z); scene.add(ring); };
+  const signAt = (mat, w, h, x, y, z, yaw) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.y = yaw; scene.add(m); return m; };
+  const exitMat = textSign("EXIT  ▲  STREET", "#0d4a2a", "#fff");
   for (const st of stations) {
-    const g = st.ground, sign = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.6, 0.12), trainSign), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 3, 8), mastMat);
-    pole.position.set(g.x, top + 1.5, g.z); sign.position.set(g.x, top + 3.1, g.z);
-    sign.lookAt(st.x, top + 3.1, st.z);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.0, 32), ringMat);       // a glowing circle to stand in
-    ring.rotation.x = -Math.PI / 2; ring.position.set(g.x, top + 0.08, g.z);
-    scene.add(pole, sign, ring);
-  }
-  // The train's cars: silver with a blue stripe and a band of windows (lit at night). The first car has a rounded nose.
-  const trainBody = new THREE.MeshStandardMaterial({ color: 0xdfe4ea, metalness: 0.6, roughness: 0.3 });
-  const trainBlue = new THREE.MeshStandardMaterial({ color: 0x1a5ad8, metalness: 0.4, roughness: 0.35 });
-  const trainWin = new THREE.MeshStandardMaterial({ color: 0x101820, metalness: 0.9, roughness: 0.08, emissive: 0xffe8b0, emissiveIntensity: 0.05 });
-  const CAR_L = 16, cars4 = [];
-  for (let i = 0; i < 4; i++) {
-    const g = new THREE.Group(), add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
-    add(new THREE.BoxGeometry(3, 2.6, CAR_L), trainBody, 0, 1.9, 0);
-    add(new THREE.BoxGeometry(3.04, 0.9, CAR_L - 1.2), trainWin, 0, 2.3, 0);
-    add(new THREE.BoxGeometry(3.06, 0.3, CAR_L - 0.2), trainBlue, 0, 1.3, 0);
-    add(new THREE.BoxGeometry(2.4, 0.5, CAR_L - 2), trainBody, 0, 0.5, 0);
-    if (i === 0) { const nose = add(new THREE.SphereGeometry(1.5, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), trainBody, 0, 0.6, -CAR_L / 2); nose.rotation.x = -Math.PI / 2; nose.scale.set(1, 1.6, 0.95); }
-    g.rotation.order = "YXZ";
-    scene.add(g);
-    cars4.push(g);
-  }
-  const train = base.train = { s: stations[0].s, speed: 0, state: "stop", wait: 6, next: 1, at: 0, pos: new THREE.Vector3(), yaw: 0 };
-  function updateTrain(dt, you) {
-    if (train.state === "stop") {
-      if ((train.wait -= dt) <= 0) { train.state = "run"; train.at = -1; if (you.distanceTo(train.pos) < 200) Sound.play("trainHorn"); }
-    } else {
-      const goal = stations[train.next], left = ((goal.s - train.s) % TL + TL) % TL;
-      train.speed = Math.min(train.speed + dt * 2.5, 30, Math.sqrt(2 * 1.6 * left) + 0.4);   // speeds up, then slows down for the station
-      train.s += Math.min(left, train.speed * dt);
-      if (left < 0.05) { train.s = goal.s; train.state = "stop"; train.wait = 8; train.speed = 0; train.at = train.next; train.next = (train.next + 1) % stations.length; }
+    const { t, n, P2, area } = st, yawAlong = Math.atan2(t.x, t.z);
+    // The hall: floor, ceiling and walls (the track runs through it), with the platform beside the track.
+    const hall = area(-HALL, HALL, -TW, PW), [x0, x1, z0, z1] = hall;
+    flat("trackbed", x0, x1, z0, z1, SUB.y - 0.25, true, 4);
+    flat("hallTop", x0, x1, z0, z1, SUB.y + TH + 0.6, false, 4);
+    const mid = P2(0, (PW - TW) / 2), lenA = HALL, wid = (PW + TW) / 2;
+    const [ax, az] = P2(0, -TW), [bx2, bz2] = P2(0, PW);
+    wall("tile", ax, az, n[0], n[1], lenA, SUB.y - 0.25, SUB.y + TH + 0.6, 4);           // the far wall (past the track)
+    wall("tile", bx2, bz2, -n[0], -n[1], lenA, SUB.y - 0.25, SUB.y + TH + 0.6, 4);       // the wall behind the platform
+    for (const s of [-1, 1]) {                                                          // the end walls, beside the tunnel's mouth
+      const [ex, ez] = P2(s * HALL, (TW + PW) / 2);
+      wall("tile", ex, ez, -t.x * s, -t.z * s, (PW - TW) / 2, SUB.y - 0.25, SUB.y + TH + 0.6, 4);
+      const [mx, mz] = P2(s * HALL, 0);
+      wall("tile", mx, mz, -t.x * s, -t.z * s, TW, SUB.y + TH, SUB.y + TH + 0.6, 4);   // (a strip over the tunnel's mouth)
     }
-    cars4.forEach((g, i) => {
-      const sc = train.s - i * (CAR_L + 1), p = at(sc), t = dirAt(sc);
-      g.position.set(p.x, p.y + 0.1, p.z);
-      g.rotation.y = Math.atan2(-t.x, -t.z);
-      if (i === 0) { train.pos.copy(g.position); train.yaw = g.rotation.y; }
-    });
+    for (let k = -HALL + 5; k < HALL; k += 10) {                                         // ceiling lights
+      const L = area(k - 3, k + 3, 6.2, 7.2);
+      flat("glow", L[0], L[1], L[2], L[3], SUB.y + TH + 0.58, false, 4);
+    }
+    const plat = area(-HALL, HALL, 2.35, PW);                                           // the platform, with a yellow line at its edge
+    box("platform", (plat[0] + plat[1]) / 2, SUB.y - 0.25, (plat[2] + plat[3]) / 2, plat[1] - plat[0], PY - SUB.y + 0.25, plat[3] - plat[2], false);
+    const edge = area(-HALL, HALL, 2.6, 3.1);
+    flat("yellow", edge[0], edge[1], edge[2], edge[3], PY + 0.01, true, 4);
+    // The way up: stairs at the end of the platform, with a green EXIT sign.
+    for (let k = 0; k < 11; k++) {
+      const sA = area(HALL - 11 + k, HALL - 10 + k, PW - 4.6, PW - 0.6);
+      box("platform", (sA[0] + sA[1]) / 2, PY, (sA[2] + sA[3]) / 2, sA[1] - sA[0], 0.5 * (k + 1), sA[3] - sA[2], false);
+    }
+    const ex = P2(HALL - 12.5, PW - 2.6);
+    st.exit = new THREE.Vector3(ex[0], PY, ex[1]);
+    signAt(exitMat, 3.2, 0.6, ex[0] - t.x * 0.6, PY + 3.3, ex[1] - t.z * 0.6, yawAlong + Math.PI);
+    ringAt(ex[0], PY, ex[1]);
+    const nameMat = textSign(st.name.toUpperCase(), "#1a3a8a", "#fff");
+    for (const k of [-15, 0, 15]) { const p = P2(k, PW - 0.05); signAt(nameMat, 5, 0.95, p[0], PY + 3.1, p[1], Math.atan2(-n[0], -n[1])); }
+    const pw = area(-HALL + 1, HALL - 13.5, 3.2, PW - 0.6);                             // where you can walk (not onto the track)
+    st.room = { under: true, station: st, walk: pw, y0: PY, view: [x0 + 0.3, x1 - 0.3, SUB.y + 0.3, SUB.y + TH + 0.3, z0 + 0.3, z1 - 0.3], light: new THREE.Vector3(mid[0], SUB.y + TH - 0.4, mid[1]) };
+    base.rooms.push(st.room);
+    const pf = P2(0, 4.2);
+    st.platform = new THREE.Vector3(pf[0], PY, pf[1]);                                // (where you step off the train)
+    // Up on the street: the stairs down, under a glass roof, with a SUBWAY sign (on the sidewalk beside the road).
+    const hole = area(9.6, 14.6, 8.5, 10);
+    flat("dark", hole[0], hole[1], hole[2], hole[3], top + 0.05, true, 4);
+    const roofA = area(9.2, 15, 8.2, 10.3);
+    box("roof", (roofA[0] + roofA[1]) / 2, top + 2.9, (roofA[2] + roofA[3]) / 2, roofA[1] - roofA[0], 0.15, roofA[3] - roofA[2], false);
+    for (const [al, la] of [[9.3, 8.3], [9.3, 10.2], [14.9, 8.3], [14.9, 10.2]]) { const p = P2(al, la); box("steel", p[0], top, p[1], 0.12, 2.9, 0.12, false); }
+    for (const la of [8.35, 10.15]) { const r = area(9.6, 14.6, la - 0.05, la + 0.05); box("steel", (r[0] + r[1]) / 2, top, (r[2] + r[3]) / 2, r[1] - r[0], 1.0, r[3] - r[2], false); }
+    const tp2 = P2(5, 3.5);
+    st.taxi = { x: tp2[0], z: tp2[1] };                                               // (where a taxi lets you out: on the road by the stairs)
+    const gp = P2(7.4, 9.25);
+    st.ground = new THREE.Vector3(gp[0], top, gp[1]);
+    const sp = P2(9.2, 9.25);
+    signAt(trainSign, 2.8, 0.7, sp[0], top + 3.4, sp[1], yawAlong + Math.PI);
+    ringAt(gp[0], top, gp[1]);
   }
-  base.atStation = (p) => stations.find((st) => Math.hypot(p.x - st.ground.x, p.z - st.ground.z) < 3.5 && p.y < top + 3);
+  base.stations = stations;
+  // Is this point in one of the rooms (a station under the ground or a building's lobby)?
+  base.roomAt = (p) => {
+    if (p.y < top - 6) return stations.map((s) => s.room).find((r) => p.x > r.view[0] - 1 && p.x < r.view[1] + 1 && p.z > r.view[4] - 1 && p.z < r.view[5] + 1) || null;
+    for (const o of base.boxesAt(p.x, p.z)) if (o.lobby && p.y < o.bottom - 0.5 && Math.abs(p.x - o.x) < o.hx - 0.25 && Math.abs(p.z - o.z) < o.hz - 0.25) return o.lobby;
+    return null;
+  };
+  // Something to do with E here? (The elevator up or down, the stairs down to the subway or up to the street.)
+  base.actionAt = (p) => {
+    for (const L of base.lifts) {
+      if (Math.abs(p.y - top) < 1.2 && Math.hypot(p.x - L.lobby.x, p.z - L.lobby.z) < 2.2) return { kind: "liftUp", to: L.roof, yaw: L.yaw, floors: L.floors };
+      if (Math.abs(p.y - L.roofY) < 1.2 && Math.hypot(p.x - L.roof.x, p.z - L.roof.z) < 2.2) return { kind: "liftDown", to: L.lobby, yaw: L.yaw, floors: L.floors };
+    }
+    for (const st of stations) {
+      if (p.y > top - 1 && Math.hypot(p.x - st.ground.x, p.z - st.ground.z) < 2.4) return { kind: "subDown", to: st.exit, yaw: Math.atan2(st.t.x, st.t.z), name: st.name };
+      if (p.y < top - 6 && Math.hypot(p.x - st.exit.x, p.z - st.exit.z) < 2.4) return { kind: "subUp", to: st.ground, yaw: Math.atan2(st.t.x, st.t.z), name: st.name };
+    }
+    return null;
+  };
+  // The train's cars: silver with a blue stripe and a band of windows (lit). The first car has a rounded nose and headlights.
+  const trainBody = new THREE.MeshStandardMaterial({ color: 0xc8ced6, metalness: 0.7, roughness: 0.3, envMapIntensity: 0.25 });
+  const trainBlue = new THREE.MeshStandardMaterial({ color: 0x1a5ad8, metalness: 0.4, roughness: 0.35 });
+  const trainWin = new THREE.MeshStandardMaterial({ color: 0x101820, metalness: 0.9, roughness: 0.08, emissive: 0xffe8b0, emissiveIntensity: 0.7 });
+  const CAR_L = 16;
+  function makeCars() {
+    const cars = [];
+    for (let i = 0; i < 4; i++) {
+      const g = new THREE.Group(), add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+      add(new THREE.BoxGeometry(3, 2.6, CAR_L), trainBody, 0, 1.9, 0);
+      add(new THREE.BoxGeometry(3.04, 0.9, CAR_L - 1.2), trainWin, 0, 2.3, 0);
+      add(new THREE.BoxGeometry(3.06, 0.3, CAR_L - 0.2), trainBlue, 0, 1.3, 0);
+      add(new THREE.BoxGeometry(2.4, 0.5, CAR_L - 2), trainBody, 0, 0.5, 0);
+      if (i === 0) {
+        const nose = add(new THREE.SphereGeometry(1.5, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), trainBody, 0, 0.6, -CAR_L / 2); nose.rotation.x = -Math.PI / 2; nose.scale.set(1, 1.6, 0.95);
+        for (const sx of [-0.8, 0.8]) add(new THREE.SphereGeometry(0.18, 12, 8), CAR_MATS.head, sx, 1.0, -CAR_L / 2 - 1.15);
+      }
+      g.rotation.order = "YXZ";
+      scene.add(g);
+      cars.push(g);
+    }
+    return cars;
+  }
+  // Two trains, on opposite sides of the loop (so you never wait long).
+  base.trains = [0, 2].map((k) => ({ s: stations[k].s, speed: 0, state: "stop", wait: 6, next: (k + 1) % 4, at: k, pos: new THREE.Vector3(), yaw: 0, front: new THREE.Vector3(), cars: makeCars() }));
+  base.train = base.trains[0];
+  function updateTrain(dt, you) {
+    const show = you.y < top - 4;                                  // (they're only seen from under the ground)
+    for (const train of base.trains) {
+      if (train.state === "stop") {
+        if ((train.wait -= dt) <= 0) { train.state = "run"; train.at = -1; if (show && you.distanceTo(train.pos) < 150) Sound.play("trainHorn"); }
+      } else {
+        const goal = stations[train.next], left = ((goal.s - train.s) % TL + TL) % TL;
+        train.speed = Math.min(train.speed + dt * 3.5, 40, Math.sqrt(2 * 2.2 * left) + 0.4);   // speeds up, then slows down for the station
+        train.s += Math.min(left, train.speed * dt);
+        if (left < 0.05) { train.s = goal.s; train.state = "stop"; train.wait = 9; train.speed = 0; train.at = train.next; train.next = (train.next + 1) % stations.length; }
+      }
+      train.cars.forEach((g, i) => {
+        g.visible = show;
+        const sc = train.s + 24 - i * (CAR_L + 1), p = at(sc), t = dirAt(sc);   // (stopped, the train fills the station)
+        g.position.set(p.x, p.y + 0.1, p.z);
+        g.rotation.y = Math.atan2(-t.x, -t.z);
+        if (i === 0) { train.pos.copy(g.position); train.yaw = g.rotation.y; train.front.set(p.x + t.x * 6.5, p.y + 2.7, p.z + t.z * 6.5); }
+      });
+    }
+  }
+  base.atStation = (p) => stations.find((st) => st.room === base.roomAt(p));
 
   // Where a road crosses a canal: a little bridge (a deck underneath and rails).
   for (const r of C.roads) for (const along of ["x", "z"]) for (const c of C.canals) {
@@ -447,7 +656,47 @@ function createBase(scene, world) {
   }
   // ---- Draw all the box shapes ----
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x5a6068, metalness: 0.6, roughness: 0.5 });
-  const mats = { glass: facade(true), metal: facade(false), roof: roofMat, steel: steelMat };
+  // Pictures for the insides: lobby walls, floor tiles and ceiling lights, elevator doors, subway tiles.
+  const tex = (w, h, draw, glowDraw) => { const t = canvasTex(w, h, draw); t.encoding = THREE.sRGBEncoding; return t; };
+  const lobbyWallMap = tex(256, 256, (x, w, h) => {
+    x.fillStyle = "#d8d2c6"; x.fillRect(0, 0, w, h);
+    x.fillStyle = "#b8b0a2"; for (let i = 0; i < 4; i++) x.fillRect(i * 64, 0, 2, h);
+    x.fillStyle = "#6a4a32"; x.fillRect(0, h - 34, w, 30);                  // a wooden strip along the bottom
+    x.fillStyle = "#e8e4dc"; x.fillRect(0, 0, w, 6);
+  });
+  const lobbyFloorMap = tex(256, 256, (x, w, h) => {
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? "#2a2e34" : "#e6e2da"; x.fillRect(i * 64, j * 64, 64, 64); }
+    x.fillStyle = "rgba(0,0,0,0.25)"; for (let i = 0; i <= 4; i++) { x.fillRect(i * 64 - 1, 0, 2, h); x.fillRect(0, i * 64 - 1, w, 2); }
+  });
+  const ceilMap = tex(128, 128, (x, w, h) => { x.fillStyle = "#ffffff"; x.fillRect(0, 0, w, h); x.fillStyle = "#c9ccd0"; x.fillRect(0, 0, w, 4); x.fillRect(0, 0, 4, h); });
+  const ceilGlow = tex(128, 128, (x, w, h) => { x.fillStyle = "#000"; x.fillRect(0, 0, w, h); x.fillStyle = "#fff4e0"; x.fillRect(32, 32, 64, 64); });
+  const doorMap = tex(128, 128, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, "#9aa2ac"); g.addColorStop(0.5, "#e4e8ec"); g.addColorStop(1, "#9aa2ac");
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 300; i++) { x.fillStyle = "rgba(255,255,255,0.15)"; x.fillRect(Math.random() * w, Math.random() * h, 1, 8); }
+    x.fillStyle = "#30343a"; x.fillRect(w / 2 - 1.5, 0, 3, h);              // where the two doors meet
+  });
+  const tileMap = tex(256, 256, (x, w, h) => {
+    x.fillStyle = "#e9ecee"; x.fillRect(0, 0, w, h);
+    x.fillStyle = "#b9c0c6"; for (let i = 0; i <= 16; i++) { x.fillRect(i * 16, 0, 1, h); x.fillRect(0, i * 16, w, 1); }
+    x.fillStyle = "#1a5ad8"; x.fillRect(0, 96, w, 26);                     // a blue band
+    x.fillStyle = "#565d66"; x.fillRect(0, 208, w, 48);
+  });
+  tileMap.repeat.set(1, 1);
+  const glowMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff6e8, emissiveIntensity: 1.5 });
+  const mats = { glass: facade(true), metal: facade(false), roof: roofMat, steel: steelMat, glow: glowMat,
+    lobbyWall: new THREE.MeshStandardMaterial({ envMapIntensity: 0.3, map: lobbyWallMap, emissiveMap: lobbyWallMap, emissive: 0xffffff, emissiveIntensity: 0.08, roughness: 0.6 }),
+    lobbyFloor: new THREE.MeshStandardMaterial({ envMapIntensity: 0.4, map: lobbyFloorMap, emissiveMap: lobbyFloorMap, emissive: 0xffffff, emissiveIntensity: 0.04, roughness: 0.12, metalness: 0.2 }),
+    lobbyCeil: new THREE.MeshStandardMaterial({ envMapIntensity: 0.2, map: ceilMap, emissiveMap: ceilGlow, emissive: 0xffffff, emissiveIntensity: 1.3, roughness: 0.8 }),
+    liftdoor: new THREE.MeshStandardMaterial({ envMapIntensity: 0.6, map: doorMap, metalness: 0.85, roughness: 0.25, emissiveMap: doorMap, emissive: 0xffffff, emissiveIntensity: 0.12 }),
+    tile: new THREE.MeshStandardMaterial({ envMapIntensity: 0.1, map: tileMap, emissiveMap: tileMap, emissive: 0xffffff, emissiveIntensity: 0.06, roughness: 0.35 }),
+    tunnelTop: new THREE.MeshStandardMaterial({ envMapIntensity: 0.08, color: 0x3a3f46, roughness: 0.8 }),
+    hallTop: new THREE.MeshStandardMaterial({ envMapIntensity: 0.08, color: 0x9aa2aa, roughness: 0.7, emissive: 0x444a50, emissiveIntensity: 0.1 }),
+    trackbed: new THREE.MeshStandardMaterial({ envMapIntensity: 0.08, color: 0x2a2d31, roughness: 0.9 }),
+    rail: new THREE.MeshStandardMaterial({ envMapIntensity: 0.4, color: 0xb8bcc2, metalness: 0.9, roughness: 0.25 }),
+    platform: new THREE.MeshStandardMaterial({ envMapIntensity: 0.12, color: 0x8a9096, roughness: 0.6, emissive: 0x30343a, emissiveIntensity: 0.1 }),
+    yellow: new THREE.MeshStandardMaterial({ envMapIntensity: 0.2, color: 0xffd21a, emissive: 0x806800, emissiveIntensity: 0.6 }),
+    dark: new THREE.MeshBasicMaterial({ color: 0x050607 }) };
   for (const { kind, a: [p, n, uv] } of buckets.values()) {
     if (!p.length) continue;
     const g = new THREE.BufferGeometry();
@@ -470,6 +719,23 @@ function createBase(scene, world) {
     scene.add(light);
     return light;
   });
+
+  // Signs over the building doors and over the elevators, and the landing pads on the roofs.
+  const doorSignMat = textSign("ELEVATOR \u25B2 ROOF", "#0a1a2a", "#bff6ff");
+  for (const [x, y, z, yaw] of doorSigns) signAt(doorSignMat, 4.6, 0.86, x, y, z, yaw);
+  const upMat = textSign("\u25B2  ROOF", "#101418", "#7affb0"), downMat = textSign("\u25BC  LOBBY", "#101418", "#7affb0");
+  for (const [x, y, z, yaw, roof] of liftSigns) signAt(roof ? downMat : upMat, 1.6, 0.3, x, y, z, yaw);
+  const padTex = canvasTex(256, 256, (x, w, h) => {
+    x.fillStyle = "#1c2128"; x.fillRect(0, 0, w, h);
+    x.strokeStyle = "#ffd21a"; x.lineWidth = 10; x.beginPath(); x.arc(128, 128, 104, 0, Math.PI * 2); x.stroke();
+    x.fillStyle = "#5fe8ff"; x.font = "bold 120px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("\u25B2", 128, 134);
+  });
+  padTex.encoding = THREE.sRGBEncoding; padTex.wrapS = padTex.wrapT = THREE.ClampToEdgeWrapping;
+  const padMat = new THREE.MeshStandardMaterial({ map: padTex, emissiveMap: padTex, emissive: 0xffffff, emissiveIntensity: 0.5, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  for (const [x, y, z] of pads) { const m = new THREE.Mesh(new THREE.PlaneGeometry(11, 11), padMat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; scene.add(m); }
+  // A light that switches on in the room you're in (a lobby or a subway station).
+  const roomLight = new THREE.PointLight(0xfff2e0, 0, 40, 1.4);
+  scene.add(roomLight);
 
   // ---- Roads (in the city, over the bridge and on the island), bridges over the canals, street lights ----
   const roadMat = new THREE.MeshStandardMaterial({ map: roadMap, emissiveMap: roadGlow, emissive: 0xffffff, emissiveIntensity: 0.8, metalness: 0.4, roughness: 0.55,
@@ -555,6 +821,8 @@ function createBase(scene, world) {
   for (let i = 0; i < 3; i++) base.cars.push(newCar(COLORS[i * 3], I.x - 150 + i * 4.4, 22, Math.PI / 2));
   // Flying cars you can fly: a row on the square, to your right.
   for (let i = 0; i < 4; i++) base.cars.push(newCar(COLORS[(i * 3 + 1) % COLORS.length], 16 + i * 5.5, -34, 0, "flyer"));
+  // Flying cars on the roofs of the buildings you can go into (take the elevator to the top).
+  roofCarSpots.forEach(([x, z, yaw, y], i) => { const c = newCar(COLORS[(i * 7 + 3) % COLORS.length], x, z, yaw, "flyer"); c.pos.y = y + 0.6; base.cars.push(c); });
   // Taxis: a taxi stand at each of these places. Get in a taxi and pick where to go: it flies you there.
   base.taxis = [];
   const postGeo = new THREE.CylinderGeometry(0.08, 0.1, 3.2, 8); postGeo.translate(0, 1.6, 0);
@@ -629,8 +897,11 @@ function createBase(scene, world) {
     }
     for (const c of base.cars) {
       if (c === driving) continue;
-      if (c.flies && !c.ride) {                        // a flying car you got out of floats gently down to the ground
-        const floor = Math.max(heightAt(c.pos.x, c.pos.z), waterTop()) + 0.6;
+      const near = Math.abs(c.pos.x - you.x) < 700 && Math.abs(c.pos.z - you.z) < 700;
+      c.model.root.visible = near;
+      if (!near) continue;
+      if (c.flies && !c.ride) {                        // a flying car you got out of floats gently down to the ground (or a roof)
+        const floor = Math.max(heightAt(c.pos.x, c.pos.z), waterTop(), base.roofAt(c.pos.x, c.pos.z, c.pos.y)) + 0.6;
         if (c.pos.y > floor) c.pos.y = Math.max(floor, c.pos.y - dt * 5);
         c.pitch *= 0.95; c.roll *= 0.95;
       }
@@ -640,13 +911,16 @@ function createBase(scene, world) {
     for (const l of blinkMeshes) l.visible = on;
     beam.rotation.y = time * 0.8;                       // the lighthouse light turns
     updateTrain(dt, you);
+    const room = base.roomAt(you);                      // inside: the room's light is on, and the sun is shut out
+    if (room) roomLight.position.copy(room.light);
+    roomLight.intensity += ((room ? (room.under ? 1.3 : 1.0) : 0) - roomLight.intensity) * Math.min(1, dt * 6 + (dt === 0 ? 1 : 0));
+    world.indoor = (world.indoor || 0) + (((room || you.y < top - 6) ? 1 : 0) - (world.indoor || 0)) * Math.min(1, dt * 5);
     const night = world.night || 0;                     // at night: lit windows, bright street lights and glowing roads
     if (night !== lastNight) {
       lastNight = night;
       mats.glass.emissiveIntensity = mats.metal.emissiveIntensity = 0.35 + night * 1.8;
       lamps.material.emissiveIntensity = 1.6 + night * 4;
       roadMat.emissiveIntensity = 0.8 + night * 1.2;
-      trainWin.emissiveIntensity = 0.05 + night * 1.5;
       beam.material.opacity = 0.12 + night * 0.25;
     }
   };

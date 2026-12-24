@@ -26,6 +26,7 @@ gl_Position = projectionMatrix * mvPosition;`;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   const post = createPost(renderer);                                // the camera look (post.js)
+  const render = () => { post.bloom = 0.55 - (world.indoor || 0) * 0.4; post.render(scene, camera); };   // (less glow indoors: the lights are close)
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -96,10 +97,14 @@ gl_Position = projectionMatrix * mvPosition;`;
       else if (type === "flyer") el.innerHTML = "<b>E</b> fly the flying car";
       else if (type === "boat") el.innerHTML = "<b>E</b> drive the boat";
       else if (type === "taxi") el.innerHTML = "<b>E</b> take a taxi";
-      else if (type === "train") el.innerHTML = "<b>E</b> board the train";
-      else if (type === "trainwait") el.innerHTML = "Train station: wait here for the train";
-      else if (type === "trainride") el.innerHTML = "Riding the train &nbsp; <b>E</b> get off (at a station)";
-      else if (type === "taxiwait") el.innerHTML = "<b>1</b>&ndash;<b>7</b> pick where to go &nbsp; <b>E</b> get out";
+      else if (type === "train") el.innerHTML = "<b>E</b> board the subway";
+      else if (type === "trainwait") el.innerHTML = "Subway platform: wait here for the train";
+      else if (type === "trainride") el.innerHTML = "Riding the subway &nbsp; <b>E</b> get off (at a station)";
+      else if (type === "liftUp") el.innerHTML = "<b>E</b> take the elevator up to the roof";
+      else if (type === "liftDown") el.innerHTML = "<b>E</b> take the elevator down to the lobby";
+      else if (type === "subDown") el.innerHTML = "<b>E</b> go down to the subway";
+      else if (type === "subUp") el.innerHTML = "<b>E</b> go up to the street";
+      else if (type === "taxiwait") el.innerHTML = "<b>1</b>&ndash;<b>8</b> pick where to go &nbsp; <b>E</b> get out";
       else if (type === "taxiride") el.innerHTML = "Sit back and enjoy the ride! &nbsp; <b>E</b> stop here";
       else if (type === "flyingcar") el.innerHTML = "<b>W</b> go &nbsp; <b>A D</b> steer &nbsp; <b>Space</b> up &nbsp; <b>C</b> down &nbsp; <b>Shift</b> boost &nbsp; <b>E</b> get out";
       else if (type === "boating") el.innerHTML = "<b>W</b> go &nbsp; <b>S</b> back &nbsp; <b>A D</b> steer &nbsp; <b>Shift</b> boost &nbsp; <b>E</b> get out";
@@ -111,6 +116,11 @@ gl_Position = projectionMatrix * mvPosition;`;
     taxiMenu(list) {                                                // the taxi's list of places (null hides it)
       $("taxiMenu").classList.toggle("hidden", !list);
       if (list) $("taxiList").innerHTML = list.map((p, i) => `<div class="${p.here ? "here" : ""}"><b>${i + 1}</b>${p.name}${p.here ? " <i>(you are here)</i>" : ""}</div>`).join("");
+    },
+    fade(text) {                                                    // the elevator: a dark screen with the floor number
+      const el = $("liftFade");
+      el.classList.toggle("on", !!text);
+      if (text) $("liftText").textContent = text;
     },
     cockpit(on) { $("cockpit").classList.toggle("hidden", !on); },
     leavePlanet() {                                                 // you flew up out of the sky: off to space
@@ -472,9 +482,9 @@ gl_Position = projectionMatrix * mvPosition;`;
     const boss = game.robots.find((r) => r.isBoss);   // the boss song loops during the fight
     Sound.bossMusic(game.state === "playing" && !!boss, boss && boss !== lastBoss, boss && boss.kind === "tree" ? "tree" : "boss");
     if (boss) lastBoss = boss;
-    post.render(scene, camera);
+    render();
     requestAnimationFrame(frame);
   }
-  game.step = (dt) => { game.update(dt); updateHud(dt); post.render(scene, camera); };   // (for testing)
+  game.step = (dt) => { game.update(dt); world.tick(dt, camera.position); real.update(dt, camera.position); updateHud(dt); render(); };   // (for testing)
   requestAnimationFrame(frame);
 })();
