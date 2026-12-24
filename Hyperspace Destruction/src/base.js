@@ -581,9 +581,55 @@ function createBase(scene, world) {
     ringAt(gp[0], top, gp[1]);
   }
   base.stations = stations;
-  // Is this point in one of the rooms (a station under the ground or a building's lobby)?
+  // ---- The police jail: under the start square. The police bring the robots they catch here and lock them in the cells.
+  // Stairs go down from a little police kiosk on the square. ----
+  const J = { x0: -58, x1: -22, z0: 18, z1: 42, y: top - 20, h: 6, bars: 35 }, JX = (J.x0 + J.x1) / 2;
+  flat("platform", J.x0, J.x1, J.z0, J.z1, J.y, true, 4);
+  flat("hallTop", J.x0, J.x1, J.z0, J.z1, J.y + J.h, false, 4);
+  wall("tile", JX, J.z0, 0, 1, (J.x1 - J.x0) / 2, J.y, J.y + J.h, 4);
+  wall("tile", JX, J.z1, 0, -1, (J.x1 - J.x0) / 2, J.y, J.y + J.h, 4);
+  wall("tile", J.x0, (J.z0 + J.z1) / 2, 1, 0, (J.z1 - J.z0) / 2, J.y, J.y + J.h, 4);
+  wall("tile", J.x1, (J.z0 + J.z1) / 2, -1, 0, (J.z1 - J.z0) / 2, J.y, J.y + J.h, 4);
+  const cells = [], CW = (J.x1 - J.x0) / 6, BAR_H = 3.4;
+  for (let i = 0; i < 6; i++) {                                     // six cells along the back wall, behind bars
+    const cx0 = J.x0 + i * CW, cx = cx0 + CW / 2;
+    if (i > 0) for (const s of [1, -1]) wall("tile", cx0, (J.bars + J.z1) / 2, s, 0, (J.z1 - J.bars) / 2, J.y, J.y + J.h, 4);
+    for (let x = cx0 + 0.35; x < cx0 + CW - 0.2; x += 0.42) box("steel", x, J.y, J.bars, 0.07, BAR_H, 0.07, false);
+    box("steel", cx0 + 0.06, J.y, J.bars, 0.22, BAR_H, 0.22, false);
+    const L = [cx - 1.2, cx + 1.2, J.z1 - 4, J.z1 - 3];
+    flat("glow", L[0], L[1], L[2], L[3], J.y + J.h - 0.02, false, 4);
+    signAt(textSign("CELL " + (i + 1), "#1a2a4a", "#fff"), 2.2, 0.45, cx, J.y + BAR_H + 0.7, J.bars - 0.03, Math.PI);
+    cells.push({ x: cx, z: (J.bars + J.z1) / 2 + 0.4, hw: CW / 2 - 1.2, hd: (J.z1 - J.bars) / 2 - 1.2 });
+  }
+  box("steel", JX, J.y + BAR_H - 0.15, J.bars, J.x1 - J.x0, 0.15, 0.14, false);           // the beam on top of the bars
+  wall("tile", JX, J.bars, 0, -1, (J.x1 - J.x0) / 2, J.y + BAR_H, J.y + J.h, 4);            // (and the wall above them)
+  for (let x = J.x0 + 6; x < J.x1; x += 12) flat("glow", x - 2.5, x + 2.5, 25, 26, J.y + J.h - 0.02, false, 4);
+  signAt(textSign("BASE POLICE JAIL", "#14203a", "#fff"), 6, 1.1, J.x0 + 0.05, J.y + 3.4, 26.5, Math.PI / 2);
+  signAt(textSign("NO ROBOTS ALLOWED OUT", "#5a1414", "#fff"), 5, 0.9, J.x1 - 0.05, J.y + 3.4, 26.5, -Math.PI / 2);
+  signAt(exitMat, 3.2, 0.6, JX, J.y + 3.3, J.z0 + 0.06, 0);
+  ringAt(JX, J.y, J.z0 + 2.2);
+  const jailRoom = { under: true, jail: true, walk: [J.x0 + 0.6, J.x1 - 0.6, J.z0 + 0.8, J.bars - 0.6], y0: J.y,
+                     view: [J.x0 + 0.3, J.x1 - 0.3, J.y + 0.3, J.y + J.h - 0.3, J.z0 + 0.3, J.z1 - 0.3], light: new THREE.Vector3(JX, J.y + J.h - 0.6, 27) };
+  base.rooms.push(jailRoom);
+  // Up on the square: the kiosk over the stairs (a glass roof, railings, a POLICE JAIL sign and a blue light).
+  const K = { x: JX, z: 13 };
+  flat("dark", K.x - 2.5, K.x + 2.5, K.z - 1.5, K.z + 1.5, top + 0.05, true, 4);
+  box("roof", K.x, top + 2.9, K.z, 6, 0.15, 3.8, false);
+  for (const [sx, sz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) box("steel", K.x + sx * 2.9, top, K.z + sz * 1.8, 0.12, 2.9, 0.12, false);
+  box("steel", K.x, top, K.z + 1.75, 5.4, 1.0, 0.1, false);
+  for (const s of [-1, 1]) box("steel", K.x + s * 2.65, top, K.z, 0.1, 1.0, 3.4, false);
+  signAt(textSign("POLICE  ▼  JAIL", "#14203a", "#fff"), 3.4, 0.7, K.x, top + 3.45, K.z - 1.95, Math.PI);
+  const jailLamp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.25, 0.3), new THREE.MeshStandardMaterial({ color: 0x2050ff, emissive: 0x1030ff, emissiveIntensity: 3 }));
+  jailLamp.position.set(K.x, top + 3.2, K.z);
+  scene.add(jailLamp);
+  ringAt(K.x, top, K.z - 3.2);
+  base.jail = { room: jailRoom, cells, floor: J.y, exit: new THREE.Vector3(JX, J.y, J.z0 + 2.2), ground: new THREE.Vector3(K.x, top, K.z - 3.2), drop: new THREE.Vector3(K.x, top, 2.5), lamp: jailLamp };
+  // Is this point in one of the rooms (a station under the ground, the jail, or a building's lobby)?
   base.roomAt = (p) => {
-    if (p.y < top - 6) return stations.map((s) => s.room).find((r) => p.x > r.view[0] - 1 && p.x < r.view[1] + 1 && p.z > r.view[4] - 1 && p.z < r.view[5] + 1) || null;
+    if (p.y < top - 6) {
+      if (p.x > J.x0 - 1 && p.x < J.x1 + 1 && p.z > J.z0 - 1 && p.z < J.z1 + 1) return jailRoom;
+      return stations.map((s) => s.room).find((r) => p.x > r.view[0] - 1 && p.x < r.view[1] + 1 && p.z > r.view[4] - 1 && p.z < r.view[5] + 1) || null;
+    }
     for (const o of base.boxesAt(p.x, p.z)) if (o.lobby && p.y < o.bottom - 0.5 && Math.abs(p.x - o.x) < o.hx - 0.25 && Math.abs(p.z - o.z) < o.hz - 0.25) return o.lobby;
     return null;
   };
@@ -593,6 +639,9 @@ function createBase(scene, world) {
       if (Math.abs(p.y - top) < 1.2 && Math.hypot(p.x - L.lobby.x, p.z - L.lobby.z) < 2.2) return { kind: "liftUp", to: L.roof, yaw: L.yaw, floors: L.floors };
       if (Math.abs(p.y - L.roofY) < 1.2 && Math.hypot(p.x - L.roof.x, p.z - L.roof.z) < 2.2) return { kind: "liftDown", to: L.lobby, yaw: L.yaw, floors: L.floors };
     }
+    const jl = base.jail;
+    if (p.y > top - 1 && Math.hypot(p.x - jl.ground.x, p.z - jl.ground.z) < 2.4) return { kind: "jailDown", to: jl.exit, yaw: Math.PI };
+    if (p.y < top - 6 && Math.hypot(p.x - jl.exit.x, p.z - jl.exit.z) < 2.4) return { kind: "jailUp", to: jl.ground, yaw: 0 };
     for (const st of stations) {
       if (p.y > top - 1 && Math.hypot(p.x - st.ground.x, p.z - st.ground.z) < 2.4) return { kind: "subDown", to: st.exit, yaw: Math.atan2(st.t.x, st.t.z), name: st.name };
       if (p.y < top - 6 && Math.hypot(p.x - st.exit.x, p.z - st.exit.z) < 2.4) return { kind: "subUp", to: st.ground, yaw: Math.atan2(st.t.x, st.t.z), name: st.name };

@@ -104,6 +104,8 @@ gl_Position = projectionMatrix * mvPosition;`;
       else if (type === "liftDown") el.innerHTML = "<b>E</b> take the elevator down to the lobby";
       else if (type === "subDown") el.innerHTML = "<b>E</b> go down to the subway";
       else if (type === "subUp") el.innerHTML = "<b>E</b> go up to the street";
+      else if (type === "jailDown") el.innerHTML = "<b>E</b> go down to the police jail";
+      else if (type === "jailUp") el.innerHTML = "<b>E</b> go up to the street";
       else if (type === "taxiwait") el.innerHTML = "<b>1</b>&ndash;<b>8</b> pick where to go &nbsp; <b>E</b> get out";
       else if (type === "taxiride") el.innerHTML = "Sit back and enjoy the ride! &nbsp; <b>E</b> stop here";
       else if (type === "flyingcar") el.innerHTML = "<b>W</b> go &nbsp; <b>A D</b> steer &nbsp; <b>Space</b> up &nbsp; <b>C</b> down &nbsp; <b>Shift</b> boost &nbsp; <b>E</b> get out";

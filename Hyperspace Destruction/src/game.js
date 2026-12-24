@@ -1491,13 +1491,14 @@ function createGame(scene, camera, world, hooks) {
     const L = g.lift, a = L.act, k = Math.min(1, L.t / L.dur);
     L.t += dt;
     const f = a.kind === "liftUp" ? 1 + Math.floor(k * (a.floors - 1)) : a.kind === "liftDown" ? a.floors - Math.floor(k * (a.floors - 1)) : 0;
-    hooks.fade(a.kind === "liftUp" ? (k >= 1 ? "ROOF" : "\u25B2 " + f) : a.kind === "liftDown" ? (k >= 1 ? "LOBBY" : "\u25BC " + f) : a.kind === "subDown" ? "\u25BC SUBWAY" : "\u25B2 STREET");
+    hooks.fade(a.kind === "liftUp" ? (k >= 1 ? "ROOF" : "\u25B2 " + f) : a.kind === "liftDown" ? (k >= 1 ? "LOBBY" : "\u25BC " + f) : a.kind === "subDown" ? "\u25BC SUBWAY" : a.kind === "jailDown" ? "\u25BC JAIL" : "\u25B2 STREET");
     if (L.t >= L.dur && !L.moved) {
       L.moved = true;
       player.pos.copy(a.to); player.vel.set(0, 0, 0); player.onGround = true;
       player.yaw = a.yaw; player.pitch = -0.08;
       g.camPivot = null;
       if (a.kind === "subDown") hooks.banner(a.name.toUpperCase());
+      if (a.kind === "jailDown") hooks.banner("BASE POLICE JAIL: " + g.jailed.length + (g.jailed.length === 1 ? " ROBOT" : " ROBOTS") + " LOCKED UP");
       if (a.kind === "liftUp") hooks.banner("ROOFTOP: FLYING CARS");
     }
     if (L.t >= L.dur + 0.35) { g.lift = null; hooks.fade(null); }
@@ -1720,7 +1721,8 @@ function createGame(scene, camera, world, hooks) {
     fight: ["I've got your back!", "Robots incoming!", "Let's do this!", "Over here!", "Cover me!", "For BASE!"],
     hit: ["Got one!", "Take that!", "Boom!", "Nice!", "Another one down!", "Ha!", "You're dead!", "Gotcha!", "Too easy!"],
     taunt: ["Ha!", "You're dead!", "Eat this!", "Too slow!", "Is that all you've got?", "Ha ha!", "Come get some!", "Bye bye, robot!"],
-    police: ["POLICE! FREEZE!", "Stop right there, robot!", "You're under arrest!", "Ha! Gotcha!", "You're dead, tin can!", "Backup has arrived!"],
+    police: ["GET OVER HERE, YOU PUNK!!!", "POLICE! FREEZE!", "Stop right there, robot!", "You're under arrest!", "Ha! Gotcha!", "You're dead, tin can!", "Backup has arrived!"],
+    arrest: ["GET OVER HERE, YOU PUNK!!!", "GET OVER HERE, YOU PUNK!!!", "You're going to jail!", "You're under arrest!", "In the car, tin can!"],
     won: ["We did it!", "Great teamwork!", "That'll teach them!", "BASE is safe again!"]
   };
   const pick = (list) => list[Math.floor(rand() * list.length)];
@@ -1901,12 +1903,84 @@ function createGame(scene, camera, world, hooks) {
     }
     hooks.sound("police");
   }
+  // Arrests: a police car pulls a beaten robot up into the car with a blue beam, drives it to the jail under the start square
+  // and locks it in a cell (where it paces up and down). Big robots and bosses are too big to arrest.
+  g.jailed = [];
+  const copBeamGeo = new THREE.CylinderGeometry(0.6, 0.15, 1, 12, 1, true);
+  copBeamGeo.translate(0, 0.5, 0); copBeamGeo.rotateX(Math.PI / 2);
+  const copBeamMat = new THREE.MeshBasicMaterial({ color: 0x4a8aff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const canArrest = (r) => base && base.jail && !r.isBoss && !r.def.huge && !r.def.boss && !r.def.alien;
+  function arrest(c, r) {
+    g.robots.splice(g.robots.indexOf(r), 1);
+    g.score += r.def.score; g.kills++;
+    hooks.coins(CFG.coins[r.kind] || 0);
+    for (const m of r.model.mats || []) m.emissive.setRGB(0, 0, 0);
+    c.prisoner = r; c.beamT = 0; c.beamFrom = r.model.root.position.clone();
+    if (!c.beam) { c.beam = new THREE.Mesh(copBeamGeo, copBeamMat); scene.add(c.beam); }
+    c.beam.visible = true;
+    if (rand() < 0.6 || g.time - (c.saidAt || -99) > 5) bubble(c, pick(SAY.arrest));
+    hooks.sound("pickup");
+  }
+  function lockUp(r) {                                    // into the emptiest cell
+    const J = base.jail, count = J.cells.map((cell) => g.jailed.filter((j) => j.cell === cell).length);
+    const cell = J.cells[count.indexOf(Math.min(...count))];
+    const root = r.model.root;
+    root.visible = false; root.scale.setScalar(1);
+    const j = { r, cell, x: cell.x + (rand() - 0.5) * cell.hw * 2, z: cell.z + (rand() - 0.5) * cell.hd * 2, tx: cell.x, tz: cell.z, yaw: Math.PI, step: 0, wait: rand() * 2 };
+    g.jailed.push(j);
+    if (g.jailed.length > 12) { const old = g.jailed.shift(); scene.remove(old.r.model.root); }   // (the oldest ones are taken away)
+  }
+  function updateJail(dt) {
+    if (!g.jailed.length) return;
+    const inside = base.roomAt(player.pos) === base.jail.room, y0 = base.jail.floor;
+    for (const j of g.jailed) {
+      const root = j.r.model.root, def = j.r.def;
+      root.visible = inside;
+      if (!inside) continue;
+      const dx = j.tx - j.x, dz = j.tz - j.z, d = Math.hypot(dx, dz);
+      let moving = 0;
+      if (d < 0.3) { if ((j.wait -= dt) <= 0) { j.wait = 1 + rand() * 3; j.tx = j.cell.x + (rand() - 0.5) * j.cell.hw * 2; j.tz = j.cell.z + (rand() - 0.5) * j.cell.hd * 2; } }
+      else {
+        const sp = Math.min(d, def.speed * 0.4 * dt);
+        j.x += dx / d * sp; j.z += dz / d * sp; moving = 1;
+        let t = Math.atan2(-dx, -dz) - j.yaw; t = Math.atan2(Math.sin(t), Math.cos(t)); j.yaw += t * Math.min(1, dt * 5);
+      }
+      j.step += dt * (0.6 + 0.4 * moving);
+      root.position.set(j.x, y0 + (def.hover || 0), j.z);
+      root.rotation.set(0, j.yaw, 0);
+      if (j.r.model.anim) j.r.model.anim(j.r.model, j.step, moving, g.time + j.r.seed);
+      else if (j.r.kind === "drone") animateDrone(j.r.model, g.time + j.r.seed);
+      else animateWalker(j.r.model, j.step, moving);
+    }
+  }
   function updatePolice(dt) {
     for (const c of [...g.police]) {
       let target = null, best = Infinity;
       for (const r of g.robots) { const d = r.pos.distanceTo(c.pos); if (d < best) { best = d; target = r; } }
       let goal = null, want = 0;
-      if (target) {
+      const P = c.prisoner;
+      if (P && c.beamT < 1) {                              // pulling the robot up into the car with the beam
+        c.beamT = Math.min(1, c.beamT + dt * 1.1);
+        const k = c.beamT * c.beamT * (3 - 2 * c.beamT), root = P.model.root, top = tmp2.copy(c.pos).setY(c.pos.y + 1.3);
+        root.position.lerpVectors(c.beamFrom, top, k);
+        root.scale.setScalar(1 - 0.85 * k);
+        root.rotation.y += dt * 9;
+        c.beam.position.copy(top); c.beam.lookAt(root.position); c.beam.scale.set(1, 1, Math.max(0.1, top.distanceTo(root.position) + 0.5));
+        if (c.beamT >= 1) { root.visible = false; c.beam.visible = false; }
+      } else if (P) {                                      // off to the jail with it
+        const J = base.jail, dd = Math.hypot(J.drop.x - c.pos.x, J.drop.z - c.pos.z);
+        c.carry = (c.carry || 0) + dt;
+        if (dd < 9 || (c.carry > 60 && c.pos.distanceTo(player.pos) > 100)) { lockUp(P); c.prisoner = null; c.carry = 0; if (rand() < 0.5) talk(c, "police"); }
+        else {
+          // (far from you and from the jail: it skips ahead, out of sight, to a street near the jail)
+          if (dd > 200 && c.pos.distanceTo(player.pos) > 220) {
+            const sx = Math.abs(player.pos.x - (J.drop.x + 200)) > Math.abs(player.pos.x - (J.drop.x - 200)) ? 1 : -1;
+            const nx = J.drop.x + sx * 200;
+            if (Math.hypot(player.pos.x - nx, player.pos.z - J.drop.z) > 120) { c.pos.set(nx, standAt(nx, J.drop.z) + 0.6, J.drop.z); c.yaw = sx > 0 ? Math.PI / 2 : -Math.PI / 2; }
+          }
+          goal = Math.abs(c.pos.z - J.drop.z) < 4 ? J.drop : streetStep(c, J.drop).clone(); want = dd < 30 ? 12 : 30;
+        }
+      } else if (target) {
         if ((c.see -= dt) <= 0) { c.see = 0.3; c.clear = best < 70 && clearLine(tmp2.copy(c.pos).setY(c.pos.y + 1.2), target.pos.clone().setY(target.pos.y + (target.def.centerY ?? 1.4))); }
         if (c.clear && best < 30) {                       // stop and shoot out of the window
           let d = Math.atan2(-(target.pos.x - c.pos.x), -(target.pos.z - c.pos.z)) - c.yaw;
@@ -1915,9 +1989,12 @@ function createGame(scene, camera, world, hooks) {
             c.fire = 0.45;
             const from = c.pos.clone().setY(c.pos.y + 1.2), to = target.pos.clone().setY(target.pos.y + (target.def.centerY ?? 1.4)).add(new THREE.Vector3((rand() - 0.5), (rand() - 0.5) * 0.6, (rand() - 0.5)));
             tracer(from, to, rand() < 0.5 ? 0xff4040 : 0x4a7aff);
-            target.health -= 3; target.flash = 0.08; target.alert = true;
             burst(to, 4, 0xffffff, 3, 1);
-            if (target.health <= 0) { destroyRobot(target); if (rand() < 0.6) talk(c, "police"); }
+            if (target.health <= Math.max(3, target.def.health * 0.5) && canArrest(target)) arrest(c, target);       // beaten: under arrest!
+            else {
+              target.health -= 3; target.flash = 0.08; target.alert = true;
+              if (target.health <= 0) { destroyRobot(target); if (rand() < 0.6) talk(c, "police"); }
+            }
           }
           if (rand() < dt * 0.08) talk(c, "police");
         } else { goal = c.clear || best < 14 ? target.pos : streetStep(c, target.pos).clone(); want = best < 40 ? 14 : 26; }
@@ -1926,7 +2003,7 @@ function createGame(scene, camera, world, hooks) {
       } else {                                            // it's over: drive away, then gone
         c.leave += dt;
         goal = tmp.set(c.pos.x - Math.sin(c.yaw) * 20, 0, c.pos.z - Math.cos(c.yaw) * 20); want = 24;
-        if (c.leave > 12) { scene.remove(c.model.root); if (c.bubble) scene.remove(c.bubble); g.police.splice(g.police.indexOf(c), 1); continue; }
+        if (c.leave > 12) { scene.remove(c.model.root); if (c.bubble) scene.remove(c.bubble); if (c.beam) scene.remove(c.beam); g.police.splice(g.police.indexOf(c), 1); continue; }
       }
       c.speed += (want - c.speed) * Math.min(1, dt * 1.5);
       if (goal) {
@@ -1953,7 +2030,7 @@ function createGame(scene, camera, world, hooks) {
     }
   }
   function updateWaves(dt) {
-    if (PLANET.peaceful) { updateInvasion(dt); updateHelpers(dt); updatePolice(dt); return; }    // BASE: no waves, but robot invasions now and then
+    if (PLANET.peaceful) { updateInvasion(dt); updateHelpers(dt); updatePolice(dt); updateJail(dt); return; }    // BASE: no waves, but robot invasions now and then
     if (g.wave >= CFG.waves.levelEnd && !g.robots.length && g.toSpawn === 0) { winLevel(); return; }   // there is no wave 11
     if (g.robots.length || g.toSpawn > 0) {
       if (g.toSpawn > 0 && (g.spawnTimer -= dt) <= 0) {        // the robots of a wave arrive one after another
