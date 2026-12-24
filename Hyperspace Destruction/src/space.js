@@ -861,18 +861,13 @@
   // ---- Controls ----
   const input = { dx: 0, dy: 0 };
   const SHIP_VIEWS = ["BEHIND THE SHIP", "COCKPIT", "FAR BEHIND"], FOOT_VIEWS = ["OVER THE SHOULDER", "FIRST PERSON"];
-  g.shipView = (save.views && save.views.ship) || 0; g.footView = (save.views && save.views.foot) || 0;
+  g.shipView = 0; g.footView = 0;                                  // (always behind the ship / over the shoulder)
   window.addEventListener("keydown", (e) => {
     if (g.state !== "space" && g.state !== "inside" && g.state !== "hyper") return;
     g.keys[e.code] = true;
     if (e.code === "Space") e.preventDefault();
     if (e.code === "KeyH" && !e.repeat && g.state === "space") { g.mapOpen ? closeMap() : openMap(); }
     if (e.code === "Enter" && g.mapOpen) startHyper();
-    if (e.code === "KeyV" && !e.repeat) {                          // switch views
-      if (g.state === "space") { g.shipView = (g.shipView + 1) % SHIP_VIEWS.length; banner("VIEW: " + SHIP_VIEWS[g.shipView], "Press V to switch views"); }
-      else { g.footView = (g.footView + 1) % FOOT_VIEWS.length; banner("VIEW: " + FOOT_VIEWS[g.footView], "Press V to switch views"); }
-      save.views = { ship: g.shipView, foot: g.footView }; store();
-    }
     if (e.code === "KeyE" && !e.repeat) {
       if (g.state === "space" && g.near) board(g.near);
 

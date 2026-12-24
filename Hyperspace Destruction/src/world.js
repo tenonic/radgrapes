@@ -313,6 +313,7 @@ function createWorld(scene, renderer) {
     lake.position.y = y;
     lake.receiveShadow = true;
     scene.add(lake);
+    world.lake = lake; world.lakeType = type;
   }
   // An aurora: glowing green and blue curtains high in the sky.
   if (P.aurora) {

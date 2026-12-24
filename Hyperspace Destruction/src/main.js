@@ -38,6 +38,7 @@ gl_Position = projectionMatrix * mvPosition;`;
   let pickedMap = CFG.maps[save.map] ? save.map : "kessara";
   setPlanet(pickedMap);
   const world = createWorld(scene, renderer);
+  const real = addRealism(scene, renderer, world);                  // grass, clouds, rippling water, detailed ground (realism.js)
 
   const $ = (id) => document.getElementById(id);
 
@@ -93,7 +94,6 @@ gl_Position = projectionMatrix * mvPosition;`;
       else el.innerHTML = "<b>P</b> pick up <span style='color:" + hex(CFG.guns[type].color) + "'>" + CFG.guns[type].name + "</span>";
       el.classList.remove("hidden");
     },
-    views(v) { save.views = v; store(); },                          // (remembered, also in Space Mode)
     cockpit(on) { $("cockpit").classList.toggle("hidden", !on); },
     leavePlanet() {                                                 // you flew up out of the sky: off to space
       $("fade").style.transition = "opacity 1.4s"; $("fade").style.background = "#000";
@@ -135,7 +135,6 @@ gl_Position = projectionMatrix * mvPosition;`;
     }
   };
   const game = createGame(scene, camera, world, hooks);
-  if (save.views) { game.views.foot = save.views.foot || 0; game.views.ship = save.views.ship || 0; }
   game.setSkin(save.skin);
   game.setShip(save.ship);
   game.applyStats(save);                                           // your ship and upgrades
@@ -197,7 +196,6 @@ gl_Position = projectionMatrix * mvPosition;`;
     if (e.code === "KeyR") game.reload();
     if (e.code === "KeyP") game.pickUp();
     if (e.code === "KeyE" && !e.repeat) game.useShip();
-    if (e.code === "KeyV" && !e.repeat) game.switchView();
     if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3") game.switchTo(+e.code.slice(5) - 1);
     if (e.code === "Space") e.preventDefault();
     if (e.code === "Escape" && !document.pointerLockElement) pauseGame();
@@ -443,6 +441,7 @@ gl_Position = projectionMatrix * mvPosition;`;
     last = now;
     game.update(dt);
     world.tick(dt, camera.position);
+    real.update(dt, camera.position);
     if (game.state === "playing" || game.state === "over" || game.state === "won") updateHud(dt);
     const boss = game.robots.find((r) => r.isBoss);   // the boss song loops during the fight
     Sound.bossMusic(game.state === "playing" && !!boss, boss && boss !== lastBoss, boss && boss.kind === "tree" ? "tree" : "boss");
