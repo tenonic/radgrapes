@@ -103,6 +103,7 @@ const Sound = (() => {
     hangar() { tone("sine", 200, 600, 0.5, 0.1); noise(0.4, 0.1, "bandpass", 800, 2000); },
     swap() { noise(0.08, 0.15, "bandpass", 1500, 800); tone("square", 500, 500, 0.03, 0.05, 0.08); },
     enemyShot() { tone("square", 520, 140, 0.18, 0.05); },
+    police() { for (let i = 0; i < 2; i++) { tone("square", 700, 1050, 0.25, 0.035, i * 0.5); tone("square", 1050, 700, 0.25, 0.035, i * 0.5 + 0.25); } },   // a police car
     siren() { for (let i = 0; i < 3; i++) { tone("sawtooth", 480, 900, 0.6, 0.07, i * 1.2); tone("sawtooth", 900, 480, 0.6, 0.07, i * 1.2 + 0.6); } },   // a robot invasion
     trainHorn() { tone("sawtooth", 330, 330, 0.9, 0.07); tone("sawtooth", 415, 415, 0.9, 0.05); tone("sawtooth", 330, 330, 0.5, 0.06, 1.1); tone("sawtooth", 415, 415, 0.5, 0.04, 1.1); },
     hit() { tone("triangle", 1800, 1500, 0.05, 0.1); },

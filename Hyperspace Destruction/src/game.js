@@ -1639,11 +1639,13 @@ function createGame(scene, camera, world, hooks) {
     hooks.sound("siren");
     setTimeout(() => g.state === "playing" && hooks.banner("CITIZENS ARE COMING TO HELP!"), 2600);
     spawnHelpers(2 + Math.min(3, INV.n));
+    INV.policeIn = 1.5;                                  // the police come too
   }
   g.startInvasion = () => { if (INV && !INV.active) startInvasion(); };   // (for testing)
   function updateInvasion(dt) {
     if (!INV) return;
     if (!INV.active) { if ((INV.timer -= dt) <= 0 && !player.inCar) startInvasion(); return; }
+    if (INV.policeIn > 0 && (INV.policeIn -= dt) <= 0) spawnPolice(3 + Math.min(2, INV.n - 1));
     if (g.toSpawn > 0 && (g.spawnTimer -= dt) <= 0) {
       g.spawnTimer = 0.7; g.toSpawn--;
       const n = g.spawned++;
@@ -1716,7 +1718,9 @@ function createGame(scene, camera, world, hooks) {
             "There are flying cars on the roofs!", "Take the elevator to the top!", "Stay safe out there."],
     night: ["Beautiful night, isn't it?", "Look at all the city lights!", "Can't sleep either?", "The lighthouse looks great at night."],
     fight: ["I've got your back!", "Robots incoming!", "Let's do this!", "Over here!", "Cover me!", "For BASE!"],
-    hit: ["Got one!", "Take that!", "Boom!", "Nice!", "Another one down!"],
+    hit: ["Got one!", "Take that!", "Boom!", "Nice!", "Another one down!", "Ha!", "You're dead!", "Gotcha!", "Too easy!"],
+    taunt: ["Ha!", "You're dead!", "Eat this!", "Too slow!", "Is that all you've got?", "Ha ha!", "Come get some!", "Bye bye, robot!"],
+    police: ["POLICE! FREEZE!", "Stop right there, robot!", "You're under arrest!", "Ha! Gotcha!", "You're dead, tin can!", "Backup has arrived!"],
     won: ["We did it!", "Great teamwork!", "That'll teach them!", "BASE is safe again!"]
   };
   const pick = (list) => list[Math.floor(rand() * list.length)];
@@ -1797,6 +1801,7 @@ function createGame(scene, camera, world, hooks) {
           pushOut(h.pos, P.radius);
           if (Math.hypot(h.pos.x - bx, h.pos.z - bz) < P.walk * 0.1 * dt) h.side = -h.side;
           h.strafe = h.side;
+          if (rand() < dt * 0.06) talk(h, "taunt");           // (just for fun)
           if ((h.fire -= dt) <= 0) {
             const G = GUNS[h.gun];
             h.fire = h.gun === "storm" ? 0.18 : h.gun === "scatter" ? 0.8 : 0.4;
@@ -1864,8 +1869,91 @@ function createGame(scene, camera, world, hooks) {
       }
     }
   }
+  // ---- Police cars: in an invasion they race in along the streets, chase the robots and shoot at them (lights flashing).
+  // When it's over they drive off. ----
+  g.police = [];
+  const copRed = new THREE.MeshStandardMaterial({ color: 0xff2020, emissive: 0xff1010, emissiveIntensity: 3 });
+  const copBlue = new THREE.MeshStandardMaterial({ color: 0x2050ff, emissive: 0x1030ff, emissiveIntensity: 3 });
+  const copSign = (() => {
+    const c = document.createElement("canvas"); c.width = 256; c.height = 48;
+    const x = c.getContext("2d");
+    x.fillStyle = "#14203a"; x.fillRect(0, 0, 256, 48);
+    x.fillStyle = "#fff"; x.font = "bold 36px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("POLICE", 128, 26);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+    return new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.6 });
+  })();
+  function spawnPolice(n) {
+    if (!base) return;
+    const spots = [];                                     // street crossings 90 - 170 m away
+    for (let X = -1200; X <= 1200; X += 80) for (let Z = -1200; Z <= 1200; Z += 80) {
+      const d = Math.hypot(X - player.pos.x, Z - player.pos.z);
+      if (d > 90 && d < 170 && heightAt(X, Z) >= CITY.top - 0.01) spots.push([X, Z]);
+    }
+    for (let i = 0; i < n && spots.length; i++) {
+      const [x, z] = spots.splice(Math.floor(rand() * spots.length), 1)[0];
+      const model = makeHoverCar(0xf2f4f6, "car");
+      const bar = new THREE.Group(), red = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.32), copRed), blue = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.32), copBlue);
+      red.position.x = -0.3; blue.position.x = 0.3; bar.add(red, blue); bar.position.set(0, 1.18, 0.15);
+      for (const sx of [-1, 1]) { const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.28), copSign); sg.position.set(sx * 1.07, 0.5, 0.2); sg.rotation.y = sx * Math.PI / 2; model.body.add(sg); }
+      model.body.add(bar);
+      scene.add(model.root);
+      g.police.push({ model, red, blue, pos: new THREE.Vector3(x, standAt(x, z) + 0.6, z), yaw: Math.atan2(-(player.pos.x - x), -(player.pos.z - z)), speed: 0, fire: 1, see: 0, clear: false, leave: 0, flash: rand() * 6 });
+    }
+    hooks.sound("police");
+  }
+  function updatePolice(dt) {
+    for (const c of [...g.police]) {
+      let target = null, best = Infinity;
+      for (const r of g.robots) { const d = r.pos.distanceTo(c.pos); if (d < best) { best = d; target = r; } }
+      let goal = null, want = 0;
+      if (target) {
+        if ((c.see -= dt) <= 0) { c.see = 0.3; c.clear = best < 70 && clearLine(tmp2.copy(c.pos).setY(c.pos.y + 1.2), target.pos.clone().setY(target.pos.y + (target.def.centerY ?? 1.4))); }
+        if (c.clear && best < 30) {                       // stop and shoot out of the window
+          let d = Math.atan2(-(target.pos.x - c.pos.x), -(target.pos.z - c.pos.z)) - c.yaw;
+          c.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 3);
+          if ((c.fire -= dt) <= 0) {
+            c.fire = 0.45;
+            const from = c.pos.clone().setY(c.pos.y + 1.2), to = target.pos.clone().setY(target.pos.y + (target.def.centerY ?? 1.4)).add(new THREE.Vector3((rand() - 0.5), (rand() - 0.5) * 0.6, (rand() - 0.5)));
+            tracer(from, to, rand() < 0.5 ? 0xff4040 : 0x4a7aff);
+            target.health -= 3; target.flash = 0.08; target.alert = true;
+            burst(to, 4, 0xffffff, 3, 1);
+            if (target.health <= 0) { destroyRobot(target); if (rand() < 0.6) talk(c, "police"); }
+          }
+          if (rand() < dt * 0.08) talk(c, "police");
+        } else { goal = c.clear || best < 14 ? target.pos : streetStep(c, target.pos).clone(); want = best < 40 ? 14 : 26; }
+      } else if (INV && INV.active) {                     // waiting for the robots: drive up near you
+        if (Math.hypot(player.pos.x - c.pos.x, player.pos.z - c.pos.z) > 18) { goal = streetStep(c, player.pos).clone(); want = 20; }
+      } else {                                            // it's over: drive away, then gone
+        c.leave += dt;
+        goal = tmp.set(c.pos.x - Math.sin(c.yaw) * 20, 0, c.pos.z - Math.cos(c.yaw) * 20); want = 24;
+        if (c.leave > 12) { scene.remove(c.model.root); if (c.bubble) scene.remove(c.bubble); g.police.splice(g.police.indexOf(c), 1); continue; }
+      }
+      c.speed += (want - c.speed) * Math.min(1, dt * 1.5);
+      if (goal) {
+        const dx = goal.x - c.pos.x, dz = goal.z - c.pos.z, dist = Math.hypot(dx, dz);
+        let d = Math.atan2(-dx, -dz) - c.yaw;
+        d = Math.atan2(Math.sin(d), Math.cos(d));
+        c.yaw += d * Math.min(1, dt * 3.5);
+        if (Math.abs(d) > 1.2) c.speed *= 1 - Math.min(1, dt * 3);      // (slows down to turn a corner)
+        if (dist < 1) c.speed = Math.min(c.speed, dist * 4);
+      }
+      const bx = c.pos.x, bz = c.pos.z;
+      c.pos.x -= Math.sin(c.yaw) * c.speed * dt; c.pos.z -= Math.cos(c.yaw) * c.speed * dt;
+      pushOut(c.pos, 1.5);
+      if (c.speed > 4 && Math.hypot(c.pos.x - bx, c.pos.z - bz) < c.speed * dt * 0.3) c.yaw += dt * 2;   // (bumped into something: turn away)
+      c.pos.y = standAt(c.pos.x, c.pos.z) + 0.6;
+      const m = c.model;
+      m.root.position.set(c.pos.x, c.pos.y + Math.sin(g.time * 2.2 + c.flash) * 0.06, c.pos.z);
+      m.root.rotation.set(0, c.yaw, 0);
+      m.under.position.y = -0.55;
+      c.flash += dt;
+      const on = Math.floor(c.flash * 6) % 2 === 0;       // the lights flash red, blue, red, blue...
+      c.red.visible = on; c.blue.visible = !on;
+      if (c.bubble) { c.bubble.position.set(c.pos.x, c.pos.y + 2.2, c.pos.z); c.talk -= dt; c.bubble.visible = c.talk > 0 && c.pos.distanceTo(player.pos) < 50; }
+    }
+  }
   function updateWaves(dt) {
-    if (PLANET.peaceful) { updateInvasion(dt); updateHelpers(dt); return; }    // BASE: no waves, but robot invasions now and then
+    if (PLANET.peaceful) { updateInvasion(dt); updateHelpers(dt); updatePolice(dt); return; }    // BASE: no waves, but robot invasions now and then
     if (g.wave >= CFG.waves.levelEnd && !g.robots.length && g.toSpawn === 0) { winLevel(); return; }   // there is no wave 11
     if (g.robots.length || g.toSpawn > 0) {
       if (g.toSpawn > 0 && (g.spawnTimer -= dt) <= 0) {        // the robots of a wave arrive one after another
