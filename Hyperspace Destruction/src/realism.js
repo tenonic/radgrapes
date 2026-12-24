@@ -181,7 +181,14 @@ function addRealism(scene, renderer, world) {
     clouds.position.y = 420;
     clouds.renderOrder = -1;
     scene.add(clouds);
-    updates.push((dt, cam) => { clouds.position.x = cam.x; clouds.position.z = cam.z; cloudMat.uniforms.time.value = time; });
+    const lit0 = cloudMat.uniforms.cLit.value.clone(), shade0 = cloudMat.uniforms.cShade.value.clone();
+    updates.push((dt, cam) => {
+      clouds.position.x = cam.x; clouds.position.z = cam.z; cloudMat.uniforms.time.value = time;
+      if (P.dayNight) {                                   // darker clouds at night (BASE has day and night)
+        const k = 1 - world.night * 0.92;
+        cloudMat.uniforms.cLit.value.copy(lit0).multiplyScalar(k); cloudMat.uniforms.cShade.value.copy(shade0).multiplyScalar(k);
+      }
+    });
   }
 
   // ---- 4. Water with ripples ----

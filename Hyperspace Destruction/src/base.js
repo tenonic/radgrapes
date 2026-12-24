@@ -237,6 +237,9 @@ function createBase(scene, world) {
     { name: "South sea edge", x: 3.5, z: -C.half + 10 },
     { name: "Far city corner", x: -1036, z: -1036 }
   ];
+  // The train line: a loop over the roads 400 m out from the middle, with round corners (no buildings in the corners).
+  const TR = { half: 400, r: 40, y: top + 14 };
+  const TRAIN_CLEAR = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => [a * (TR.half - TR.r / 2), b * (TR.half - TR.r / 2)]);
   // ---- The city's buildings ----
   // The pieces of land between the roads (and canals) where buildings go.
   const lines = [-half, ...C.roads, half], spans = [];
@@ -255,6 +258,7 @@ function createBase(scene, world) {
       const lx0 = x0 + (x1 - x0) * i / nx, lx1 = x0 + (x1 - x0) * (i + 1) / nx, lz0 = z0 + (z1 - z0) * j / nz, lz1 = z0 + (z1 - z0) * (j + 1) / nz;
       const w = (lx1 - lx0 - 3) * (0.75 + rand() * 0.25), d = (lz1 - lz0 - 3) * (0.75 + rand() * 0.25);
       if (base.places.some((p) => p.x > lx0 - 8 && p.x < lx1 + 8 && p.z > lz0 - 8 && p.z < lz1 + 8)) continue;   // an open square for a taxi stand
+      if (TRAIN_CLEAR.some(([px, pz]) => px > lx0 - 26 && px < lx1 + 26 && pz > lz0 - 26 && pz < lz1 + 26)) continue;   // room for the train's curves
       const x = (lx0 + lx1) / 2, z = (lz0 + lz1) / 2, far = Math.max(Math.abs(x), Math.abs(z)) / half;
       const h = (16 + rand() * 40) * (1.9 - far * 1.1) * (rand() < 0.12 ? 1.8 : 1), kind = rand() < 0.5 ? "glass" : "metal";
       const o = box(kind, x, top, z, w, h, d);
@@ -341,6 +345,99 @@ function createBase(scene, world) {
   scene.add(beam);
   world.obstacles.push({ x: LH.x, z: LH.z, r: 6.3, top: top + 62 });
 
+  const mastMat = new THREE.MeshStandardMaterial({ color: 0x8a9098, metalness: 0.8, roughness: 0.3 });
+  // ---- The train: an elevated track on pillars, 4 stations, and a 4-car train going round and round ----
+  const tp = new THREE.CurvePath(), V3 = (x, z) => new THREE.Vector3(x, TR.y, z), H = TR.half, R = TR.r;
+  tp.add(new THREE.LineCurve3(V3(-H + R, -H), V3(H - R, -H)));
+  tp.add(new THREE.QuadraticBezierCurve3(V3(H - R, -H), V3(H, -H), V3(H, -H + R)));
+  tp.add(new THREE.LineCurve3(V3(H, -H + R), V3(H, H - R)));
+  tp.add(new THREE.QuadraticBezierCurve3(V3(H, H - R), V3(H, H), V3(H - R, H)));
+  tp.add(new THREE.LineCurve3(V3(H - R, H), V3(-H + R, H)));
+  tp.add(new THREE.QuadraticBezierCurve3(V3(-H + R, H), V3(-H, H), V3(-H, H - R)));
+  tp.add(new THREE.LineCurve3(V3(-H, H - R), V3(-H, -H + R)));
+  tp.add(new THREE.QuadraticBezierCurve3(V3(-H, -H + R), V3(-H, -H), V3(-H + R, -H)));
+  const TL = tp.getLength(), NS = Math.ceil(TL / 4);
+  const at = (s) => tp.getPointAt(((s % TL) + TL) % TL / TL), dirAt = (s) => tp.getTangentAt(((s % TL) + TL) % TL / TL);
+  for (let i = 0; i < NS; i++) {                                  // the track: a steel beam with two rails on top
+    const a = at(i * TL / NS), b = at((i + 1) * TL / NS), ta = dirAt(i * TL / NS), tb = dirAt((i + 1) * TL / NS);
+    const na = [-ta.z, ta.x], nb = [-tb.z, tb.x], P = bucket("steel", a.x, a.z), uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    const side = (o, y0, y1) => {                                // one side of the beam (at distance o from the middle)
+      const A0 = [a.x + na[0] * o, a.y + y0, a.z + na[1] * o], B0 = [b.x + nb[0] * o, b.y + y0, b.z + nb[1] * o];
+      const A1 = [A0[0], a.y + y1, A0[2]], B1 = [B0[0], b.y + y1, B0[2]];
+      if (o > 0) quad(P, B0, A0, A1, B1, [na[0], 0, na[1]], uv); else quad(P, A0, B0, B1, A1, [-na[0], 0, -na[1]], uv);
+    };
+    const topQ = (o0, o1, y) => quad(P, [a.x + na[0] * o1, a.y + y, a.z + na[1] * o1], [b.x + nb[0] * o1, b.y + y, b.z + nb[1] * o1], [b.x + nb[0] * o0, b.y + y, b.z + nb[1] * o0], [a.x + na[0] * o0, a.y + y, a.z + na[1] * o0], [0, 1, 0], uv);
+    side(2.2, -1.6, 0); side(-2.2, -1.6, 0); topQ(-2.2, 2.2, 0);
+    for (const r of [-0.75, 0.75]) { side(r + 0.08, 0, 0.18); side(r - 0.08, 0, 0.18); topQ(r - 0.08, r + 0.08, 0.18); }
+  }
+  for (let s = 0; s < TL; s += 24) {                              // pillars
+    const p = at(s);
+    box("steel", p.x, top, p.z, 1.3, TR.y - 1.6 - top, 1.3, false);
+    world.obstacles.push({ x: p.x, z: p.z, r: 0.9, top: TR.y });
+  }
+  const stations = [["South Station", 0, -H], ["East Station", H, 0], ["North Station", 0, H], ["West Station", -H, 0]].map(([name, x, z]) => {
+    let best = 0, bd = Infinity;                                  // (where it is along the track)
+    for (let s = 0; s < TL; s += 1) { const p = at(s), d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = s; } }
+    const t = dirAt(best), n = [-t.z, t.x];
+    box("steel", x + n[0] * 4.6, TR.y - 1.4, z + n[1] * 4.6, Math.abs(n[0]) * 3 + Math.abs(t.x) * 40 + 0.1, 0.9, Math.abs(n[1]) * 3 + Math.abs(t.z) * 40 + 0.1, false);   // the platform
+    box("roof", x + n[0] * 4.6, TR.y + 4.5, z + n[1] * 4.6, Math.abs(n[0]) * 5 + Math.abs(t.x) * 42 + 0.1, 0.4, Math.abs(n[1]) * 5 + Math.abs(t.z) * 42 + 0.1, false);   // its roof
+    for (const k of [-16, 0, 16]) box("steel", x + n[0] * 6 + t.x * k, TR.y - 1.4, z + n[1] * 6 + t.z * k, 0.4, 6, 0.4, false);
+    // Where you get on, down on the street: at the edge of the road, just past the crossing, with a TRAIN sign.
+    const gx = x + t.x * 12 + n[0] * 5.5, gz = z + t.z * 12 + n[1] * 5.5;
+    return { name, s: best, x, z, ground: new THREE.Vector3(gx, top, gz) };
+  });
+  base.stations = stations;
+  const trainSign = (() => {
+    const c = document.createElement("canvas"); c.width = 256; c.height = 64;
+    const x = c.getContext("2d");
+    x.fillStyle = "#1a3a8a"; x.fillRect(0, 0, 256, 64); x.fillStyle = "#fff"; x.font = "bold 40px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("TRAIN", 128, 34);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+    return new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.8 });
+  })();
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0x6ac8ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+  for (const st of stations) {
+    const g = st.ground, sign = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.6, 0.12), trainSign), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 3, 8), mastMat);
+    pole.position.set(g.x, top + 1.5, g.z); sign.position.set(g.x, top + 3.1, g.z);
+    sign.lookAt(st.x, top + 3.1, st.z);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.0, 32), ringMat);       // a glowing circle to stand in
+    ring.rotation.x = -Math.PI / 2; ring.position.set(g.x, top + 0.08, g.z);
+    scene.add(pole, sign, ring);
+  }
+  // The train's cars: silver with a blue stripe and a band of windows (lit at night). The first car has a rounded nose.
+  const trainBody = new THREE.MeshStandardMaterial({ color: 0xdfe4ea, metalness: 0.6, roughness: 0.3 });
+  const trainBlue = new THREE.MeshStandardMaterial({ color: 0x1a5ad8, metalness: 0.4, roughness: 0.35 });
+  const trainWin = new THREE.MeshStandardMaterial({ color: 0x101820, metalness: 0.9, roughness: 0.08, emissive: 0xffe8b0, emissiveIntensity: 0.05 });
+  const CAR_L = 16, cars4 = [];
+  for (let i = 0; i < 4; i++) {
+    const g = new THREE.Group(), add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+    add(new THREE.BoxGeometry(3, 2.6, CAR_L), trainBody, 0, 1.9, 0);
+    add(new THREE.BoxGeometry(3.04, 0.9, CAR_L - 1.2), trainWin, 0, 2.3, 0);
+    add(new THREE.BoxGeometry(3.06, 0.3, CAR_L - 0.2), trainBlue, 0, 1.3, 0);
+    add(new THREE.BoxGeometry(2.4, 0.5, CAR_L - 2), trainBody, 0, 0.5, 0);
+    if (i === 0) { const nose = add(new THREE.SphereGeometry(1.5, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), trainBody, 0, 0.6, -CAR_L / 2); nose.rotation.x = -Math.PI / 2; nose.scale.set(1, 1.6, 0.95); }
+    g.rotation.order = "YXZ";
+    scene.add(g);
+    cars4.push(g);
+  }
+  const train = base.train = { s: stations[0].s, speed: 0, state: "stop", wait: 6, next: 1, at: 0, pos: new THREE.Vector3(), yaw: 0 };
+  function updateTrain(dt, you) {
+    if (train.state === "stop") {
+      if ((train.wait -= dt) <= 0) { train.state = "run"; train.at = -1; if (you.distanceTo(train.pos) < 200) Sound.play("trainHorn"); }
+    } else {
+      const goal = stations[train.next], left = ((goal.s - train.s) % TL + TL) % TL;
+      train.speed = Math.min(train.speed + dt * 2.5, 30, Math.sqrt(2 * 1.6 * left) + 0.4);   // speeds up, then slows down for the station
+      train.s += Math.min(left, train.speed * dt);
+      if (left < 0.05) { train.s = goal.s; train.state = "stop"; train.wait = 8; train.speed = 0; train.at = train.next; train.next = (train.next + 1) % stations.length; }
+    }
+    cars4.forEach((g, i) => {
+      const sc = train.s - i * (CAR_L + 1), p = at(sc), t = dirAt(sc);
+      g.position.set(p.x, p.y + 0.1, p.z);
+      g.rotation.y = Math.atan2(-t.x, -t.z);
+      if (i === 0) { train.pos.copy(g.position); train.yaw = g.rotation.y; }
+    });
+  }
+  base.atStation = (p) => stations.find((st) => Math.hypot(p.x - st.ground.x, p.z - st.ground.z) < 3.5 && p.y < top + 3);
+
   // Where a road crosses a canal: a little bridge (a deck underneath and rails).
   for (const r of C.roads) for (const along of ["x", "z"]) for (const c of C.canals) {
     const len2 = C.canalW + 2, P = (u, v) => along === "x" ? [c + u, v] : [v, c + u];
@@ -365,7 +462,6 @@ function createBase(scene, world) {
   }
   // Antennas with blinking red lights on the tallest towers (and on the bridge towers).
   const redMat = new THREE.MeshStandardMaterial({ color: 0xff2020, emissive: 0xff2020, emissiveIntensity: 3 });
-  const mastMat = new THREE.MeshStandardMaterial({ color: 0x8a9098, metalness: 0.8, roughness: 0.3 });
   const blinkGeo = new THREE.SphereGeometry(0.6, 12, 8), mastGeo = new THREE.CylinderGeometry(0.15, 0.3, 12, 8);
   const blinkMeshes = blinkers.map((p) => {
     const light = new THREE.Mesh(blinkGeo, redMat);
@@ -512,7 +608,7 @@ function createBase(scene, world) {
     car.yaw = Math.atan2(-fx, -fz);
     car.pitch = Math.atan((heightAt(x + fx * 2, z + fz * 2) - heightAt(x - fx * 2, z - fz * 2)) / 4);   // nose up going up the bridge
   }
-  let time = 0;
+  let time = 0, lastNight = -1;
   base.update = (dt, you, driving) => {
     time += dt;
     for (const c of base.traffic) {
@@ -543,6 +639,16 @@ function createBase(scene, world) {
     const on = Math.sin(time * 3) > 0.4;
     for (const l of blinkMeshes) l.visible = on;
     beam.rotation.y = time * 0.8;                       // the lighthouse light turns
+    updateTrain(dt, you);
+    const night = world.night || 0;                     // at night: lit windows, bright street lights and glowing roads
+    if (night !== lastNight) {
+      lastNight = night;
+      mats.glass.emissiveIntensity = mats.metal.emissiveIntensity = 0.35 + night * 1.8;
+      lamps.material.emissiveIntensity = 1.6 + night * 4;
+      roadMat.emissiveIntensity = 0.8 + night * 1.2;
+      trainWin.emissiveIntensity = 0.05 + night * 1.5;
+      beam.material.opacity = 0.12 + night * 0.25;
+    }
   };
   base.update(0, new THREE.Vector3(9999, 0, 9999));
   return base;

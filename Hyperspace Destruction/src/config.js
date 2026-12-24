@@ -148,7 +148,7 @@ const CFG = {
     // Peaceful (no robots). It has its own BASE button, so it is not one of the planet cards.
     base: {
       name: "Base", about: "A huge metal city on the sea, with roads and space cars",
-      metal: true, peaceful: true, hidden: true,
+      metal: true, peaceful: true, hidden: true, dayNight: true, invasions: true,       // day and night; robot invasions now and then
       world: { size: 6400, edge: 2900 },                // a much bigger world: the city is about 2.5 km across, and the bridge and island go east of it
       seed: 2100, offset: 0, hills: 0, ridges: 0, lake: -40, lakeType: "deep", water: 0, deepen: 1,
       sky: { horizon: [0.82, 0.90, 0.98], mid: [0.45, 0.68, 0.95], top: [0.12, 0.34, 0.78], glow: [1.0, 0.96, 0.86] },

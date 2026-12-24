@@ -153,16 +153,20 @@ function createWorld(scene, renderer) {
   const sunDir = new THREE.Vector3(...P.sunDir).normalize();
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { sunDir: { value: sunDir } },
+    uniforms: { sunDir: { value: sunDir }, night: { value: 0 } },
     vertexShader: "varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
-    fragmentShader: `varying vec3 vDir; uniform vec3 sunDir;
+    fragmentShader: `varying vec3 vDir; uniform vec3 sunDir; uniform float night;
       void main(){
         float h = clamp(vDir.y, -0.2, 1.0);
         vec3 horizon = ${v3(P.sky.horizon)}, mid = ${v3(P.sky.mid)}, top = ${v3(P.sky.top)};
         vec3 col = mix(horizon, mid, smoothstep(0.0, 0.25, h));
         col = mix(col, top, smoothstep(0.25, 0.9, h));
         float s = max(dot(normalize(vDir), sunDir), 0.0);
-        col += ${v3(P.sky.glow)} * (pow(s, 8.0) * 0.35 + pow(s, 300.0) * 3.0);
+        float low = clamp(1.0 - abs(sunDir.y) * 4.0, 0.0, 1.0) * (1.0 - night);              // sunrise and sunset: orange near the sun
+        col = mix(col, vec3(1.0, 0.55, 0.3), low * pow(s, 3.0) * 0.55 * (1.0 - smoothstep(0.0, 0.5, h)));
+        col += ${v3(P.sky.glow)} * (pow(s, 8.0) * 0.35 + pow(s, 300.0) * 3.0) * (1.0 - night);
+        vec3 dark = mix(vec3(0.09, 0.12, 0.22), vec3(0.02, 0.03, 0.08), smoothstep(0.0, 0.6, h));    // the night sky
+        col = mix(col, dark, night);
         gl_FragColor = vec4(pow(max(col, 0.0), vec3(2.2)) * 1.35, 1.0);   // (in linear light: the camera look in post.js finishes it)
       }`
   });
@@ -420,6 +424,7 @@ function createWorld(scene, renderer) {
   world.tick = (dt, cam) => {
     t += dt;
     sky.position.copy(cam); skyThings.position.copy(cam);
+    if (world.dayNight) world.dayNight(dt);
     if (world.auroraMat) world.auroraMat.uniforms.time.value = t;
     if (P.lightning) {                  // storms: lightning flashes now and then, then thunder
       world.flash = Math.max(0, (world.flash || 0) - dt * 4);
@@ -449,9 +454,56 @@ function createWorld(scene, renderer) {
   };
 
   // Moves the sun's shadow area along with the player, so shadows are sharp where you are.
+  // Day and night (BASE): the sun goes across the sky, then night comes with stars and moonlight.
+  // A whole day takes 6 minutes (the night goes twice as fast).
+  const lightDir = sunDir.clone();                       // where the light comes from: the sun, or the moon at night
+  world.night = 0;
+  if (P.dayNight) {
+    const D = { len: 360, f: 0.33 }, sunDay = new THREE.Color(P.sun), sunLow = new THREE.Color(0xffa060), moonC = new THREE.Color(0x9ab4ff);
+    const hemiSky = hemi.color.clone(), hemiGround = hemi.groundColor.clone(), fogDay = scene.fog.color.clone(), fogNight = new THREE.Color(0x0a1222);
+    // Stars (only seen at night).
+    const N = 2500, sp = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      const u = Math.random() * Math.PI * 2, v = Math.acos(Math.random() * 0.95);
+      sp.set([Math.sin(v) * Math.cos(u) * 1500, Math.cos(v) * 1500, Math.sin(v) * Math.sin(u) * 1500], i * 3);
+    }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.BufferAttribute(sp, 3));
+    const dot = document.createElement("canvas"); dot.width = dot.height = 32;
+    const dc = dot.getContext("2d"), grad = dc.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grad.addColorStop(0, "rgba(255,255,255,1)"); grad.addColorStop(0.5, "rgba(255,255,255,0.5)"); grad.addColorStop(1, "rgba(255,255,255,0)");
+    dc.fillStyle = grad; dc.fillRect(0, 0, 32, 32);
+    const stars = new THREE.Points(sg, new THREE.PointsMaterial({ size: 3, sizeAttenuation: false, map: new THREE.CanvasTexture(dot), transparent: true, opacity: 0, depthWrite: false, fog: false }));
+    stars.material.defines = { FLAT_WORLD: "" };
+    skyThings.add(stars);
+    let envNight = 0;
+    world.clock = () => { const h = D.f * 24; return String(Math.floor(h)).padStart(2, "0") + ":" + String(Math.floor((h % 1) * 60)).padStart(2, "0"); };
+    world.setTime = (f) => { D.f = f; dayNight(0); };
+    const dayNight = (dt) => {
+      D.f = (D.f + dt / D.len * (world.night > 0.5 ? 2 : 1)) % 1;
+      const a = (D.f - 0.25) * Math.PI * 2;
+      sunDir.set(Math.cos(a), Math.sin(a) * 0.9, -0.35).normalize();          // up in the east, highest at noon, down in the west
+      const night = smooth(0.1, -0.12, sunDir.y), up = smooth(-0.03, 0.3, sunDir.y);
+      world.night = night;
+      skyMat.uniforms.night.value = night;
+      if (sunDir.y > -0.03) { lightDir.copy(sunDir); sun.color.copy(sunLow).lerp(sunDay, smooth(0, 0.45, sunDir.y)); sun.intensity = P.sunPower * up; }
+      else { lightDir.copy(sunDir).negate(); sun.color.copy(moonC); sun.intensity = 0.85 * night; }   // moonlight
+      hemi.intensity = 0.55 - night * 0.3;
+      hemi.color.copy(hemiSky).lerp(moonC, night * 0.7); hemi.groundColor.copy(hemiGround).multiplyScalar(1 - night * 0.7);
+      scene.fog.color.copy(fogDay).lerp(fogNight, night).lerp(sunLow, (1 - night) * smooth(0.35, 0.0, Math.abs(sunDir.y)) * 0.35);
+      stars.material.opacity = night;
+      if (Math.abs(night - envNight) > 0.04 || dt === 0) {                 // reflections of the sky change too (made again now and then)
+        envNight = night;
+        const old = scene.environment;
+        scene.environment = pmrem.fromScene(skyScene, 0.04).texture;
+        if (old) old.dispose();
+      }
+    };
+    world.dayNight = dayNight;
+    dayNight(0);
+  }
   world.follow = (p) => {
     sun.target.position.set(p.x, p.y, p.z);
-    sun.position.copy(p).addScaledVector(sunDir, 150);
+    sun.position.copy(p).addScaledVector(lightDir, 150);
   };
   return world;
 }

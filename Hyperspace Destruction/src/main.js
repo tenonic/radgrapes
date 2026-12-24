@@ -89,13 +89,16 @@ gl_Position = projectionMatrix * mvPosition;`;
       promptShown = type;
       const el = $("prompt");
       hud.classList.toggle("flying", type === "flying");
-      hud.classList.toggle("driving", ["driving", "flyingcar", "boating", "taxiwait", "taxiride"].includes(type));
+      hud.classList.toggle("driving", ["driving", "flyingcar", "boating", "taxiwait", "taxiride", "trainride"].includes(type));
       if (!type) { el.classList.add("hidden"); return; }
       if (type === "ship") el.innerHTML = "<b>E</b> fly the spaceship";
       else if (type === "car") el.innerHTML = "<b>E</b> drive the space car";
       else if (type === "flyer") el.innerHTML = "<b>E</b> fly the flying car";
       else if (type === "boat") el.innerHTML = "<b>E</b> drive the boat";
       else if (type === "taxi") el.innerHTML = "<b>E</b> take a taxi";
+      else if (type === "train") el.innerHTML = "<b>E</b> board the train";
+      else if (type === "trainwait") el.innerHTML = "Train station: wait here for the train";
+      else if (type === "trainride") el.innerHTML = "Riding the train &nbsp; <b>E</b> get off (at a station)";
       else if (type === "taxiwait") el.innerHTML = "<b>1</b>&ndash;<b>7</b> pick where to go &nbsp; <b>E</b> get out";
       else if (type === "taxiride") el.innerHTML = "Sit back and enjoy the ride! &nbsp; <b>E</b> stop here";
       else if (type === "flyingcar") el.innerHTML = "<b>W</b> go &nbsp; <b>A D</b> steer &nbsp; <b>Space</b> up &nbsp; <b>C</b> down &nbsp; <b>Shift</b> boost &nbsp; <b>E</b> get out";
@@ -442,8 +445,9 @@ gl_Position = projectionMatrix * mvPosition;`;
   }
   function finishHud(dt) {
     const p = game.player;
-    $("wave").textContent = PLANET.peaceful ? PLANET.name.toUpperCase() : "WAVE " + Math.max(1, game.wave);
-    $("left").textContent = PLANET.peaceful ? "NO ROBOTS HERE" : PLANET.enemyWord + " LEFT: " + (game.robots.length + (game.toSpawn || 0));
+    const inv = game.invasion;
+    $("wave").textContent = PLANET.peaceful ? PLANET.name.toUpperCase() + (world.clock ? " · " + world.clock() : "") : "WAVE " + Math.max(1, game.wave);
+    $("left").textContent = PLANET.peaceful && !(inv && inv.active) ? "PEACEFUL" : PLANET.enemyWord + " LEFT: " + (game.robots.length + (game.toSpawn || 0));
     $("score").textContent = "SCORE " + game.score;
     const boss = game.robots.find((r) => r.isBoss);
     $("coins").textContent = "COINS " + save.coins;

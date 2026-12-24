@@ -107,7 +107,7 @@ function createGame(scene, camera, world, hooks) {
       const a = rand() * Math.PI * 2, d = W.near + rand() * (W.far - W.near);
       x = player.pos.x + Math.cos(a) * d; z = player.pos.z + Math.sin(a) * d;
       tries++;
-    } while ((Math.hypot(x, z) > CFG.world.edge - 15 || world.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 2)) && tries < 40);
+    } while ((Math.hypot(x, z) > CFG.world.edge - 15 || (PLANET.metal && inWater(x, z)) || world.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 2)) && tries < 40);
     const makers = { walker: makeWalker, drone: makeDrone, alien: makeAlien, ufo: makeUfo, boss: makeBoss, tree: makeTree, behemoth: makeBehemoth, station: makeStation,
                      titan: makeTitan, hive: makeHive, wraith: makeWraith, hydra: makeHydra, warden: makeWarden };
     const model = LOOKS[kind] ? makeLook(kind) : (makers[kind] || BOSS_MAKERS[kind])();      // the newer planets' enemies are built in planet-enemies.js
@@ -747,7 +747,7 @@ function createGame(scene, camera, world, hooks) {
       dropGun(r.pos, kinds[k]);
       if (rand() < CFG.drops.chance) dropPickup(r.pos.clone().add(new THREE.Vector3(1.5, 0, 0)), rand() < 0.5 ? "health" : "shield");
     } else if (rand() < CFG.drops.chance) dropPickup(r.pos.clone(), rand() < 0.5 ? "health" : "shield");
-    if (!g.robots.length && g.toSpawn === 0) {
+    if (!g.robots.length && g.toSpawn === 0 && !PLANET.peaceful) {       // (BASE has invasions instead of waves)
       if (g.wave >= CFG.waves.levelEnd) { winLevel(); return; }      // wave 10 beaten: the level is finished!
       g.waveTimer = CFG.waves.gap; hooks.banner("WAVE " + g.wave + " CLEARED!"); hooks.sound("clear");
     }
@@ -1045,8 +1045,13 @@ function createGame(scene, camera, world, hooks) {
   // Flying cars: Space up, C down. Boats only go on water. ----
   const base = world.base, cars = base ? base.cars : [];
   const NAMES = { car: "SPACE CAR", flyer: "FLYING CAR", boat: "BOAT", taxi: "TAXI: WHERE TO?" };
+  const trainSeat = { kind: "train", pos: new THREE.Vector3(), yaw: 0, speed: 0 };      // (riding the train works like being in a car)
   const nearCar = () => {
     if (player.inCar || player.inShip) return null;
+    if (base && base.train.state === "stop" && base.train.at >= 0) {           // at a station while the train is there: board it
+      const st = base.atStation(player.pos);
+      if (st && st === base.stations[base.train.at]) return trainSeat;
+    }
     let best = null, bestD = Infinity;
     for (const c of cars) {
       const d = Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z);
@@ -1068,6 +1073,15 @@ function createGame(scene, camera, world, hooks) {
       return;
     }
     if (c && c.ride) return;                            // (wait until it has landed)
+    if (c && c.kind === "train") {                      // off the train: only at a station, down to the street
+      if (base.train.state !== "stop") { hooks.banner("WAIT FOR THE NEXT STATION"); return; }
+      player.inCar = null;
+      player.pos.copy(base.stations[base.train.at].ground);
+      player.vel.set(0, 0, 0); player.onGround = true;
+      player.model.root.visible = true;
+      hooks.banner(base.stations[base.train.at].name.toUpperCase());
+      return;
+    }
     if (c) {
       if (c.kind === "taxi") { g.taxiMenu = false; hooks.taxiMenu(null); }
       player.inCar = null;
@@ -1095,7 +1109,7 @@ function createGame(scene, camera, world, hooks) {
       player.model.root.visible = false;
       player.reloading = 0;
       player.yaw = car.yaw; player.pitch = -0.18;
-      hooks.banner(NAMES[car.kind]);
+      hooks.banner(car.kind === "train" ? "ALL ABOARD!" : NAMES[car.kind]);
       hooks.sound("shipEnter");
       if (car.kind === "taxi") {                        // pick where to go (press its number)
         g.taxiMenu = true;
@@ -1160,7 +1174,22 @@ function createGame(scene, camera, world, hooks) {
     world.follow(c.pos);
     base.place(c, g.time);
   }
+  function updateTrainRide(dt) {                         // sitting in the train: the camera follows it round the city
+    const t = base.train;
+    trainSeat.pos.copy(t.pos).setY(t.pos.y + 4.5); trainSeat.yaw = t.yaw; trainSeat.speed = t.speed;
+    if (g.time - (g.lastLook || -9) > 1) {
+      let d = t.yaw - player.yaw;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      player.yaw += d * Math.min(1, dt * 2);
+      player.pitch += (-0.22 - player.pitch) * Math.min(1, dt * 2);
+    }
+    player.pos.copy(trainSeat.pos);
+    world.follow(trainSeat.pos);
+    if (t.state === "stop" && t.at !== g.lastStation) { g.lastStation = t.at; hooks.banner(base.stations[t.at].name.toUpperCase()); }
+    if (t.state !== "stop") g.lastStation = -1;
+  }
   function updateCar(dt) {
+    if (player.inCar.kind === "train") return updateTrainRide(dt);
     if (player.inCar.kind === "taxi") return updateTaxi(dt);
     const c = player.inCar, k = g.input.keys, boat = c.kind === "boat", flyer = c.kind === "flyer";
     const go = (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0), steer = (k.KeyA ? 1 : 0) - (k.KeyD ? 1 : 0), boost = k.ShiftLeft || k.ShiftRight;
@@ -1385,7 +1414,7 @@ function createGame(scene, camera, world, hooks) {
     }
     player.aimT += ((g.input.aim && g.state === "playing" ? 1 : 0) - player.aimT) * Math.min(1, dt * 12);
     const fly = player.inShip, drive = player.inCar;
-    const dist = drive ? 8 : fly ? THREE.MathUtils.lerp(SH.camDistance, SH.aimDistance, player.aimT) : THREE.MathUtils.lerp(C.distance, C.aimDistance, player.aimT);
+    const dist = drive ? (drive.kind === "train" ? 26 : 8) : fly ? THREE.MathUtils.lerp(SH.camDistance, SH.aimDistance, player.aimT) : THREE.MathUtils.lerp(C.distance, C.aimDistance, player.aimT);
     camera.fov = THREE.MathUtils.lerp(C.fov, fly ? SH.aimFov : GUNS[g.gun().type].aimFov || C.aimFov, player.aimT) + (fly ? ship.throttle * 6 : 0);
     camera.updateProjectionMatrix();
     const cp = Math.cos(player.pitch), dir = tmp.set(-Math.sin(player.yaw) * cp, Math.sin(player.pitch), -Math.cos(player.yaw) * cp);
@@ -1435,7 +1464,7 @@ function createGame(scene, camera, world, hooks) {
     if (player.inCar) {
       updateCar(dt);
       const c = player.inCar;                          // (a taxi lets you out when it arrives)
-      if (c) { hooks.prompt(c.kind === "taxi" ? (c.ride ? "taxiride" : "taxiwait") : { car: "driving", flyer: "flyingcar", boat: "boating" }[c.kind]); return; }
+      if (c) { hooks.prompt(c.kind === "taxi" ? (c.ride ? "taxiride" : "taxiwait") : { car: "driving", flyer: "flyingcar", boat: "boating", train: "trainride" }[c.kind]); return; }
     }
     const k = g.input.keys, f = (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0), s = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0);
     const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)), right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
@@ -1525,7 +1554,7 @@ function createGame(scene, camera, world, hooks) {
     if (g.input.fire && (gun.auto || !player.triggerUsed) && player.fireTimer <= 0 && slot.ammo > 0 && player.reloading <= 0) fire();
     // Guns on the ground nearby.
     const near = nearestGun();
-    hooks.prompt(near ? near.type : nearShip() ? "ship" : nearCar() ? nearCar().kind : null);
+    hooks.prompt(near ? near.type : nearShip() ? "ship" : nearCar() ? nearCar().kind : base && base.atStation(player.pos) ? "trainwait" : null);
     // Pickups.
     for (const d of [...g.drops]) {
       if (d.m.position.distanceTo(tmp.copy(player.pos).setY(player.pos.y + 0.8)) < 1.7) {
@@ -1545,8 +1574,116 @@ function createGame(scene, camera, world, hooks) {
     hooks.banner("LEVEL COMPLETE!");
     hooks.levelComplete();
   }
+  // ---- Robot invasions (BASE): now and then a group of robots attacks. Citizens come out of the buildings to help you. ----
+  const INV = g.invasion = PLANET.invasions ? { timer: 90, n: 0, active: false } : null;
+  g.helpers = [];
+  const SKINS = Object.keys(CFG.skins), HELPER_GUNS = ["pulse", "storm", "scatter"];
+  function startInvasion() {
+    INV.n++; INV.active = true;
+    g.toSpawn = Math.min(16, 5 + INV.n * 2); g.spawned = 0; g.spawnTimer = 2.5;
+    INV.boss = INV.n % 3 === 0;
+    hooks.banner("ROBOT INVASION!");
+    hooks.sound("siren");
+    setTimeout(() => g.state === "playing" && hooks.banner("CITIZENS ARE COMING TO HELP!"), 2600);
+    spawnHelpers(4 + Math.min(4, INV.n));
+  }
+  g.startInvasion = () => { if (INV && !INV.active) startInvasion(); };   // (for testing)
+  function updateInvasion(dt) {
+    if (!INV) return;
+    if (!INV.active) { if ((INV.timer -= dt) <= 0 && !player.inCar) startInvasion(); return; }
+    if (g.toSpawn > 0 && (g.spawnTimer -= dt) <= 0) {
+      g.spawnTimer = 0.7; g.toSpawn--;
+      const n = g.spawned++;
+      spawnRobot(INV.boss && n === 0 ? PLANET.bosses.normal : INV.n >= 2 && n % 3 === 2 ? "drone" : "walker");
+    }
+    for (const r of g.robots) {                            // a robot that got lost far away comes back closer
+      if (r.isBoss || Math.hypot(r.pos.x - player.pos.x, r.pos.z - player.pos.z) < 130) continue;
+      for (let k = 0; k < 20; k++) {
+        const a = rand() * Math.PI * 2, x = player.pos.x + Math.cos(a) * 50, z = player.pos.z + Math.sin(a) * 50;
+        if (!inWater(x, z) && !hitsObstacle(new THREE.Vector3(x, standAt(x, z) + 1, z))) { r.pos.set(x, standAt(x, z) + (r.def.hover || 0), z); break; }
+      }
+    }
+    if (!g.robots.length && g.toSpawn === 0) {
+      INV.active = false; INV.timer = 150 + rand() * 60;
+      hooks.banner("INVASION DEFEATED!"); hooks.sound("clear");
+      hooks.coins(Math.round(CFG.coins.level / 2));
+    }
+  }
+  // Citizens (rangers in different colors) come out of the doors of the buildings near you.
+  function spawnHelpers(n) {
+    if (!base) return;
+    const seen = new Set(), doors = [];
+    for (let dx = -100; dx <= 100; dx += 25) for (let dz = -100; dz <= 100; dz += 25) for (const o of base.boxesAt(player.pos.x + dx, player.pos.z + dz)) {
+      if (seen.has(o) || o.top - CITY.top < 10 || o.hx < 4 || o.hz < 4) continue;      // (buildings only)
+      seen.add(o);
+      const px = player.pos.x - o.x, pz = player.pos.z - o.z;
+      const door = Math.abs(px) / o.hx > Math.abs(pz) / o.hz ? new THREE.Vector3(o.x + Math.sign(px) * (o.hx + 1.2), 0, o.z) : new THREE.Vector3(o.x, 0, o.z + Math.sign(pz) * (o.hz + 1.2));
+      const d = Math.hypot(door.x - player.pos.x, door.z - player.pos.z);
+      if (d > 8 && d < 110 && !inWater(door.x, door.z)) { door.y = standAt(door.x, door.z); doors.push([d, door]); }
+    }
+    doors.sort((a, b) => a[0] - b[0]);
+    for (let i = 0; i < n && i < doors.length; i++) {
+      const door = doors[i][1], model = makeRanger(), gun = HELPER_GUNS[i % HELPER_GUNS.length];
+      setRangerSkin(model, SKINS[(i + 1) % SKINS.length]);
+      setRangerGun(model, gun);
+      scene.add(model.root);
+      g.helpers.push({ model, gun, pos: door.clone(), door: door.clone(), yaw: 0, fire: 0.5 + rand(), walk: 0, run: 0, home: 0 });
+      burst(door.clone().setY(door.y + 1.2), 14, 0xbfefff, 3, 1.5);                  // the door opens: a flash of light
+    }
+  }
+  function updateHelpers(dt) {
+    for (const h of [...g.helpers]) {
+      let target = null, best = Infinity;
+      for (const r of g.robots) { const d = r.pos.distanceTo(h.pos); if (d < best) { best = d; target = r; } }
+      let goal = null, run = 0;
+      if (target) {
+        h.home = 0;
+        if (best > 22 && !(best < 50 && h.stuck > 1.5)) { goal = target.pos; run = 1; }     // (if a building is in the way, it shoots from farther)
+        else {                                            // close enough: stand and shoot
+          h.yaw = Math.atan2(-(target.pos.x - h.pos.x), -(target.pos.z - h.pos.z));
+          if ((h.fire -= dt) <= 0) {
+            const G = GUNS[h.gun];
+            h.fire = h.gun === "storm" ? 0.18 : h.gun === "scatter" ? 0.8 : 0.4;
+            const from = h.pos.clone().add(new THREE.Vector3(-Math.sin(h.yaw) * 0.7, 1.35, -Math.cos(h.yaw) * 0.7));
+            const to = target.pos.clone().setY(target.pos.y + (target.def.centerY ?? 1.4)).add(new THREE.Vector3((rand() - 0.5) * 0.8, (rand() - 0.5) * 0.6, (rand() - 0.5) * 0.8));
+            tracer(from, to, G.color);
+            target.health -= h.gun === "scatter" ? 13 : h.gun === "storm" ? 3.5 : 6.5;
+            target.flash = 0.08; target.alert = true;
+            burst(to, 4, G.color, 3, 1);
+            if (target.health <= 0) destroyRobot(target);
+          }
+        }
+      } else if (INV && INV.active) {                     // the robots haven't come yet: gather near you
+        if (h.pos.distanceTo(player.pos) > 7) { goal = player.pos; run = 1; }
+      } else {                                            // the robots are gone: back home through the door
+        goal = h.door; run = 0.3;
+        h.home += dt;
+        if (h.pos.distanceTo(h.door) < 1.2 || h.home > 25) {
+          burst(h.pos.clone().setY(h.pos.y + 1.2), 12, 0xbfefff, 3, 1.5);
+          scene.remove(h.model.root); g.helpers.splice(g.helpers.indexOf(h), 1); continue;
+        }
+      }
+      if (goal) {
+        const dx = goal.x - h.pos.x, dz = goal.z - h.pos.z, d = Math.hypot(dx, dz);
+        if (d > 0.5) {
+          h.yaw = Math.atan2(-dx, -dz);
+          const sp = run > 0.5 ? P.sprint * 0.85 : P.walk * 0.7;
+          h.pos.x += dx / d * sp * dt; h.pos.z += dz / d * sp * dt;
+          const bx = h.pos.x, bz = h.pos.z;
+          pushOut(h.pos, P.radius);
+          h.stuck = Math.hypot(h.pos.x - bx, h.pos.z - bz) < sp * dt * 0.2 ? (h.stuck || 0) + dt : Math.max(0, (h.stuck || 0) - dt);
+        } else run = 0;
+      }
+      h.pos.y = standAt(h.pos.x, h.pos.z);
+      h.run += (run - h.run) * Math.min(1, dt * 6);
+      h.walk += dt * (0.4 + h.run);
+      const m = h.model;
+      m.root.position.copy(h.pos); m.root.rotation.y = h.yaw;
+      animateRanger(m, h.walk * 1.4, h.run, false, 0, { strafe: 0, lean: h.run * 0.06, bank: 0, dip: 0, airT: 0 });
+    }
+  }
   function updateWaves(dt) {
-    if (PLANET.peaceful) return;                           // BASE: no robots, ever
+    if (PLANET.peaceful) { updateInvasion(dt); updateHelpers(dt); return; }    // BASE: no waves, but robot invasions now and then
     if (g.wave >= CFG.waves.levelEnd && !g.robots.length && g.toSpawn === 0) { winLevel(); return; }   // there is no wave 11
     if (g.robots.length || g.toSpawn > 0) {
       if (g.toSpawn > 0 && (g.spawnTimer -= dt) <= 0) {        // the robots of a wave arrive one after another
