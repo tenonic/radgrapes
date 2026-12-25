@@ -623,7 +623,7 @@ function createBase(scene, world) {
   jailLamp.position.set(K.x, top + 3.2, K.z);
   scene.add(jailLamp);
   ringAt(K.x, top, K.z - 3.2);
-  base.jail = { room: jailRoom, cells, floor: J.y, exit: new THREE.Vector3(JX, J.y, J.z0 + 2.2), ground: new THREE.Vector3(K.x, top, K.z - 3.2), drop: new THREE.Vector3(K.x, top, 2.5), lamp: jailLamp };
+  base.jail = { room: jailRoom, cells, floor: J.y, bars: J.bars, exit: new THREE.Vector3(JX, J.y, J.z0 + 2.2), ground: new THREE.Vector3(K.x, top, K.z - 3.2), drop: new THREE.Vector3(K.x, top, 2.5), lamp: jailLamp };
   // Is this point in one of the rooms (a station under the ground, the jail, or a building's lobby)?
   base.roomAt = (p) => {
     if (p.y < top - 6) {
