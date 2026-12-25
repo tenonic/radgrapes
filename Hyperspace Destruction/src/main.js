@@ -41,6 +41,7 @@ gl_Position = projectionMatrix * mvPosition;`;
   const world = createWorld(scene, renderer);
   const real = addRealism(scene, renderer, world);                  // grass, clouds, rippling water, detailed ground (realism.js)
   if (PLANET.metal) world.base = createBase(scene, world);         // BASE: the metal city and its space cars (base.js)
+  if (PLANET.country) world.country = createCountry(scene, world);   // a country you flew to: its airport, town and landmark (country.js)
 
   const $ = (id) => document.getElementById(id);
 
@@ -90,8 +91,13 @@ gl_Position = projectionMatrix * mvPosition;`;
       promptShown = type;
       const el = $("prompt");
       hud.classList.toggle("flying", type === "flying");
-      hud.classList.toggle("driving", ["driving", "flyingcar", "boating", "taxiwait", "taxiride", "trainride"].includes(type));
+      hud.classList.toggle("driving", ["driving", "flyingcar", "boating", "taxiwait", "taxiride", "trainride"].includes(type) || !!(type && type.startsWith("flight|")));
       if (!type) { el.classList.add("hidden"); return; }
+      if (type.startsWith("flight|")) {                             // on a flight: where to and how long is left
+        const [, name, left] = type.split("|");
+        el.innerHTML = "\u2708 Flight to <b>" + name.toUpperCase() + "</b> &nbsp; " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") + " left &nbsp; (move the mouse to look around)";
+        el.classList.remove("hidden"); return;
+      }
       if (type === "ship") el.innerHTML = "<b>E</b> fly the spaceship";
       else if (type === "car") el.innerHTML = "<b>E</b> drive the space car";
       else if (type === "flyer") el.innerHTML = "<b>E</b> fly the flying car";
@@ -106,6 +112,8 @@ gl_Position = projectionMatrix * mvPosition;`;
       else if (type === "subUp") el.innerHTML = "<b>E</b> go up to the street";
       else if (type === "jailDown") el.innerHTML = "<b>E</b> go down to the police jail";
       else if (type === "jailUp") el.innerHTML = "<b>E</b> go up to the street";
+      else if (type === "checkin") el.innerHTML = "<b>E</b> check in for a flight";
+      else if (type === "flightmenu") el.innerHTML = "Press a number to pick your flight &nbsp; <b>E</b> close";
       else if (type === "taxiwait") el.innerHTML = "<b>1</b>&ndash;<b>8</b> pick where to go &nbsp; <b>E</b> get out";
       else if (type === "taxiride") el.innerHTML = "Sit back and enjoy the ride! &nbsp; <b>E</b> stop here";
       else if (type === "flyingcar") el.innerHTML = "<b>W</b> go &nbsp; <b>A D</b> steer &nbsp; <b>Space</b> up &nbsp; <b>C</b> down &nbsp; <b>Shift</b> boost &nbsp; <b>E</b> get out";
@@ -115,8 +123,9 @@ gl_Position = projectionMatrix * mvPosition;`;
       else el.innerHTML = "<b>P</b> pick up <span style='color:" + hex(CFG.guns[type].color) + "'>" + CFG.guns[type].name + "</span>";
       el.classList.remove("hidden");
     },
-    taxiMenu(list) {                                                // the taxi's list of places (null hides it)
+    taxiMenu(list, title) {                                         // the taxi's list of places, or the flights at the airport (null hides it)
       $("taxiMenu").classList.toggle("hidden", !list);
+      if (list) $("taxiMenu").querySelector("h3").innerHTML = title || "TAXI &mdash; WHERE TO?";
       if (list) $("taxiList").innerHTML = list.map((p, i) => `<div class="${p.here ? "here" : ""}"><b>${i + 1}</b>${p.name}${p.here ? " <i>(you are here)</i>" : ""}</div>`).join("");
     },
     fade(text) {                                                    // the elevator: a dark screen with the floor number
@@ -125,6 +134,10 @@ gl_Position = projectionMatrix * mvPosition;`;
       if (text) $("liftText").textContent = text;
     },
     cockpit(on) { $("cockpit").classList.toggle("hidden", !on); },
+    flyTo(id) {                                                     // a flight is nearly over: on to the country (or BASE) you're flying to
+      save.map = id; store();
+      goToPage("index.html", save, "fly");
+    },
     leavePlanet() {                                                 // you flew up out of the sky: off to space
       $("fade").style.transition = "opacity 1.4s"; $("fade").style.background = "#000";
       requestAnimationFrame(() => ($("fade").style.opacity = 1));
@@ -192,6 +205,11 @@ gl_Position = projectionMatrix * mvPosition;`;
     save.map = "base";
     goToPage("index.html", save, "land");
   };
+  if (location.hash === "#fly") {                                   // you're flying in: start right away, coming in to land
+    history.replaceState(null, "", location.pathname);
+    play();
+    game.arrive();
+  }
   if (location.hash === "#land") {                                  // you landed here from Space Mode: start right away
     history.replaceState(null, "", location.pathname);
     play();

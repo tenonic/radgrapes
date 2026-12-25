@@ -33,9 +33,12 @@ function setPlanet(id) {
 // On a planet with a frozen lake, you walk on the ice over the low places.
 // BASE (the metal city): its layout. Roads every 80 m both ways, canals of sea water between them,
 // and the open sea all around the city. A huge bridge goes east from the city, over the sea, to an island.
-const CITY = { half: 1240, roads: [], roadW: 14, canals: [-920, -520, -120, 120, 520, 920], canalW: 24, top: 2,
-  bridge: { x0: 1240, x1: 2460, width: 26, rise: 26 }, island: { x: 2660, z: 0, half: 200 } };
-for (let r = -1200; r <= 1200; r += 80) CITY.roads.push(r);
+// West of the city, on land of its own, is the airport (a runway, a terminal, a control tower and airplanes).
+const CITY = { half: 1640, roads: [], roadW: 14, canals: [-1320, -920, -520, -120, 120, 520, 920, 1320], canalW: 24, top: 2,
+  bridge: { x0: 1640, x1: 2640, width: 26, rise: 26 }, island: { x: 2840, z: 0, half: 200 },
+  airport: { x0: -2900, x1: -1640, z0: -560, z1: 400, rz: -380 } };       // (rz: where the runway is)
+for (let r = -1600; r <= 1600; r += 80) CITY.roads.push(r);
+const inAirport = (x, z) => { const A = CITY.airport; return x > A.x0 && x <= A.x1 + 8 && z > A.z0 && z < A.z1; };
 // The bridge's road height: it rises in a long gentle arch over the sea and comes back down.
 function bridgeY(x) {
   const B = CITY.bridge, t = Math.min(1, Math.max(0, (x - B.x0) / (B.x1 - B.x0)));
@@ -45,6 +48,7 @@ function cityHeight(x, z) {
   const C = CITY, B = C.bridge, I = C.island, m = Math.max(Math.abs(x), Math.abs(z));
   if (x > B.x0 && x < B.x1 && Math.abs(z) < B.width / 2) return bridgeY(x);                  // on the bridge
   if (Math.abs(x - I.x) < I.half && Math.abs(z - I.z) < I.half) return C.top;              // the island at the end of the bridge
+  if (inAirport(x, z)) return C.top;                                                        // the airport's land
   if (m > C.half) return C.top - Math.min(1, (m - C.half) / 3) * 42;                 // the city's edge, then the deep sea
   const road = C.roads.some((r) => Math.abs(x - r) < C.roadW / 2 + 1 || Math.abs(z - r) < C.roadW / 2 + 1);
   let cd = Infinity;
@@ -59,6 +63,7 @@ function boatWater(x, z) {
   if (x > B.x0 && x < B.x1 && Math.abs(z) < B.width / 2 && bridgeY(x) - 3 < 2.5) return false;   // the big bridge is too low here
   const I = C.island, m = Math.max(Math.abs(x), Math.abs(z));
   if (Math.abs(x - I.x) < I.half + 1 && Math.abs(z - I.z) < I.half + 1) return false;
+  const A = C.airport; if (x > A.x0 - 1 && x < A.x1 + 9 && z > A.z0 - 1 && z < A.z1 + 1) return false;
   if (m > C.half + 1) return true;                                              // the open sea
   let cd = Infinity;
   for (const c of C.canals) cd = Math.min(cd, Math.abs(x - c), Math.abs(z - c));
@@ -79,6 +84,13 @@ function metalPanel(u, v) {
 }
 function heightAt(x, z) {
   if (PLANET.metal) return cityHeight(x, z);
+  if (!PLANET.country) return terrainHeight(x, z);
+  // A country: the land around its airport (and the town by it) is flattened to one level.
+  const F = PLANET.country.flat, dx = Math.max(F[0] - x, 0, x - F[1]), dz = Math.max(F[2] - z, 0, z - F[3]);
+  const f = 1 - smooth(0, 90, Math.hypot(dx, dz)), h = terrainHeight(x, z);
+  return h + (PLANET.country.y - h) * f;
+}
+function terrainHeight(x, z) {
   const P = PLANET, o = P.offset, d = Math.hypot(x, z);
   let h = (fbm(x * 0.0045 + o, z * 0.0045 + o, 5) - 0.45) * P.hills;
   h += (1 - Math.abs(noise2(x * 0.012 + o, z * 0.012) * 2 - 1)) * P.ridges;   // sharp ridges
@@ -176,6 +188,7 @@ function createWorld(scene, renderer) {
   scene.add(skyThings);
 
   // A ringed planet and two moons hanging in the sky.
+  if (P.giant) {                                         // (the countries on Earth-like worlds have no giant planet in the sky)
   const bands = noiseTexture(1024, (u, v) => { const n = noise2(0, v * 18) * 0.6 + noise2(u * 6, v * 60, 6) * 0.15; const B = P.giant.bands, S = P.giant.shade; return [B[0] + n * S[0], B[1] + n * S[1], B[2] + n * S[2]]; }, 1);
   bands.encoding = THREE.sRGBEncoding;
   const giant = new THREE.Mesh(new THREE.SphereGeometry(170, 128, 64), new THREE.MeshStandardMaterial({ map: bands, roughness: 1, fog: false }));
@@ -192,6 +205,7 @@ function createWorld(scene, renderer) {
   ring.rotation.set(-1.25, 0.2, 0.35);
   ring.scale.setScalar(P.giant.size || 1);
   if (P.giant.ring) skyThings.add(ring);
+  }
   for (const [x, y, z, r, c] of P.moons) {
     const moon = new THREE.Mesh(new THREE.SphereGeometry(r, 96, 48), new THREE.MeshStandardMaterial({ color: c, roughness: 1, fog: false }));
     moon.position.set(x, y, z);

@@ -196,7 +196,7 @@
   // ---- The planets: every planet from the main game, out in space. Fly close to one and press E to land on it. ----
   const LAKE_COLORS = { water: [42, 106, 168], deep: [12, 58, 110], lava: [255, 96, 30], acid: [140, 230, 60], ice: [215, 236, 255] };
   const planets = [];
-  Object.keys(CFG.maps).forEach((id, i, ids) => {
+  Object.keys(CFG.maps).filter((id) => !CFG.maps[id].country).forEach((id, i, ids) => {     // (the countries are reached by plane, not from space)
     const M = CFG.maps[id], rnd = mulberry(400 + i * 13), R = 600 + rnd() * 400;
     // VERY far away (200 to 600 km): too far to fly. Pick one on the hyperspace map (H) and jump there.
     const a = i / ids.length * Math.PI * 2 + rnd() * 0.25, d = 200000 + rnd() * 400000;

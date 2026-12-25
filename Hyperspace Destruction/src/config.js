@@ -144,12 +144,59 @@ const CFG = {
       giant: { bands: [230, 200, 150], shade: [30, 30, 30], ring: false }, moons: [[-700, 500, -1000, 26, 0xffffff]],
       enemies: { walker: "redjaw", drone: "fangdrone" }, enemyWord: "ROBOTS", bosses: { normal: "redmaw", tens: "dreadmaw" }
     },
+    // The countries you can fly to from the airport (see country.js). Earth-like lands, peaceful, each with its own airport.
+    // country.flat: the flat land around the airport [x0, x1, z0, z1] at height y. country.map: where it is on the flight map.
+    sunvale: {
+      name: "Sunvale", about: "A sunny desert land of golden dunes, rock towers and a great sun temple",
+      hidden: true, peaceful: true, dayNight: true, country: { kind: "desert", y: 4, flat: [-480, 480, -120, 470], map: [3, -2], houses: [0xe8c890, 0xd8a868, 0xf0dcb0] },
+      world: { size: 3000, edge: 1400, segments: 420 },
+      seed: 301, offset: 905, hills: 34, ridges: 20, lake: null,
+      sky: { horizon: [0.95, 0.86, 0.70], mid: [0.55, 0.72, 0.92], top: [0.18, 0.40, 0.78], glow: [1.0, 0.92, 0.75] },
+      sunDir: [0.4, 0.65, -0.55], sun: 0xfff0d8, sunPower: 3.4, hemiSky: 0xf8e4c4, hemiGround: 0x8a6a40, fog: 0xead8b8, fogDensity: 0.0011,
+      sand: 0xdcb070, dust: 0xecc890, rock: 0xa8743e, grain: [1.02, 0.98, 0.92], rockColor: 0xc8925a, rockTint: [1.05, 0.9, 0.75],
+      crystals: [0xffffff], crystalCount: 0, crystalSize: 1, stalk: 0x6a7a3a, bulbs: [0xffffff], plants: 0, rocks: 160, cloudCover: 0.15,
+      giant: null, moons: [[-700, 500, -1000, 20, 0xf4f0e8]],
+      particles: { color: 0xe8c890, size: 0.09, speed: 0.3, count: 700 }, enemyWord: "ROBOTS", bosses: { normal: "boss" }
+    },
+    frostmark: {
+      name: "Frostmark", about: "A snowy northern land of pine forests, frozen lakes and an ice palace",
+      hidden: true, peaceful: true, dayNight: true, country: { kind: "snow", y: 6, flat: [-480, 480, -120, 470], map: [-1, 5], houses: [0xb83a2a, 0x2a5a9a, 0xe8e0d0] },
+      world: { size: 3000, edge: 1400, segments: 420 },
+      seed: 302, offset: 955, hills: 70, ridges: 14, lake: -4,
+      sky: { horizon: [0.80, 0.88, 0.96], mid: [0.50, 0.66, 0.88], top: [0.12, 0.26, 0.58], glow: [0.92, 0.95, 1.0] },
+      sunDir: [0.5, 0.35, -0.75], sun: 0xf0f4ff, sunPower: 2.6, hemiSky: 0xdceaff, hemiGround: 0x5a6a80, fog: 0xc8d8e8, fogDensity: 0.0016,
+      sand: 0xeef2f8, dust: 0xffffff, rock: 0x5a6474, grain: [0.97, 0.99, 1.02], rockColor: 0xa8b4c4, rockTint: [0.85, 0.92, 1.05],
+      crystals: [0xffffff], crystalCount: 0, crystalSize: 1, stalk: 0x2a4a3a, bulbs: [0xffffff], plants: 0, rocks: 120, cloudCover: 0.5,
+      giant: null, moons: [[800, 420, -900, 24, 0xf0f4ff]], snow: true, aurora: true, enemyWord: "ROBOTS", bosses: { normal: "boss" }
+    },
+    coralia: {
+      name: "Coralia", about: "Tropical islands with white beaches, palm trees and a lighthouse",
+      hidden: true, peaceful: true, dayNight: true, country: { kind: "tropic", y: 3, flat: [-480, 480, -120, 470], map: [6, 3], houses: [0xf8f0e0, 0x4ab8c8, 0xf8a8a0] },
+      world: { size: 3000, edge: 1400, segments: 420 },
+      seed: 303, offset: 1010, hills: 46, ridges: 6, lake: -30, lakeType: "deep", water: 0, deepen: 1.4,
+      sky: { horizon: [0.80, 0.92, 0.98], mid: [0.40, 0.70, 0.96], top: [0.08, 0.36, 0.80], glow: [1.0, 0.96, 0.86] },
+      sunDir: [0.3, 0.75, -0.5], sun: 0xfff8e8, sunPower: 3.4, hemiSky: 0xd8f0ff, hemiGround: 0x4a7a5a, fog: 0xc8e4f4, fogDensity: 0.0012,
+      sand: 0xf0e2c0, dust: 0xf8ecd0, rock: 0x6a7a5a, grain: [1.0, 1.0, 0.96], rockColor: 0xa89a80, rockTint: [1.0, 0.96, 0.9],
+      crystals: [0xffffff], crystalCount: 0, crystalSize: 1, stalk: 0x3a6a2a, bulbs: [0xffffff], plants: 0, rocks: 60, cloudCover: 0.3,
+      giant: null, moons: [[-600, 480, -1000, 22, 0xffffff]], enemyWord: "ROBOTS", bosses: { normal: "boss" }
+    },
+    greenhollow: {
+      name: "Greenhollow", about: "Green rolling hills, forests, blue lakes, windmills and an old stone castle",
+      hidden: true, peaceful: true, dayNight: true, country: { kind: "forest", y: 5, flat: [-480, 480, -120, 470], map: [-4, -2], houses: [0xf0e8d8, 0xd8c8a8, 0xc8d8b8] },
+      world: { size: 3000, edge: 1400, segments: 420 },
+      seed: 304, offset: 1066, hills: 52, ridges: 8, lake: -3, lakeType: "water",
+      sky: { horizon: [0.78, 0.88, 0.96], mid: [0.44, 0.66, 0.92], top: [0.12, 0.32, 0.70], glow: [1.0, 0.96, 0.88] },
+      sunDir: [0.4, 0.6, -0.6], sun: 0xfff4e0, sunPower: 3.0, hemiSky: 0xd8ecff, hemiGround: 0x3a5a2a, fog: 0xc0d8e8, fogDensity: 0.0014,
+      sand: 0x5a8a3a, dust: 0x78a048, rock: 0x5a5a50, grain: [0.96, 1.02, 0.94], rockColor: 0x8a8a80, rockTint: [0.95, 0.97, 0.92],
+      crystals: [0xffffff], crystalCount: 0, crystalSize: 1, stalk: 0x2a5a1a, bulbs: [0xffffff], plants: 0, rocks: 140, cloudCover: 0.45,
+      giant: null, moons: [[700, 450, -1000, 22, 0xffffff]], enemyWord: "ROBOTS", bosses: { normal: "boss" }
+    },
     // BASE: your home. A huge metal city on the sea, with metal roads, canals, towers and space cars to drive.
     // Peaceful (no robots). It has its own BASE button, so it is not one of the planet cards.
     base: {
       name: "Base", about: "A huge metal city on the sea, with roads and space cars",
       metal: true, peaceful: true, hidden: true, dayNight: true, invasions: true,       // day and night; robot invasions now and then
-      world: { size: 6400, edge: 2900 },                // a much bigger world: the city is about 2.5 km across, and the bridge and island go east of it
+      world: { size: 8000, edge: 3300 },                // a much bigger world: the city is about 3.3 km across, the bridge and island go east of it, the airport west
       seed: 2100, offset: 0, hills: 0, ridges: 0, lake: -40, lakeType: "deep", water: 0, deepen: 1,
       sky: { horizon: [0.82, 0.90, 0.98], mid: [0.45, 0.68, 0.95], top: [0.12, 0.34, 0.78], glow: [1.0, 0.96, 0.86] },
       sunDir: [0.35, 0.75, -0.45], sun: 0xfff6e8, sunPower: 3.4, hemiSky: 0xd8ecff, hemiGround: 0x4a5866, fog: 0xbcd8f0, fogDensity: 0.0011,

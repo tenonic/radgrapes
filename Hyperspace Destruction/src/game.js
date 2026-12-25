@@ -623,6 +623,7 @@ function createGame(scene, camera, world, hooks) {
     if (r.runner) return runJail(r, dt);
     const def = r.def, dx = player.pos.x - r.pos.x, dz = player.pos.z - r.pos.z, dist = Math.hypot(dx, dz);
     if (dist < def.sight || r.health < def.health) r.alert = true;
+    if (r.fleeT > 0) { r.fleeT -= dt; r.alert = false; }      // (an escaped robot runs off first, then turns to fight)
     const move = new THREE.Vector3();
     if (r.alert && player.health > 0) {
       const toward = new THREE.Vector3(dx / dist, 0, dz / dist), side = new THREE.Vector3(-toward.z, 0, toward.x);
@@ -632,7 +633,7 @@ function createGame(scene, camera, world, hooks) {
     } else {
       tmp.copy(r.wander).sub(r.pos).setY(0);
       if (tmp.length() < 3) r.wander.set(r.pos.x + (rand() - 0.5) * 50, 0, r.pos.z + (rand() - 0.5) * 50);
-      move.copy(tmp).normalize().multiplyScalar(0.5);
+      move.copy(tmp).normalize().multiplyScalar(r.fleeT > 0 ? 1 : 0.5);
     }
     for (const o of g.robots) if (o !== r) {                  // don't bunch up
       const ox = r.pos.x - o.pos.x, oz = r.pos.z - o.pos.z, od = Math.hypot(ox, oz);
@@ -1025,7 +1026,9 @@ function createGame(scene, camera, world, hooks) {
   placeShip();
   const nearShip = () => !ship.broken && !player.inShip && Math.hypot(ship.pos.x - player.pos.x, ship.pos.z - player.pos.z) < SH.enterRange && Math.abs(ship.pos.y - player.pos.y) < 5;
   g.useShip = () => {
-    if (g.state !== "playing" || player.health <= 0) return;
+    if (g.state !== "playing" || player.health <= 0 || g.flight) return;
+    if (g.flightMenu) { closeFlights(); return; }
+    if (nearCheckin()) { openFlights(); return; }
     if (player.inCar || (!player.inShip && nearCar() && !nearShip())) { useCar(); return; }
     const act = base && !player.inShip && !g.lift && base.actionAt(player.pos);
     if (act) { startLift(act); return; }
@@ -1129,9 +1132,102 @@ function createGame(scene, camera, world, hooks) {
     }
   }
   g.useCar = useCar;
+  // ---- Flights: at the airport's check-in desk you pick a country (or home to BASE), board an airplane and fly there.
+  // It takes off down the runway, climbs, and cruises in a big circle high above the land until the flight is nearly over;
+  // then the page changes to the country, where you come in to land, slow down on the runway, and get off. ----
+  const AIR = base ? base.airport : world.country ? world.country.airport : null;
+  const hereId = Object.keys(CFG.maps).find((k) => CFG.maps[k] === PLANET);
+  const mapSpot = (id) => id === "base" ? [0, 0] : (CFG.maps[id].country || {}).map || [0, 0];
+  const flightTime = (a, b) => { const p = mapSpot(a), q = mapSpot(b); return Math.round(THREE.MathUtils.clamp(45 + Math.hypot(p[0] - q[0], p[1] - q[1]) * 16, 60, 180)); };
+  const LAND_TIME = 32;                                   // (the last half minute of a flight is the landing, in the country you fly to)
+  const mmss = (t) => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+  const nearCheckin = () => AIR && !player.inCar && !player.inShip && !g.flight && Math.hypot(player.pos.x - AIR.checkin.x, player.pos.z - AIR.checkin.z) < 2.6 && Math.abs(player.pos.y - AIR.checkin.y) < 2;
+  function openFlights() {
+    g.flightMenu = ["base", ...Object.keys(CFG.maps).filter((k) => CFG.maps[k].country)].filter((k) => k !== hereId).map((id) => ({ id, name: CFG.maps[id].name, time: flightTime(hereId, id) }));
+    hooks.taxiMenu(g.flightMenu.map((f) => ({ name: f.name + " <i>(" + mmss(f.time) + ")</i>" })), "✈ FLIGHTS — WHERE TO?");
+  }
+  function closeFlights() { g.flightMenu = null; hooks.taxiMenu(null); }
+  function startFlight(f) {
+    closeFlights();
+    const plane = makePlane(scene, [0x1a5ad8, 0xd8343a, 0x2ab87a, 0xf0b020, 0x9a4ad8][Math.floor(rand() * 5)]);
+    g.flight = { dest: f, left: f.time, phase: "board", t: 0, plane, pos: new THREE.Vector3(AIR.re - 30, AIR.y, AIR.rz), yaw: Math.PI / 2, speed: 0, pitch: 0, bank: 0, vy: 0 };
+    player.model.root.visible = false; player.vel.set(0, 0, 0);
+    player.yaw = Math.PI / 2 + 0.5; player.pitch = -0.15;
+    hooks.fade("BOARDING: FLIGHT TO " + f.name.toUpperCase());
+    hooks.sound("pickup");
+  }
+  g.arrive = () => {                                      // (main.js: you just flew in from another country)
+    if (!AIR) return;
+    const plane = makePlane(scene, [0x1a5ad8, 0xd8343a, 0x2ab87a, 0xf0b020, 0x9a4ad8][Math.floor(rand() * 5)]);
+    g.flight = { dest: { name: PLANET.name, id: hereId }, left: LAND_TIME, phase: "approach", t: 0, plane, pos: new THREE.Vector3(AIR.re + 1100, AIR.y + 100, AIR.rz), yaw: Math.PI / 2, speed: 76, pitch: 0, bank: 0, vy: 0 };
+    player.model.root.visible = false;
+    player.yaw = Math.PI / 2 + 0.6; player.pitch = -0.12;
+    hooks.banner("NOW LANDING IN " + PLANET.name.toUpperCase());
+  };
+  function updateFlight(dt) {
+    const F = g.flight, A = AIR, p = F.pos;
+    F.t += dt; F.left = Math.max(0, F.left - dt);
+    let turn = 0;
+    if (F.phase === "board") {                            // (the screen is dark for a moment while you get on)
+      if (F.t > 2.2) { hooks.fade(null); F.phase = "roll"; F.t = 0; hooks.banner("TAKING OFF!"); hooks.sound("shipEnter"); }
+    } else if (F.phase === "roll") {                      // faster and faster down the runway
+      F.speed = Math.min(80, F.speed + dt * 4.2);
+      if (F.speed > 72) { F.phase = "climb"; F.t = 0; }
+    } else if (F.phase === "climb" || F.phase === "cruise") {
+      const alt = p.y - A.y;
+      F.speed += ((F.phase === "climb" ? 100 : 140) - F.speed) * Math.min(1, dt * 0.25);
+      const wantY = F.phase === "climb" ? Math.min(A.alt, alt + 60) : A.alt;
+      F.vy += (THREE.MathUtils.clamp((A.y + wantY - p.y) * 0.25, -6, 16) - F.vy) * Math.min(1, dt * 0.8);
+      if (F.phase === "climb" && F.t > 12) F.phase = "cruise";
+      if (F.phase === "cruise") {                         // round and round a big circle (steering to a point a bit ahead on it)
+        const a = Math.atan2(p.z - A.cz, p.x - A.cx) + 0.25;
+        const tx = A.cx + Math.cos(a) * A.R, tz = A.cz + Math.sin(a) * A.R;
+        let d = Math.atan2(-(tx - p.x), -(tz - p.z)) - F.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+        turn = THREE.MathUtils.clamp(d, -1, 1) * 0.12;
+        F.yaw += turn * dt;
+      }
+      if (F.left <= LAND_TIME && F.phase === "cruise") {  // nearly there: off to the country (the page changes)
+        F.phase = "away"; F.t = 0; hooks.fade("FLYING TO " + F.dest.name.toUpperCase() + "...");
+      }
+    } else if (F.phase === "away") {
+      if (F.t > 2 && !F.gone) { F.gone = true; hooks.flyTo(F.dest.id); }
+    } else if (F.phase === "approach") {                  // gliding down to the runway
+      const touch = A.re - 150, k = THREE.MathUtils.clamp((p.x - touch) / 1100, 0, 1);
+      F.speed += (72 - F.speed) * Math.min(1, dt * 0.5);
+      p.y = A.y + 100 * k;
+      if (p.x <= touch) { F.phase = "rollout"; F.t = 0; hooks.sound("land"); }
+    } else if (F.phase === "rollout") {                   // brakes on
+      F.speed = Math.max(0, F.speed - dt * 4.6);
+      p.y = A.y;
+      if (F.speed < 0.5 && !F.out) { F.out = true; F.t = 0; hooks.fade("WELCOME TO " + PLANET.name.toUpperCase()); }
+      if (F.out && F.t > 1.6) {                           // off the plane, out by the check-in desk
+        scene.remove(F.plane.root); g.flight = null; hooks.fade(null);
+        player.pos.copy(A.checkin); player.pos.z += 3; player.vel.set(0, 0, 0); player.onGround = true;
+        player.yaw = Math.PI; player.pitch = -0.08; player.model.root.visible = true; g.camPivot = null;   // (facing away from the terminal)
+        hooks.banner("WELCOME TO " + PLANET.name.toUpperCase());
+        return;
+      }
+    }
+    if (F.phase === "roll" || F.phase === "climb" || F.phase === "cruise" || F.phase === "away" || F.phase === "approach" || F.phase === "rollout") {
+      p.x -= Math.sin(F.yaw) * F.speed * dt; p.z -= Math.cos(F.yaw) * F.speed * dt;
+      if (F.phase === "climb" || F.phase === "cruise" || F.phase === "away") p.y = Math.max(A.y, p.y + F.vy * dt);
+    }
+    const climbAngle = F.phase === "approach" ? -0.06 : F.phase === "roll" ? Math.max(0, (F.speed - 64) / 8) * 0.12 : Math.atan2(F.vy, Math.max(20, F.speed));
+    F.pitch += (climbAngle - F.pitch) * Math.min(1, dt * 2);
+    F.bank += (Math.atan(F.speed * turn / 9.8) - F.bank) * Math.min(1, dt * 1.2);
+    const m = F.plane;
+    m.root.position.copy(p); m.root.rotation.set(0, F.yaw, 0);
+    m.body.rotation.set(F.pitch, 0, F.bank, "YXZ");
+    m.gear.visible = p.y - A.y < 50;
+    m.strobe.visible = Math.sin(g.time * 7) > 0.85;
+    player.pos.copy(p);                                   // (so the sky, the clouds and the grass follow the plane)
+    world.follow(p);
+    hooks.prompt("flight|" + F.dest.name + "|" + Math.ceil(F.left));
+  }
   // ---- Taxis: they fly you to the place you pick, high enough to clear every building on the way ----
-  g.taxiMenuOpen = () => !!g.taxiMenu;
+  g.taxiMenuOpen = () => !!(g.taxiMenu || g.flightMenu);
   g.taxiGo = (i) => {
+    if (g.flightMenu) { if (g.flightMenu[i]) startFlight(g.flightMenu[i]); return; }
     const c = player.inCar;
     let p = base && base.places[i];
     if (base && i === base.places.length) {             // "Subway": to one of the subway stations, picked at random (not the one you're at)
@@ -1429,6 +1525,14 @@ function createGame(scene, camera, world, hooks) {
       camera.lookAt(0, 3, 0);
       return;
     }
+    if (g.flight) {                                               // on a flight: the camera follows the airplane (move the mouse to look around it)
+      const p = g.flight.pos, d = 46, cp = Math.cos(player.pitch);
+      if (camera.fov !== C.fov) { camera.fov = C.fov; camera.updateProjectionMatrix(); }
+      camera.position.set(p.x + Math.sin(player.yaw) * cp * d, p.y + 6 - Math.sin(player.pitch) * d, p.z + Math.cos(player.yaw) * cp * d);
+      camera.position.y = Math.max(camera.position.y, standAt(camera.position.x, camera.position.z) + 2);
+      camera.lookAt(p.x, p.y + 3.5, p.z);
+      return;
+    }
     player.aimT += ((g.input.aim && g.state === "playing" ? 1 : 0) - player.aimT) * Math.min(1, dt * 12);
     const fly = player.inShip, drive = player.inCar, trainCam = drive && drive.kind === "train";
     const room = base && !fly && !drive ? base.roomAt(player.pos) : null;
@@ -1512,6 +1616,8 @@ function createGame(scene, camera, world, hooks) {
     world.follow(player.pos);
   }
   function updatePlayer(dt) {
+    if (g.flight) { g.sheltered = true; updateFlight(dt); return; }
+    if (g.flightMenu && !nearCheckin()) closeFlights();
     g.sheltered = !!(base && (g.lift || base.roomAt(player.pos) || (player.inCar && player.inCar.kind === "train")));
     if (g.lift) { updateLift(dt); hooks.prompt(null); return; }
     if (player.inShip) { updateShip(dt); hooks.prompt("flying"); return; }
@@ -1614,7 +1720,7 @@ function createGame(scene, camera, world, hooks) {
     // Guns on the ground nearby.
     const near = nearestGun();
     const act = base && !nearCar() && base.actionAt(player.pos);
-    hooks.prompt(near ? near.type : nearShip() ? "ship" : nearCar() ? nearCar().kind : act ? act.kind : base && base.atStation(player.pos) ? "trainwait" : null);
+    hooks.prompt(g.flightMenu ? "flightmenu" : nearCheckin() ? "checkin" : near ? near.type : nearShip() ? "ship" : nearCar() ? nearCar().kind : act ? act.kind : base && base.atStation(player.pos) ? "trainwait" : null);
     // Pickups.
     for (const d of [...g.drops]) {
       if (d.m.position.distanceTo(tmp.copy(player.pos).setY(player.pos.y + 0.8)) < 1.7) {
@@ -1652,19 +1758,19 @@ function createGame(scene, camera, world, hooks) {
   function updateInvasion(dt) {
     if (!INV) return;
     if (!INV.active) {
-      if (g.jailed.length >= 3 && (INV.breakIn = (INV.breakIn ?? 120 + rand() * 90) - dt) <= 0 && !player.inCar) { startBreak(); return; }   // a prison break!
-      if ((INV.timer -= dt) <= 0 && !player.inCar) startInvasion();
+      if (g.jailed.length >= 3 && !g.flight && (INV.breakIn = (INV.breakIn ?? 120 + rand() * 90) - dt) <= 0 && !player.inCar) { startBreak(); return; }   // a prison break!
+      if ((INV.timer -= dt) <= 0 && !player.inCar && !g.flight) startInvasion();
       return;
     }
     if (INV.escape && INV.escape.length && (INV.escapeT -= dt) <= 0) { INV.escapeT = 0.7; escapeCell(INV.escape.shift()); }
     if (INV.policeIn > 0 && (INV.policeIn -= dt) <= 0) spawnPolice(3 + Math.min(2, INV.n - 1));
     if (g.toSpawn > 0 && (g.spawnTimer -= dt) <= 0) {
-      g.spawnTimer = 0.7; g.toSpawn--;
+      g.spawnTimer = INV.isBreak ? 3 : 0.7; g.toSpawn--;
       const n = g.spawned++;
       spawnRobot(INV.boss && n === 0 ? PLANET.bosses.normal : INV.n >= 2 && n % 3 === 2 ? "drone" : "walker");
     }
     for (const r of g.robots) {                            // a robot that got lost far away comes back closer
-      if (r.isBoss || r.runner || Math.hypot(r.pos.x - player.pos.x, r.pos.z - player.pos.z) < 130) continue;
+      if (r.isBoss || r.runner || r.fleeT > 0 || Math.hypot(r.pos.x - player.pos.x, r.pos.z - player.pos.z) < 130) continue;
       for (let k = 0; k < 20; k++) {
         const a = rand() * Math.PI * 2, x = player.pos.x + Math.cos(a) * 50, z = player.pos.z + Math.sin(a) * 50;
         if (!inWater(x, z) && !hitsObstacle(new THREE.Vector3(x, standAt(x, z) + 1, z))) { r.pos.set(x, standAt(x, z) + (r.def.hover || 0), z); break; }
@@ -1899,7 +2005,7 @@ function createGame(scene, camera, world, hooks) {
   function spawnPolice(n) {
     if (!base) return;
     const spots = [];                                     // street crossings 90 - 170 m away
-    for (let X = -1200; X <= 1200; X += 80) for (let Z = -1200; Z <= 1200; Z += 80) {
+    for (const X of CITY.roads) for (const Z of CITY.roads) {
       const d = Math.hypot(X - player.pos.x, Z - player.pos.z);
       if (d > 90 && d < 170 && heightAt(X, Z) >= CITY.top - 0.01) spots.push([X, Z]);
     }
@@ -1947,9 +2053,11 @@ function createGame(scene, camera, world, hooks) {
   g.talkers = [];
   function startBreak() {
     INV.active = true; INV.isBreak = true; INV.breakIn = 200 + rand() * 150;
-    INV.timer = Math.max(INV.timer, 60); INV.boss = false; g.toSpawn = 0;
+    INV.timer = Math.max(INV.timer, 60); INV.boss = false;
     INV.escape = g.jailed.splice(0); INV.escapeT = 1.2;
+    g.toSpawn = 6 + Math.min(8, Math.ceil(INV.escape.length / 2)); g.spawned = 0; g.spawnTimer = 8;   // (a robot gang comes to help them get away)
     hooks.banner("PRISON BREAK!"); hooks.sound("siren");
+    setTimeout(() => g.state === "playing" && INV.isBreak && hooks.banner("A ROBOT GANG IS COMING TO HELP THEM!"), 7000);
     spawnHelpers(2 + Math.min(3, INV.n));
     INV.policeIn = 2.5;
   }
@@ -1960,7 +2068,7 @@ function createGame(scene, camera, world, hooks) {
     const r = j.r, J = base.jail;
     if (base.roomAt(player.pos) !== J.room) { breakOut(r); return; }
     r.pos.set(j.x, J.floor + (r.def.hover || 0), j.z); r.yaw = j.yaw;
-    r.health = r.def.health; r.alert = true; r.flash = 0; r.pending = []; r.shootTimer = 9;
+    r.health = r.def.health * 3.5; r.alert = true; r.flash = 0; r.pending = []; r.shootTimer = 9;
     const bx = Math.max(J.cells[0].x - 2, Math.min(J.cells[J.cells.length - 1].x + 2, j.x));
     r.runner = [{ x: bx, z: J.bars - 1.6 }, { x: J.exit.x + (rand() - 0.5) * 2, z: J.exit.z }];
     const root = r.model.root;
@@ -1992,8 +2100,9 @@ function createGame(scene, camera, world, hooks) {
   function breakOut(r) {                                  // up the stairs and out of the kiosk, free!
     const J = base.jail, x = J.ground.x + (rand() - 0.5) * 6, z = J.ground.z - 1 - rand() * 4;
     r.pos.set(x, standAt(x, z) + (r.def.hover || 0), z); r.yaw = 0;
-    r.health = r.def.health; r.alert = true; r.flash = 0; r.pending = []; r.shootTimer = 1.5 + rand() * r.def.shootEvery;
-    r.wander.set(x, 0, z - 20);
+    r.health = r.def.health * 3.5; r.alert = false; r.flash = 0; r.pending = []; r.shootTimer = 1.5 + rand() * r.def.shootEvery;
+    const a = rand() * Math.PI * 2;                       // they scatter in all directions before they turn to fight (and they're tougher now)
+    r.wander.set(x + Math.cos(a) * 160, 0, z + Math.sin(a) * 160); r.fleeT = 12 + rand() * 6;
     const root = r.model.root;
     root.visible = true; root.scale.setScalar(1); root.position.copy(r.pos);
     if (!g.robots.includes(r)) g.robots.push(r);
@@ -2239,6 +2348,7 @@ function createGame(scene, camera, world, hooks) {
   g.update = (dt) => {
     g.time += dt;
     if (base && g.state !== "paused") base.update(dt, player.pos, player.inCar);
+    if (world.country && g.state !== "paused") world.country.update(dt);
     if (g.state === "playing") {
       updatePlayer(dt);
       if (!player.inShip) updateEmptyShip(dt);

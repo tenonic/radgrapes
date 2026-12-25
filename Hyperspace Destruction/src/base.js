@@ -237,7 +237,8 @@ function createBase(scene, world) {
     { name: "Top of the bridge", x: (C.bridge.x0 + C.bridge.x1) / 2, z: -9.5 },
     { name: "Island & lighthouse", x: C.island.x - 170, z: 40 },
     { name: "South sea edge", x: 3.5, z: -C.half + 10 },
-    { name: "Far city corner", x: -1036, z: -1036 }
+    { name: "Far city corner", x: -1436, z: -1436 },
+    { name: "Airport", x: -2000, z: -24 }
   ];
   // ---- Walls, floors and ceilings (for the lobbies inside buildings and the subway under the city) ----
   // A wall facing (nx, nz), centered at (cx, cz), hr wide each way, from y0 to y1. sz is the size of its picture in metres.
@@ -363,7 +364,8 @@ function createBase(scene, world) {
     const { lx0, lx1, lz0, lz1, x, z } = L;
     const w = (lx1 - lx0 - 3) * (0.75 + rand() * 0.25), d = (lz1 - lz0 - 3) * (0.75 + rand() * 0.25);
     const far = Math.max(Math.abs(x), Math.abs(z)) / half;
-    const h = (16 + rand() * 40) * (1.9 - far * 1.1) * (rand() < 0.12 ? 1.8 : 1), kind = rand() < 0.5 ? "glass" : "metal";
+    let h = (16 + rand() * 40) * (1.9 - far * 1.1) * (rand() < 0.12 ? 1.8 : 1), kind = rand() < 0.5 ? "glass" : "metal";
+    if (x < -900 && Math.abs(z - C.airport.rz) < 80) h = Math.min(h, 28);       // (low buildings under the airplanes' way in to land)
     if (ENTER.has(L)) {                                                  // (a building you can go into: as big as its lot, with a flat roof)
       const dn = roadSide(L), ww = lx1 - lx0 - 3, dd = lz1 - lz0 - 3;
       const e = enterable(kind, x + dn[0] * 0, z + dn[1] * 0, ww, dd, Math.max(36, Math.min(80, h)), dn);
@@ -696,6 +698,82 @@ function createBase(scene, world) {
   }
   base.atStation = (p) => stations.find((st) => st.room === base.roomAt(p));
 
+  // ---- The airport: west of the city on land of its own. A long runway with lights, a taxiway, a terminal with gates and
+  // parked airplanes, hangars and a control tower. Two airplanes take off, fly round the city and land again, over and over. ----
+  const AP = C.airport, RZ = AP.rz, TZ = -300, RE = -1760, RW = -2800;
+  {
+    const rep2 = (AP.x1 + 8 - AP.x0) / (900 / 110), apMap = world.ground.material.map.clone(), apNormal = world.ground.material.normalMap.clone();
+    for (const t of [apMap, apNormal]) { t.repeat.set(rep2, rep2 * (AP.z1 - AP.z0) / (AP.x1 + 8 - AP.x0)); t.needsUpdate = true; }
+    const W2 = AP.x1 - 8 - AP.x0, D2 = AP.z1 - AP.z0;                 // (the city's own ground goes 8 m past its edge)
+    const g = new THREE.PlaneGeometry(W2, D2, Math.ceil(W2 / 4), Math.ceil(D2 / 4));
+    g.rotateX(-Math.PI / 2); g.translate(AP.x0 + W2 / 2, top, (AP.z0 + AP.z1) / 2);
+    const land = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: PLANET.sand, map: apMap, normalMap: apNormal, metalness: 0.6, roughness: 0.42 }));
+    land.receiveShadow = true;
+    scene.add(land);
+    box("steel", (AP.x0 + AP.x1) / 2, -40, AP.z0 + 0.5, AP.x1 - AP.x0, 42, 1, false);        // the sea walls around it
+    box("steel", (AP.x0 + AP.x1) / 2, -40, AP.z1 - 0.5, AP.x1 - AP.x0, 42, 1, false);
+    box("steel", AP.x0 + 0.5, -40, (AP.z0 + AP.z1) / 2, 1, 42, AP.z1 - AP.z0, false);
+  }
+  const strip = (kind, x0, x1, z0, z1, y, step = 16) => { for (let x = x0; x < x1 - 0.01; x += step) flat(kind, x, Math.min(x1, x + step), z0, z1, y, true, 8); };
+  strip("tarmac", RW, RE, RZ - 23, RZ + 23, top + 0.05);                       // the runway
+  strip("tarmac", RW + 20, RE - 20, TZ - 11.5, TZ + 11.5, top + 0.05);           // the taxiway, and the two links to the runway
+  for (const x of [RW + 30, RE - 30]) strip("tarmac", x - 12, x + 12, RZ + 22, TZ - 11, top + 0.05, 24);
+  strip("apron", -2420, -1800, -290 + 11.5, -128, top + 0.04, 20);              // the apron in front of the terminal
+  for (let x = RW + 120; x < RE - 120; x += 50) flat("paint", x, x + 28, RZ - 0.6, RZ + 0.6, top + 0.08, true, 8);   // the middle line
+  for (let x = RW + 60; x < RE - 60; x += 40) flat("yellowline", x, x + 40, TZ - 0.3, TZ + 0.3, top + 0.08, true, 8);
+  for (const x0 of [RW + 12, RE - 42]) for (let k = -18; k <= 18; k += 4) if (Math.abs(k) > 2) flat("paint", x0, x0 + 30, RZ + k - 0.9, RZ + k + 0.9, top + 0.08, true, 8);  // the stripes at each end
+  for (const [x, n, a] of [[RW + 62, "27", Math.PI / 2], [RE - 62, "09", -Math.PI / 2]]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(18, 9), textSign(n, "#2a2d31", "#f0f0f0"));
+    m.rotation.set(-Math.PI / 2, 0, a); m.position.set(x, top + 0.09, RZ); scene.add(m);
+  }
+  {                                                                               // runway lights: white along the sides, green and red at the ends
+    const lights = [];
+    for (let x = RW; x <= RE; x += 30) for (const s of [-1, 1]) lights.push([x, RZ + s * 24.5, 0xfff4d8]);
+    for (let z = RZ - 22; z <= RZ + 22; z += 4) { lights.push([RE + 2, z, 0x40ff60]); lights.push([RW - 2, z, 0xff3030]); }
+    for (let x = RW + 40; x <= RE - 40; x += 30) for (const s of [-1, 1]) lights.push([x, TZ + s * 13, 0x3a8aff]);
+    const geo = new THREE.BoxGeometry(0.5, 0.35, 0.5);
+    for (const col of [0xfff4d8, 0x40ff60, 0xff3030, 0x3a8aff]) {
+      const list = lights.filter((l) => l[2] === col), im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.5 }), list.length);
+      list.forEach(([x, z], i) => { mtx.makeTranslation(x, top + 0.2, z); im.setMatrixAt(i, mtx); });
+      scene.add(im);
+    }
+  }
+  // The terminal: a long glass building with an AIRPORT sign, and jet bridges out to the gates.
+  const TERM = { x: -2110, z: -100, w: 380, d: 52, h: 18 };
+  box("glass", TERM.x, top, TERM.z, TERM.w, TERM.h, TERM.d);
+  box("roof", TERM.x, top + TERM.h, TERM.z, TERM.w + 8, 1.2, TERM.d + 8, false);
+  const gates = [-2260, -2185, -2110, -2035, -1960];
+  for (const gx of gates) box("steel", gx, top + 3.4, TERM.z - TERM.d / 2 - 9, 3.4, 3.2, 18, false);
+  signAt(textSign("BASE AIRPORT", "#0a1a2a", "#bff6ff"), 40, 6, TERM.x, top + TERM.h - 4, TERM.z + TERM.d / 2 + 0.1, 0);
+  signAt(textSign("DEPARTURES  ✈  ARRIVALS", "#1a3a8a", "#fff"), 22, 2.4, TERM.x, top + 5, TERM.z + TERM.d / 2 + 0.1, 0);
+  for (const [k, gx] of gates.entries()) signAt(textSign("GATE " + (k + 1), "#1a2a4a", "#ffd21a"), 6, 1.4, gx, top + TERM.h - 3, TERM.z - TERM.d / 2 - 0.1, Math.PI);
+  // The check-in desk in front of the terminal: board a plane here and pick where to fly.
+  const CK = { x: TERM.x, z: TERM.z + TERM.d / 2 + 9 };
+  box("steel", CK.x, top, CK.z - 2.2, 7, 1.1, 1.2, false);
+  signAt(textSign("\u2708  CHECK-IN  \u00B7  FLIGHTS", "#1a3a8a", "#fff"), 9, 1.3, CK.x, top + 3.4, CK.z - 2.85, 0);
+  for (const s of [-1, 1]) box("steel", CK.x + s * 4.3, top, CK.z - 2.85, 0.2, 4.1, 0.2, false);
+  ringAt(CK.x, top, CK.z);
+  base.airport = { name: "BASE", rz: RZ, re: RE, rw: RW, y: top, checkin: new THREE.Vector3(CK.x, top, CK.z), cx: 0, cz: 0, R: 3000, alt: 650 };
+  // Hangars with round roofs, and the control tower (a red light blinks on top).
+  for (const hx of [-2690, -2560]) {
+    box("metal", hx, top, -190, 100, 14, 70);
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(35, 35, 100, 32, 1, false, 0, Math.PI), new THREE.MeshStandardMaterial({ color: 0x9aa2aa, metalness: 0.7, roughness: 0.4 }));
+    roof.rotation.z = Math.PI / 2; roof.scale.set(0.35, 1, 1); roof.position.set(hx, top + 14, -190);   // (a flattened half-cylinder, along x)
+    roof.castShadow = true; scene.add(roof);
+    world.obstacles.push({ x: hx, z: -190, hx: 50, hz: 35, r: 61, top: top + 26 });
+  }
+  const TW2 = { x: -1820, z: -150 }, towerMat = new THREE.MeshStandardMaterial({ color: 0xd8dce0, roughness: 0.5, metalness: 0.2 });
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4.2, 52, 24), towerMat); shaft.position.set(TW2.x, top + 26, TW2.z);
+  const cab = new THREE.Mesh(new THREE.CylinderGeometry(8, 6.5, 7, 24), new THREE.MeshStandardMaterial({ color: 0x1a2a3a, metalness: 0.9, roughness: 0.08, emissive: 0x6ab8ff, emissiveIntensity: 0.35 }));
+  cab.position.set(TW2.x, top + 55.5, TW2.z);
+  const cabRoof = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 1.2, 24), towerMat); cabRoof.position.set(TW2.x, top + 59.6, TW2.z);
+  for (const m of [shaft, cab, cabRoof]) { m.castShadow = true; scene.add(m); }
+  blinkers.push(new THREE.Vector3(TW2.x, top + 61, TW2.z));
+  world.obstacles.push({ x: TW2.x, z: TW2.z, r: 8, top: top + 61 });
+  // A sign over the road where it comes into the airport.
+  const apSign = textSign("✈  BASE AIRPORT", "#0a1a2a", "#bff6ff");
+  for (const s of [1, -1]) signAt(apSign, 22, 4, -1700, top + 12, 0, s > 0 ? Math.PI / 2 : -Math.PI / 2).position.x += s * 0.3;
+  for (const s of [-1, 1]) { box("steel", -1700, top, s * 12, 0.8, 14, 0.8); }
   // Where a road crosses a canal: a little bridge (a deck underneath and rails).
   for (const r of C.roads) for (const along of ["x", "z"]) for (const c of C.canals) {
     const len2 = C.canalW + 2, P = (u, v) => along === "x" ? [c + u, v] : [v, c + u];
@@ -745,7 +823,11 @@ function createBase(scene, world) {
     rail: new THREE.MeshStandardMaterial({ envMapIntensity: 0.4, color: 0xb8bcc2, metalness: 0.9, roughness: 0.25 }),
     platform: new THREE.MeshStandardMaterial({ envMapIntensity: 0.12, color: 0x8a9096, roughness: 0.6, emissive: 0x30343a, emissiveIntensity: 0.1 }),
     yellow: new THREE.MeshStandardMaterial({ envMapIntensity: 0.2, color: 0xffd21a, emissive: 0x806800, emissiveIntensity: 0.6 }),
-    dark: new THREE.MeshBasicMaterial({ color: 0x050607 }) };
+    dark: new THREE.MeshBasicMaterial({ color: 0x050607 }),
+    tarmac: new THREE.MeshStandardMaterial({ envMapIntensity: 0.3, color: 0x2c3035, roughness: 0.85, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
+    apron: new THREE.MeshStandardMaterial({ envMapIntensity: 0.3, color: 0x7c8288, roughness: 0.8, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
+    paint: new THREE.MeshStandardMaterial({ color: 0xf0f0f0, roughness: 0.6, emissive: 0x404040, emissiveIntensity: 0.3, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }),
+    yellowline: new THREE.MeshStandardMaterial({ color: 0xffd21a, roughness: 0.6, emissive: 0x806800, emissiveIntensity: 0.4, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }) };
   for (const { kind, a: [p, n, uv] } of buckets.values()) {
     if (!p.length) continue;
     const g = new THREE.BufferGeometry();
@@ -805,6 +887,7 @@ function createBase(scene, world) {
   for (const r of C.roads) { road(-half, half, r, 0.03, false); road(-half, half, -r, 0.06, true); }
   road(B.x0, B.x1, 0, 0.05, false, true);
   road(B.x1, I.x + I.half - 6, 0, 0.03, false);
+  road(-2330, -half, 0, 0.03, false);                         // (the main road goes on west into the airport, to the terminal)
   // Street lights along both sides of every road and over the bridge (one shape drawn many times).
   const poleGeo = new THREE.CylinderGeometry(0.1, 0.16, 7, 8); poleGeo.translate(0, 3.5, 0);
   const lampGeo = new THREE.BoxGeometry(0.5, 0.18, 1.6); lampGeo.translate(0, 7, 0.6);
@@ -887,7 +970,7 @@ function createBase(scene, world) {
   // Boats: in the canal near the start, at the edge of the city by the sea, and next to the island.
   const BOAT = [0xf0f2f4, 0xd8343a, 0x2a6ad8, 0xf0b020, 0x1a1c20, 0x2ab87a];
   [[20, -111, -Math.PI / 2], [34, -111, -Math.PI / 2], [48, -111, -Math.PI / 2], [20, -129, Math.PI / 2], [-30, 111, -Math.PI / 2], [-44, 111, -Math.PI / 2],
-   [1244, 40, -Math.PI / 2], [1244, 52, -Math.PI / 2], [1244, -40, -Math.PI / 2], [I.x - I.half - 4, 60, Math.PI / 2], [I.x - I.half - 4, 72, Math.PI / 2], [10, -C.half - 4, Math.PI]]
+   [half + 4, 40, -Math.PI / 2], [half + 4, 52, -Math.PI / 2], [half + 4, -40, -Math.PI / 2], [I.x - I.half - 4, 60, Math.PI / 2], [I.x - I.half - 4, 72, Math.PI / 2], [10, -C.half - 4, Math.PI]]
     .forEach(([x, z, yaw], i) => base.cars.push(newCar(BOAT[i % BOAT.length], x, z, yaw, "boat")));
   // Flying traffic: flying cars cruising in the air above the roads, at different heights.
   const sky = [];
@@ -926,8 +1009,49 @@ function createBase(scene, world) {
     car.pitch = Math.atan((heightAt(x + fx * 2, z + fz * 2) - heightAt(x - fx * 2, z - fz * 2)) / 4);   // nose up going up the bridge
   }
   let time = 0, lastNight = -1;
+  // ---- Airplanes: parked at the gates, and two that fly. A flying one taxis to the end of the runway, takes off to the west,
+  // flies a big loop round the city, comes back over the city to land, slows down and taxis back to go again. ----
+  const LIVERIES = [0x1a5ad8, 0xd8343a, 0x2ab87a, 0xf0b020, 0x9a4ad8, 0x1a1c20, 0xff7a2a];
+  gates.forEach((gx, i) => { if (i === 2) return; const p = makePlane(scene, LIVERIES[i]); p.root.position.set(gx, top, TERM.z - TERM.d / 2 - 30); p.root.rotation.y = Math.PI; p.strobe.visible = false; });
+  // The flying route (points: x, z, height, speed).
+  const route = [
+    [RE - 20, TZ, 0, 9], [RE + 6, TZ - 28, 0, 6], [RE - 14, RZ + 10, 0, 6], [RE - 50, RZ, 0, 9], [RE - 200, RZ, 0, 35], [RE - 450, RZ, 0, 62], [RE - 650, RZ, 3, 76],
+    [RW, RZ, 50, 86], [RW - 500, RZ - 150, 170, 100], [RW - 600, -1300, 260, 110], [-1700, -2300, 320, 120], [800, -2300, 350, 120], [2250, -1300, 350, 120],
+    [2350, 300, 340, 115], [1500, RZ + 40, 310, 108], [300, RZ, 260, 100], [-800, RZ, 170, 92], [-1350, RZ, 100, 84], [-1640, RZ, 60, 80], [RE - 150, RZ, 16, 74],
+    [RE - 320, RZ, 0, 70], [RE - 620, RZ, 0, 40], [RW + 220, RZ, 0, 14], [RW + 110, RZ, 0, 7], [RW + 66, RZ + 26, 0, 6], [RW + 90, TZ, 0, 7], [RW + 160, TZ, 0, 10], [-2300, TZ, 0, 12], [-1900, TZ, 0, 12]
+  ];
+  const curve = new THREE.CatmullRomCurve3(route.map(([x, z, h]) => new THREE.Vector3(x, top + h, z)), true, "centripetal");
+  const PNS = 6000, rP = [], rL = [0], rV = [];
+  for (let k = 0; k <= PNS; k++) {
+    const t = k / PNS, f = t * route.length, i = Math.floor(f) % route.length;
+    rP.push(curve.getPoint(t)); rV.push(THREE.MathUtils.lerp(route[i][3], route[(i + 1) % route.length][3], f - Math.floor(f)));
+    if (k) rL.push(rL[k - 1] + rP[k].distanceTo(rP[k - 1]));
+  }
+  const RL = rL[PNS];
+  base.planes = [0, 0.5].map((f, i) => ({ s: RL * f, k: 0, bank: 0, yaw: 0, ...makePlane(scene, LIVERIES[(i * 3 + 2) % LIVERIES.length]) }));
+  function updatePlanes(dt) {
+    for (const p of base.planes) {
+      while (rL[p.k + 1] <= p.s) p.k++;
+      if (p.k >= PNS) { p.k = 0; p.s -= RL; }
+      p.s += rV[p.k] * dt;
+      while (p.k < PNS && rL[p.k + 1] <= p.s) p.k++;
+      if (p.k >= PNS) { p.k = 0; p.s -= RL; }
+      const a = rP[p.k], b = rP[p.k + 1], u = (p.s - rL[p.k]) / Math.max(1e-6, rL[p.k + 1] - rL[p.k]);
+      p.root.position.lerpVectors(a, b, u);
+      const dx = b.x - a.x, dz = b.z - a.z, yaw = Math.atan2(-dx, -dz), pitch = Math.atan2(b.y - a.y, Math.hypot(dx, dz));
+      let turn = yaw - p.yaw; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      p.yaw += turn * Math.min(1, dt * 4);
+      const air = p.root.position.y - top > 1.5;
+      p.bank += ((air ? THREE.MathUtils.clamp(Math.atan(rV[p.k] * turn * 4 / 9.8), -0.6, 0.6) : 0) - p.bank) * Math.min(1, dt * 1.5);   // (leans into the turns)
+      p.root.rotation.set(0, p.yaw, 0);
+      p.body.rotation.set(pitch, 0, p.bank, "YXZ");
+      p.gear.visible = p.root.position.y - top < 60;
+      p.strobe.visible = Math.sin(time * 7 + p.s) > 0.85;
+    }
+  }
   base.update = (dt, you, driving) => {
     time += dt;
+    updatePlanes(dt);
     for (const c of base.traffic) {
       drive(c, dt, you);
       const near = Math.abs(c.pos.x - you.x) < 700 && Math.abs(c.pos.z - you.z) < 700;     // (far away cars aren't drawn)

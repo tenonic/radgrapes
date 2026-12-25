@@ -78,3 +78,5 @@ Instructions for the game, recorded in the order they were given.
 - Add an underground jail where the police takes the robots to. Also, make the police car sometimes say "GET OVER HERE, YOU PUNK!!!"
 - Add a prison break: now and then the robots escape from the jail and shout "FREEDOM!!!"
 - If you are inside the jail when a prison break happens, you see it: the robots blast out through the bars of their cells and run past you to the stairs shouting "FREEDOM!!!", and you can shoot them right there.
+- Make the prison break last longer, and make BASE bigger. It should have an airport.
+- Make the planes boardable: at the airport you choose which "country" to fly to. Every flight lasts at least 1 to 3 minutes. (The countries are new peaceful lands: Sunvale, a desert; Frostmark, a snowy land; Coralia, tropical islands; and Greenhollow, green hills and forests. Each has its own airport to fly on to another country or home to BASE.)
