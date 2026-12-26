@@ -6,7 +6,7 @@ What this game is and where it stands. Read this first in a new session, togethe
 
 - **Name:** Ion Overdrive.
 - **Kind:** a racing game.
-- **Approach:** keep it simple for now. Work started with the map (the race track). Then came one very simple car you drive with WASD or the arrow keys, then three simple AI racers and a 3, 2, 1, GO! countdown, then a 3-lap race with your position and a finish result, then drifting with a speed burst. There are no menus yet. Next planned: more tracks.
+- **Approach:** keep it simple for now. Work started with the map (the race track). Then came one very simple car you drive with WASD or the arrow keys, then three simple AI racers and a 3, 2, 1, GO! countdown, then a 3-lap race with your position and a finish result, then drifting (for style and tight corners, no speed burst). There are no menus yet. Next planned: more tracks.
 - **Not decided yet:** the number of tracks, and the visual style beyond the first track.
 
 ## Status (December 26, 2026)
@@ -47,8 +47,7 @@ What this game is and where it stands. Read this first in a new session, togethe
 - **No crashes yet:** it drives through trees and the grandstand. Cars do bump each other apart.
 - **Camera:** 11 m behind and 4.5 m above the car, catching up smoothly. It follows the way the car moves (`moveDir`), not the way it points, so you see it slide.
 - **Drifting:** hold Space while steering at more than 15 m/s. The car turns 1.4 times sharper and slides: it moves along `moveDir`, which trails behind `heading` (at most 35 degrees, so no spinning out). A drift costs 3 m/s each second. It ends when you let go of Space, stop steering or drop below 10 m/s.
-- **Speed burst:** a drift longer than 0.4 s gives +4 m/s for each second of drifting (up to 2.5 s), and top speed goes up to 54 m/s (about 195 km/h) for a moment, on the road only. Gray tire smoke puffs come from the rear wheels, and the screen shows "DRIFT ||||" and then "BOOST!".
-- In a test, a lap with drifting in the curves was about 1.5 seconds faster than without.
+- **No speed burst:** drifting is just for style and tight corners (the user asked to take the burst out). Gray tire smoke puffs come from the rear wheels, and the screen shows "DRIFT ||||" while drifting.
 
 ## The AI racers (`src/racers.js`)
 

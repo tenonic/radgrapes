@@ -2,7 +2,7 @@
 //  - W / Up: gas.  S / Down: brake, then reverse.  A D / Left Right: steer.
 //  - On the grass the car is slower.
 //  - The camera follows behind the car.
-//  - Space while steering: drift (slide through the corner), then a speed burst.
+//  - Space while steering: drift (slide through the corner and turn sharper).
 //  - A 3, 2, 1, GO! countdown at the start.
 // Uses the track from src/map.js (scene, camera, along, N, TRACK_W, sp, st, sl).
 
@@ -80,13 +80,12 @@ const ACCEL = 14, BRAKE = 30, ROLL = 4;                    // m/s each second
 const TURN = 1.6;                                          // how fast it turns (radians per second)
 
 // ---- Drifting: hold Space while steering at speed. The car turns sharper and slides sideways.
-// The longer the drift, the bigger the speed burst when you let go of Space (or stop steering). ----
+// It's for style and for getting around tight corners (no speed burst). ----
 const DRIFT_MIN_SPEED = 15;                                // you need at least this speed (m/s) to start a drift
 const DRIFT_TURN = 1.4;                                    // turning is this many times sharper while drifting
 const MAX_SLIDE = 0.6;                                     // the most the car can slide sideways (radians, about 35 degrees)
-const BOOST_TOP = 54;                                      // top speed during a speed burst (about 195 km/h)
 let moveDir = heading;                                         // the way the car is really moving (it slides behind `heading`)
-let drifting = false, driftTime = 0, boostTime = 0;
+let drifting = false, driftTime = 0;
 const driftEl = document.getElementById("drift");
 
 // Tire smoke: little gray puffs behind the rear wheels while drifting.
@@ -146,18 +145,9 @@ function updateCar(dt) {
   // Drifting starts with Space + steering at speed, and ends when you let go of Space, stop steering or slow down.
   const space = go && keys.Space;
   if (!drifting && space && want !== 0 && speed > DRIFT_MIN_SPEED) { drifting = true; driftTime = 0; }
-  else if (drifting && (!space || want === 0 || speed < 10)) {
-    drifting = false;
-    if (driftTime > 0.4) {                                                          // speed burst: longer drift, bigger burst
-      const charge = Math.min(driftTime, 2.5);
-      speed += charge * 4;
-      boostTime = 0.6 + charge * 0.4;
-    }
-  }
+  else if (drifting && (!space || want === 0 || speed < 10)) drifting = false;
   if (drifting) { driftTime += dt; speed -= 3 * dt; }                               // (a drift costs a little speed)
-  boostTime = Math.max(0, boostTime - dt);
-  const cap = boostTime > 0 && road ? BOOST_TOP : top;
-  if (speed > cap) speed = Math.max(cap, speed - 25 * dt);                          // slows back to normal
+  if (speed > top) speed = Math.max(top, speed - 25 * dt);                          // slows down on the grass
   speed = Math.max(-MAX_REVERSE, speed);
 
   heading += steer * TURN * (drifting ? DRIFT_TURN : 1) * grip * Math.sign(speed) * dt;
@@ -177,8 +167,7 @@ function updateCar(dt) {
   animateWheels(player, speed, steer, dt);
   updateSmoke(dt);
   if (driftEl) {
-    if (drifting) driftEl.textContent = "DRIFT " + "|".repeat(Math.min(10, Math.floor(driftTime * 4)));
-    else driftEl.textContent = boostTime > 0 ? "BOOST!" : "";
+    driftEl.textContent = drifting ? "DRIFT " + "|".repeat(Math.min(10, Math.floor(driftTime * 4))) : "";
   }
 
   // The camera: behind and above the car, catching up smoothly.
