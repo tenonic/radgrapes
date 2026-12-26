@@ -11,7 +11,7 @@ What this game is and where it stands. Read this first in a new session, togethe
 
 ## Status (December 26, 2026)
 
-- The track and the car are on GitHub main (PR 2, merged). The AI racers are on main too (PR 3). Laps and the finish are on main too (PR 4). Drifting is on main too (PR 5). The three tracks and the track menu were added after that.
+- The track and the car are on GitHub main (PR 2, merged). The AI racers are on main too (PR 3). Laps and the finish are on main too (PR 4). Drifting is on main too (PR 5). The three tracks and the track menu are on main too (PR 6).
 - The user asked to undo one change: richer colors (color management and tone mapping). That change is undone, so the track uses the plain three.js color setup.
 
 ## Files
@@ -30,7 +30,7 @@ What this game is and where it stands. Read this first in a new session, togethe
 - **1. Green Valley:** the first track (below). Grass and round trees. About 1,530 m.
 - **2. Desert Canyon:** long and fast, with two hairpins. Sand, a sandy sky and cactuses (a column with two arms). About 1,940 m.
 - **3. Snow Peak:** short and twisty. Snow, a gray-blue sky and pine trees (cones). About 1,270 m.
-- **Menu:** at the start, "Choose a track" with three buttons (click, or press 1, 2 or 3). Picking the track that is already built just starts the countdown; another track reloads the page with `?track=N&go`. The countdown waits while the menu is open (`menuOpen`).
+- **Menu:** at the start, "Choose a track" with three buttons (click, or press 1, 2 or 3). Picking the track that is already built just starts the countdown; another track reloads the page with `?track=N&go`. The countdown waits while the menu is open (`menuOpen`). The menu shows on every refresh: right after a `&go` load, `history.replaceState` takes `&go` out of the address.
 - After the finish, R races the same track again (no menu) and T goes back to the menu.
 - Every track keeps the same parts: 14 m road, curbs, gantry, grandstand. In a test the AI racers stayed on the road on all three.
 
