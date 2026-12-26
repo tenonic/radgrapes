@@ -60,6 +60,7 @@ car.position.copy(gridSpot(0, 1));
 let countdown = 3.5;                                      // seconds until GO
 const countEl = document.getElementById("countdown");
 function updateCountdown(dt) {
+  if (menuOpen) return;                                   // (waits while you pick a track)
   countdown -= dt;
   if (!countEl) return;
   if (countdown > 0.5) countEl.textContent = Math.ceil(countdown - 0.5);

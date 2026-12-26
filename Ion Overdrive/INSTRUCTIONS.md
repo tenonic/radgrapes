@@ -14,3 +14,4 @@ Instructions for the game, recorded in the order they were given.
 - Add lap counting with a finish, and show your race position.
 - Add drifting.
 - No speed boost after drifting: drifting is for style and tight corners.
+- Add more tracks.
