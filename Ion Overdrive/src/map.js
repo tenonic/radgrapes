@@ -2,7 +2,7 @@
 //  - one closed track with curves, on a big grass field;
 //  - red and white curbs along both edges, a checkered start/finish line;
 //  - a grandstand by the start, some trees around.
-// The car and the camera that follows it are in src/car.js.
+// The car and the camera that follows it are in src/car.js, the AI racers in src/racers.js.
 
 const canvas = document.getElementById("game");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -163,8 +163,9 @@ resize();
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  updateCar(dt);                                          // (moves the car and the camera, in src/car.js)
+  updateCar(dt);                                          // (moves your car and the camera, in src/car.js)
+  updateRacers(dt);                                       // (moves the AI racers, in src/racers.js)
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
-window.addEventListener("load", () => requestAnimationFrame(frame));   // (starts once src/car.js has loaded too)
+window.addEventListener("load", () => requestAnimationFrame(frame));   // (starts once the other scripts have loaded too)
