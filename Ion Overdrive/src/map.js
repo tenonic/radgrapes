@@ -1,7 +1,7 @@
-// Ion Overdrive: the race track (the map). A simple first version:
-//  - one closed track with curves, on a big grass field;
+// Ion Overdrive: the race track (the map). It builds the track picked in src/tracks.js (TRACK):
+//  - one closed track with curves, on a big field (grass, sand or snow);
 //  - red and white curbs along both edges, a checkered start/finish line;
-//  - a grandstand by the start, some trees around.
+//  - a grandstand by the start, trees (round trees, cactuses or pines) around.
 // The car and the camera that follows it are in src/car.js, the AI racers in src/racers.js,
 // laps and positions in src/race.js.
 
@@ -12,12 +12,12 @@ renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.shadowMap.enabled = true;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9fd0f5);
-scene.fog = new THREE.Fog(0x9fd0f5, 300, 900);
+scene.background = new THREE.Color(TRACK.sky);
+scene.fog = new THREE.Fog(TRACK.sky, 300, 900);
 const camera = new THREE.PerspectiveCamera(55, 1, 0.5, 2000);
 
 // ---- Light: sun and sky ----
-scene.add(new THREE.HemisphereLight(0xdff0ff, 0x4a6a3a, 0.7));
+scene.add(new THREE.HemisphereLight(0xdff0ff, TRACK.hemiGround, 0.7));
 const sun = new THREE.DirectionalLight(0xfff4e0, 1.1);
 sun.position.set(150, 250, 100);
 sun.castShadow = true;
@@ -25,16 +25,15 @@ Object.assign(sun.shadow.camera, { left: -320, right: 320, top: 320, bottom: -32
 sun.shadow.mapSize.set(2048, 2048);
 scene.add(sun);
 
-// ---- The grass field ----
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshStandardMaterial({ color: 0x5f9a45, roughness: 1 }));
+// ---- The field (grass, sand or snow) ----
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshStandardMaterial({ color: TRACK.ground, roughness: 1 }));
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 
 // ---- The track: a smooth closed loop through these points (meters) ----
 const TRACK_W = 14;
-const points = [[0, -150], [150, -160], [230, -90], [210, 10], [120, 40], [90, 120], [160, 190], [60, 240], [-90, 210], [-140, 110], [-230, 60], [-220, -80], [-120, -140]]
-  .map(([x, z]) => new THREE.Vector3(x, 0, z));
+const points = TRACK.points.map(([x, z]) => new THREE.Vector3(x, 0, z));
 const curve = new THREE.CatmullRomCurve3(points, true, "centripetal");
 const N = 600;                                            // how many pieces the track is cut into
 const along = curve.getSpacedPoints(N);
@@ -130,20 +129,29 @@ scene.add(banner);
   scene.add(stand);
 }
 
-// ---- Trees around the field (not on the track) ----
+// ---- Trees around the field (not on the track): round trees, cactuses or pines ----
 {
-  const trunkGeo = new THREE.CylinderGeometry(0.4, 0.6, 4, 7); trunkGeo.translate(0, 2, 0);
-  const leafGeo = new THREE.IcosahedronGeometry(3.4, 1); leafGeo.translate(0, 6.5, 0);
+  let trunkGeo, leafGeo;
+  if (TRACK.trees === "cactus") {                         // a tall green column with two arms
+    trunkGeo = new THREE.CylinderGeometry(0.55, 0.65, 6, 8); trunkGeo.translate(0, 3, 0);
+    leafGeo = new THREE.BoxGeometry(3.2, 0.8, 0.8); leafGeo.translate(0, 3.2, 0);
+  } else if (TRACK.trees === "pine") {                     // a short trunk and a tall dark cone
+    trunkGeo = new THREE.CylinderGeometry(0.35, 0.5, 2.5, 7); trunkGeo.translate(0, 1.25, 0);
+    leafGeo = new THREE.ConeGeometry(2.8, 8, 8); leafGeo.translate(0, 6, 0);
+  } else {                                                // a trunk and a round top
+    trunkGeo = new THREE.CylinderGeometry(0.4, 0.6, 4, 7); trunkGeo.translate(0, 2, 0);
+    leafGeo = new THREE.IcosahedronGeometry(3.4, 1); leafGeo.translate(0, 6.5, 0);
+  }
   const spots = [];
   let seed = 7;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const nearTrack = (x, z) => { for (let i = 0; i < N; i += 3) if (Math.hypot(along[i].x - x, along[i].z - z) < TRACK_W / 2 + 12) return true; return false; };
-  while (spots.length < 420) {
+  while (spots.length < TRACK.treeCount) {
     const x = (rand() - 0.5) * 900, z = (rand() - 0.5) * 900;
     if (!nearTrack(x, z) && Math.hypot(x - sp.x, z - sp.z) > 60) spots.push([x, z, 0.7 + rand() * 0.7]);
   }
-  const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: 0x6a4a2a }), spots.length);
-  const leaves = new THREE.InstancedMesh(leafGeo, new THREE.MeshStandardMaterial({ color: 0x2f7a2e, roughness: 0.9 }), spots.length);
+  const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: TRACK.trunk }), spots.length);
+  const leaves = new THREE.InstancedMesh(leafGeo, new THREE.MeshStandardMaterial({ color: TRACK.leaves, roughness: 0.9 }), spots.length);
   const m = new THREE.Matrix4();
   spots.forEach(([x, z, s], i) => { m.makeScale(s, s, s).setPosition(x, 0, z); trunks.setMatrixAt(i, m); leaves.setMatrixAt(i, m); });
   trunks.castShadow = leaves.castShadow = true;

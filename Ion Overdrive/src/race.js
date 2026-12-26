@@ -2,7 +2,7 @@
 //  - A lap counts when a car crosses the start/finish line going forward
 //    (driving back over it backwards takes the lap away again, so no cheating).
 //  - Your position: who has gone furthest (laps first, then how far along the track).
-//  - When you finish the 3rd lap you see your place and time. Press R to race again.
+//  - When you finish the 3rd lap you see your place and time. Press R to race again, T for another track.
 // Uses the track from src/map.js, your car from src/car.js and the racers from src/racers.js.
 
 const LAPS = 3;
@@ -13,6 +13,7 @@ const runners = [{ pos: car.position }, ...racers.map((r) => ({ pos: r.group.pos
 const you = runners[0];
 let raceTime = 0, finishers = 0;
 
+document.getElementById("trackname").textContent = TRACK.name;
 const lapEl = document.getElementById("lap"), placeEl = document.getElementById("place"), timeEl = document.getElementById("time");
 const resultEl = document.getElementById("result");
 
@@ -46,8 +47,13 @@ function updateRace(dt) {
 function showResult() {
   const p = place(you);
   resultEl.innerHTML = (p === 1 ? "YOU WIN!" : "FINISHED " + ordinal(p).toUpperCase()) +
-    "<small>Time " + clock(you.finishTime) + " &nbsp;·&nbsp; press R to race again</small>";
+    "<small>Time " + clock(you.finishTime) + " &nbsp;·&nbsp; R: race again &nbsp;·&nbsp; T: pick another track</small>";
   resultEl.style.display = "block";
 }
 
-window.addEventListener("keydown", (e) => { if (e.code === "KeyR" && you.finished) location.reload(); });
+// After the finish: R races the same track again, T goes back to the track menu.
+window.addEventListener("keydown", (e) => {
+  if (!you.finished) return;
+  if (e.code === "KeyR") location.search = "?track=" + TRACK_NUM + "&go";
+  if (e.code === "KeyT") location.search = "?track=" + TRACK_NUM;
+});

@@ -15,19 +15,29 @@
   #result { display: none; position: absolute; top: 30%; left: 0; right: 0; text-align: center; pointer-events: none; font-size: 84px; font-weight: 900; color: #ffe46a; text-shadow: 0 0 24px #ff8a1a, 0 4px 8px #000; }
   #result small { display: block; margin-top: 10px; font-size: 26px; color: #fff; text-shadow: 0 2px 4px #000; }
   #drift { position: absolute; bottom: 86px; right: 24px; pointer-events: none; font-size: 28px; font-weight: 900; color: #ffb02a; text-shadow: 0 0 12px #ff5a1a, 0 2px 4px #000; }
+  #trackname { color: #6ae8ff; }
+  #menu { display: none; position: absolute; inset: 0; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(5, 7, 13, 0.55); color: #fff; }
+  #menu h2 { margin: 0 0 8px; font-size: 40px; letter-spacing: 2px; text-shadow: 0 0 14px #1a6aff; }
+  #menu button { width: 420px; padding: 14px 20px; border: 2px solid #6ae8ff; border-radius: 12px; background: rgba(10, 20, 40, 0.85); color: #fff; font: inherit; text-align: left; cursor: pointer; }
+  #menu button:hover { background: rgba(30, 70, 120, 0.9); }
+  #menu button b { display: block; font-size: 24px; color: #6ae8ff; }
+  #menu button span { opacity: 0.85; }
+  #menu p { opacity: 0.8; }
   #help { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; pointer-events: none; color: #fff; opacity: 0.8; text-shadow: 0 1px 3px #000; }
 </style>
 </head>
 <body>
   <canvas id="game"></canvas>
   <div id="title">ION OVERDRIVE</div>
-  <div id="race"><div id="lap">Lap 1 / 3</div><div id="place">Position 1 / 4</div><div id="time">0:00.0</div></div>
+  <div id="race"><div id="trackname"></div><div id="lap">Lap 1 / 3</div><div id="place">Position 1 / 4</div><div id="time">0:00.0</div></div>
   <div id="countdown"></div>
   <div id="result"></div>
   <div id="drift"></div>
   <div id="speed">0 km/h</div>
+  <div id="menu"></div>
   <div id="help">W / ↑ gas &nbsp;·&nbsp; S / ↓ brake and reverse &nbsp;·&nbsp; A D / ← → steer &nbsp;·&nbsp; Space + steer: drift &nbsp;·&nbsp; 3 laps</div>
   <script src="lib/three.min.js"></script>
+  <script src="src/tracks.js"></script>
   <script src="src/map.js"></script>
   <script src="src/car.js"></script>
   <script src="src/racers.js"></script>

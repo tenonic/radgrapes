@@ -6,7 +6,7 @@
 //  - Cars bump each other apart instead of driving through each other.
 // Uses the track from src/map.js and makeCar, gridSpot, countdown, car, speed from src/car.js.
 
-const LOOK_AHEAD = 10;                                     // how many track pieces ahead a racer aims
+const LOOK_AHEAD = 10;                                     // how many track pieces ahead a racer aims (fewer when slow, so it does not cut hairpins)
 const racers = [
   { color: 0xe83a2a, row: 0, side: -1, top: 44 },         // red: the fastest
   { color: 0xf2c014, row: 1, side: 1, top: 41 },          // yellow
@@ -41,14 +41,17 @@ function updateRacers(dt) {
     r.idx = nearestPiece(pos, r.idx, 20);
 
     // Aim at a point a little ahead on the track, on this racer's side of the road.
-    const ti = (r.idx + LOOK_AHEAD) % N, t = curve.getTangentAt(ti / N);
+    const ti = (r.idx + Math.round(LOOK_AHEAD * Math.min(1, 0.3 + r.speed / 50))) % N, t = curve.getTangentAt(ti / N);
     const aimX = along[ti].x - t.z * r.lane, aimZ = along[ti].z + t.x * r.lane;
     let turn = Math.atan2(aimX - pos.x, aimZ - pos.z) - r.heading;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));    // (between -180 and 180 degrees)
     r.steer += (Math.max(-1, Math.min(1, turn * 3)) - r.steer) * Math.min(1, dt * 8);
 
     // Speed: full speed on straights, slower before curves.
-    const want = go ? r.top * (1 - 0.22 * Math.min(1, bendAhead(r.idx) / 1.2)) : 0;
+    // (hairpins, which bend more than 1.2 radians, need extra braking)
+    const bend = Math.max(bendAhead(r.idx), bendAhead((r.idx + 10) % N));
+    const slow = 0.22 * Math.min(1, bend / 1.2) + 0.35 * Math.max(0, Math.min(1, (bend - 1.2) / 0.6));
+    const want = go ? r.top * (1 - slow) : 0;
     if (r.speed < want) r.speed = Math.min(want, r.speed + ACCEL * dt);
     else r.speed = Math.max(want, r.speed - BRAKE * dt);
 

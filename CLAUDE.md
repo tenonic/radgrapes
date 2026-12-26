@@ -7,7 +7,7 @@ This repo holds simple games built from the user's instructions. Each game has i
 - [robot-rampage/](robot-rampage/): Robot Rampage, a first-person shooter without violence or blood.
 - [Rad Robotics/](Rad%20Robotics/): Rad Robotics, a defense game where you place shooters on a grid to stop robots.
 - [Hyperspace Destruction/](Hyperspace%20Destruction/): Hyperspace Destruction, a 3D realistic game similar to Fortnite (first version: run and shoot robots in third person).
-- [Ion Overdrive/](Ion%20Overdrive/): Ion Overdrive, a simple 3D racing game (a track, your car and AI racers).
+- [Ion Overdrive/](Ion%20Overdrive/): Ion Overdrive, a simple 3D racing game (three tracks, your car, AI racers, laps and drifting).
 
 In each game folder:
 
