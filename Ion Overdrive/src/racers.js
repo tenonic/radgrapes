@@ -6,11 +6,11 @@
 //  - Cars bump each other apart instead of driving through each other.
 // Uses the track from src/map.js and makeCar, gridSpot, countdown, car, speed from src/car.js.
 
-const LOOK_AHEAD = 8;                                     // how many track pieces ahead a racer aims
+const LOOK_AHEAD = 10;                                     // how many track pieces ahead a racer aims
 const racers = [
-  { color: 0xe83a2a, row: 0, side: -1, top: 42 },         // red: the fastest
-  { color: 0xf2c014, row: 1, side: 1, top: 39 },          // yellow
-  { color: 0x3ac85a, row: 1, side: -1, top: 36 },         // green: the slowest
+  { color: 0xe83a2a, row: 0, side: -1, top: 44 },         // red: the fastest
+  { color: 0xf2c014, row: 1, side: 1, top: 41 },          // yellow
+  { color: 0x3ac85a, row: 1, side: -1, top: 38 },         // green: the slowest
 ].map((r) => {
   const c = makeCar(r.color);
   const start = gridSpot(r.row, r.side);
@@ -48,7 +48,7 @@ function updateRacers(dt) {
     r.steer += (Math.max(-1, Math.min(1, turn * 3)) - r.steer) * Math.min(1, dt * 8);
 
     // Speed: full speed on straights, slower before curves.
-    const want = go ? r.top * (1 - 0.5 * Math.min(1, bendAhead(r.idx) / 1.2)) : 0;
+    const want = go ? r.top * (1 - 0.22 * Math.min(1, bendAhead(r.idx) / 1.2)) : 0;
     if (r.speed < want) r.speed = Math.min(want, r.speed + ACCEL * dt);
     else r.speed = Math.max(want, r.speed - BRAKE * dt);
 

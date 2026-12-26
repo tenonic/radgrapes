@@ -11,3 +11,4 @@ Instructions for the game, recorded in the order they were given.
 - Keep it simple for now.
 - Make a very simple car that drives with WASD or the arrow keys.
 - Add some simple AI racers.
+- Add lap counting with a finish, and show your race position.

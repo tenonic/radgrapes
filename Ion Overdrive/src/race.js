@@ -1,0 +1,53 @@
+// Ion Overdrive: the race. 3 laps, your lap and position on screen, and a result when you finish.
+//  - A lap counts when a car crosses the start/finish line going forward
+//    (driving back over it backwards takes the lap away again, so no cheating).
+//  - Your position: who has gone furthest (laps first, then how far along the track).
+//  - When you finish the 3rd lap you see your place and time. Press R to race again.
+// Uses the track from src/map.js, your car from src/car.js and the racers from src/racers.js.
+
+const LAPS = 3;
+const NAMES = ["You", "Red", "Yellow", "Green"];
+const runners = [{ pos: car.position }, ...racers.map((r) => ({ pos: r.group.position }))].map((c, i) => ({
+  ...c, name: NAMES[i], idx: nearestPiece(c.pos, 0, N), crossings: 0, finished: false, finishTime: 0, finishOrder: 0,
+}));
+const you = runners[0];
+let raceTime = 0, finishers = 0;
+
+const lapEl = document.getElementById("lap"), placeEl = document.getElementById("place"), timeEl = document.getElementById("time");
+const resultEl = document.getElementById("result");
+
+// How far a runner has gone: whole laps, plus how far along the track (a finisher stays ahead by finish order).
+function distance(r) { return r.finished ? 1e9 - r.finishOrder : r.crossings * N + r.idx; }
+function place(r) { return 1 + runners.filter((o) => o !== r && distance(o) > distance(r)).length; }
+function ordinal(n) { return n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"); }
+function clock(t) { const m = Math.floor(t / 60), s = (t % 60).toFixed(1); return m + ":" + (s < 10 ? "0" : "") + s; }
+
+function updateRace(dt) {
+  const go = countdown <= 0.5;
+  if (go && !you.finished) raceTime += dt;
+
+  for (const r of runners) {
+    const before = r.idx;
+    r.idx = nearestPiece(r.pos, r.idx, 40);
+    if (before > N - 60 && r.idx < 60) r.crossings++;     // crossed the line going forward
+    if (before < 60 && r.idx > N - 60) r.crossings--;     // crossed it backwards
+    if (!r.finished && r.crossings > LAPS) {               // (the first crossing is the start of lap 1)
+      r.finished = true; r.finishTime = raceTime; r.finishOrder = ++finishers;
+      if (r === you) showResult();
+    }
+  }
+
+  const lap = Math.max(1, Math.min(LAPS, you.crossings));
+  if (lapEl) lapEl.textContent = you.finished ? "Finished!" : "Lap " + lap + " / " + LAPS;
+  if (placeEl) placeEl.textContent = "Position " + place(you) + " / " + runners.length;
+  if (timeEl) timeEl.textContent = clock(raceTime);
+}
+
+function showResult() {
+  const p = place(you);
+  resultEl.innerHTML = (p === 1 ? "YOU WIN!" : "FINISHED " + ordinal(p).toUpperCase()) +
+    "<small>Time " + clock(you.finishTime) + " &nbsp;·&nbsp; press R to race again</small>";
+  resultEl.style.display = "block";
+}
+
+window.addEventListener("keydown", (e) => { if (e.code === "KeyR" && you.finished) location.reload(); });

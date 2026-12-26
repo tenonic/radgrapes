@@ -11,18 +11,24 @@
            font-size: 40px; font-weight: 900; letter-spacing: 4px; color: #6ae8ff; text-shadow: 0 0 18px #1a6aff, 0 2px 4px #000; }
   #speed { position: absolute; bottom: 44px; right: 24px; pointer-events: none; font-size: 34px; font-weight: 900; color: #6ae8ff; text-shadow: 0 0 12px #1a6aff, 0 2px 4px #000; }
   #countdown { position: absolute; top: 32%; left: 0; right: 0; text-align: center; pointer-events: none; font-size: 120px; font-weight: 900; color: #fff; text-shadow: 0 0 24px #1a6aff, 0 4px 8px #000; }
+  #race { position: absolute; top: 18px; left: 24px; pointer-events: none; color: #fff; font-weight: 800; font-size: 24px; line-height: 1.35; text-shadow: 0 0 10px #1a6aff, 0 2px 4px #000; }
+  #result { display: none; position: absolute; top: 30%; left: 0; right: 0; text-align: center; pointer-events: none; font-size: 84px; font-weight: 900; color: #ffe46a; text-shadow: 0 0 24px #ff8a1a, 0 4px 8px #000; }
+  #result small { display: block; margin-top: 10px; font-size: 26px; color: #fff; text-shadow: 0 2px 4px #000; }
   #help { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; pointer-events: none; color: #fff; opacity: 0.8; text-shadow: 0 1px 3px #000; }
 </style>
 </head>
 <body>
   <canvas id="game"></canvas>
   <div id="title">ION OVERDRIVE</div>
+  <div id="race"><div id="lap">Lap 1 / 3</div><div id="place">Position 1 / 4</div><div id="time">0:00.0</div></div>
   <div id="countdown"></div>
+  <div id="result"></div>
   <div id="speed">0 km/h</div>
-  <div id="help">W / ↑ gas &nbsp;·&nbsp; S / ↓ brake and reverse &nbsp;·&nbsp; A D / ← → steer</div>
+  <div id="help">W / ↑ gas &nbsp;·&nbsp; S / ↓ brake and reverse &nbsp;·&nbsp; A D / ← → steer &nbsp;·&nbsp; 3 laps</div>
   <script src="lib/three.min.js"></script>
   <script src="src/map.js"></script>
   <script src="src/car.js"></script>
   <script src="src/racers.js"></script>
+  <script src="src/race.js"></script>
 </body>
 </html>
