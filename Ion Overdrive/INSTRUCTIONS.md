@@ -15,3 +15,4 @@ Instructions for the game, recorded in the order they were given.
 - Add drifting.
 - No speed boost after drifting: drifting is for style and tight corners.
 - Add more tracks.
+- The track menu shows every time you refresh the page.

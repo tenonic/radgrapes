@@ -1,6 +1,7 @@
 // Ion Overdrive: the tracks, and the screen where you pick one.
 //  - Each track has its own shape (points the road goes through, in meters), sky, ground and trees.
 //  - The track to race is in the page address (index.html?track=2). Picking a different track reloads the page.
+//  - The menu shows every time the page is loaded or refreshed.
 //  - src/map.js builds whichever track is picked (TRACK).
 
 const TRACKS = [
@@ -30,7 +31,9 @@ const TRACKS = [
 const params = new URLSearchParams(location.search);
 const TRACK_NUM = Math.max(1, Math.min(TRACKS.length, parseInt(params.get("track")) || 1));
 const TRACK = TRACKS[TRACK_NUM - 1];
-let menuOpen = !params.has("go");                         // (after "race again" the menu is skipped)
+let menuOpen = !params.has("go");                         // (right after picking a track or "race again" the menu is skipped)
+// Take "go" out of the address again, so refreshing the page always shows the menu.
+if (params.has("go")) history.replaceState(null, "", "?track=" + TRACK_NUM);
 
 // ---- The track menu ----
 const menuEl = document.getElementById("menu");
