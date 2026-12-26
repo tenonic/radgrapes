@@ -6,22 +6,23 @@ What this game is and where it stands. Read this first in a new session, togethe
 
 - **Name:** Ion Overdrive.
 - **Kind:** a racing game.
-- **Approach:** keep it simple for now. Work started with the map (the race track). Then came one very simple car you drive with WASD or the arrow keys, then three simple AI racers and a 3, 2, 1, GO! countdown, then a 3-lap race with your position and a finish result, then drifting (for style and tight corners, no speed burst), then three tracks with a menu to pick one.
+- **Approach:** keep it simple for now. Work started with the map (the race track). Then came one very simple car you drive with WASD or the arrow keys, then three simple AI racers and a 3, 2, 1, GO! countdown, then a 3-lap race with your position and a finish result, then drifting (for style and tight corners, no speed burst), then three tracks with a menu to pick one, then a map in the corner.
 - **Not decided yet:** what comes next.
 
 ## Status (December 26, 2026)
 
-- The track and the car are on GitHub main (PR 2, merged). The AI racers are on main too (PR 3). Laps and the finish are on main too (PR 4). Drifting is on main too (PR 5). The three tracks and the track menu are on main too (PR 6).
+- The track and the car are on GitHub main (PR 2, merged). The AI racers are on main too (PR 3). Laps and the finish are on main too (PR 4). Drifting is on main too (PR 5). The three tracks and the track menu are on main too (PR 6), and the menu-on-refresh fix (PR 7). The map was added after that.
 - The user asked to undo one change: richer colors (color management and tone mapping). That change is undone, so the track uses the plain three.js color setup.
 
 ## Files
 
-- **`index.html`:** a full-screen canvas, the title "ION OVERDRIVE" at the top, a speed readout (km/h) at the bottom right, and a help line with the keys at the bottom. A big countdown in the middle, the lap / position / time box at the top left, and the result in the middle at the finish. A track menu (`#menu`) over the game at the start. It loads `lib/three.min.js`, then `src/tracks.js`, `src/map.js`, `src/car.js`, `src/racers.js` and `src/race.js`.
+- **`index.html`:** a full-screen canvas, the title "ION OVERDRIVE" at the top, a speed readout (km/h) at the bottom right, and a help line with the keys at the bottom. A big countdown in the middle, the lap / position / time box at the top left, and the result in the middle at the finish. A track menu (`#menu`) over the game at the start. It loads `lib/three.min.js`, then `src/tracks.js`, `src/map.js`, `src/car.js`, `src/racers.js`, `src/race.js` and `src/minimap.js`. The map is a 200 x 200 canvas (`#minimap`) at the bottom left.
 - **`src/tracks.js`:** the list of tracks (`TRACKS`), the picked one (`TRACK`, from `?track=N` in the address) and the track menu.
-- **`src/map.js`:** builds the picked track and runs the frame loop (started on window `load`, so `src/car.js` is ready). Each frame it calls `updateCar(dt)`, `updateRacers(dt)` and `updateRace(dt)`.
+- **`src/map.js`:** builds the picked track and runs the frame loop (started on window `load`, so `src/car.js` is ready). Each frame it calls `updateCar(dt)`, `updateRacers(dt)`, `updateRace(dt)` and `updateMinimap()`.
 - **`src/car.js`:** `makeCar(color)` (shared by all cars), your car, the keys, the countdown, the starting grid (`gridSpot`) and the chase camera.
 - **`src/racers.js`:** the AI racers, `nearestPiece` and the bumping between cars.
 - **`src/race.js`:** laps, positions, the race clock and the finish.
+- **`src/minimap.js`:** the map in the corner.
 - **`lib/three.min.js`:** three.js r149 (UMD build), copied from Hyperspace Destruction. It is loaded with a classic script tag and runs straight from `file://`, with no build step and no server.
 - **`INSTRUCTIONS.md`:** the user's instructions, in the order given.
 
@@ -74,6 +75,13 @@ What this game is and where it stands. Read this first in a new session, togethe
 - Position: finished cars by finish order, then the others by laps and how far along the track they are.
 - Top left: "Lap 1 / 3", "Position 2 / 4" and the race clock (starts at GO, stops when you finish).
 - When you finish: "YOU WIN!" or "FINISHED 2ND" etc., with your time. Press R to race again, or T to pick another track. The AI cars keep driving.
+
+## The map (`src/minimap.js`)
+
+- Bottom left, 200 x 200 pixels, on a dark see-through square with a light blue border.
+- The whole track from above, fitted to the square, north (+z) at the top, so +x is on the left (not mirrored). A short white bar marks the start/finish line.
+- You: a light blue arrow that points the way your car points. The AI racers: dots in their own colors.
+- The track is drawn once into a hidden canvas and copied each frame; only the cars are redrawn.
 
 ## Repo rules (from CLAUDE.md and the user's preferences)
 

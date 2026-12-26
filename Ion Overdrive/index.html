@@ -23,6 +23,7 @@
   #menu button b { display: block; font-size: 24px; color: #6ae8ff; }
   #menu button span { opacity: 0.85; }
   #menu p { opacity: 0.8; }
+  #minimap { position: absolute; left: 18px; bottom: 44px; width: 200px; height: 200px; pointer-events: none; border-radius: 14px; background: rgba(5, 12, 25, 0.45); border: 2px solid rgba(106, 232, 255, 0.6); }
   #help { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; pointer-events: none; color: #fff; opacity: 0.8; text-shadow: 0 1px 3px #000; }
 </style>
 </head>
@@ -34,6 +35,7 @@
   <div id="result"></div>
   <div id="drift"></div>
   <div id="speed">0 km/h</div>
+  <canvas id="minimap" width="200" height="200"></canvas>
   <div id="menu"></div>
   <div id="help">W / ↑ gas &nbsp;·&nbsp; S / ↓ brake and reverse &nbsp;·&nbsp; A D / ← → steer &nbsp;·&nbsp; Space + steer: drift &nbsp;·&nbsp; 3 laps</div>
   <script src="lib/three.min.js"></script>
@@ -42,5 +44,6 @@
   <script src="src/car.js"></script>
   <script src="src/racers.js"></script>
   <script src="src/race.js"></script>
+  <script src="src/minimap.js"></script>
 </body>
 </html>

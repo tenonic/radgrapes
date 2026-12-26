@@ -3,7 +3,7 @@
 //  - red and white curbs along both edges, a checkered start/finish line;
 //  - a grandstand by the start, trees (round trees, cactuses or pines) around.
 // The car and the camera that follows it are in src/car.js, the AI racers in src/racers.js,
-// laps and positions in src/race.js.
+// laps and positions in src/race.js, the map in the corner in src/minimap.js.
 
 const canvas = document.getElementById("game");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -175,6 +175,7 @@ function frame(now) {
   updateCar(dt);                                          // (moves your car and the camera, in src/car.js)
   updateRacers(dt);                                       // (moves the AI racers, in src/racers.js)
   updateRace(dt);                                         // (laps, positions and the finish, in src/race.js)
+  updateMinimap();                                        // (the map in the corner, in src/minimap.js)
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
