@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ion Overdrive</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070d; font-family: system-ui, sans-serif; }
+  #game { display: block; width: 100%; height: 100%; }
+  #title { position: absolute; top: 18px; left: 0; right: 0; text-align: center; pointer-events: none;
+           font-size: 40px; font-weight: 900; letter-spacing: 4px; color: #6ae8ff; text-shadow: 0 0 18px #1a6aff, 0 2px 4px #000; }
+  #speed { position: absolute; bottom: 44px; right: 24px; pointer-events: none; font-size: 34px; font-weight: 900; color: #6ae8ff; text-shadow: 0 0 12px #1a6aff, 0 2px 4px #000; }
+  #help { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; pointer-events: none; color: #fff; opacity: 0.8; text-shadow: 0 1px 3px #000; }
+</style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="title">ION OVERDRIVE</div>
+  <div id="speed">0 km/h</div>
+  <div id="help">W / ↑ gas &nbsp;·&nbsp; S / ↓ brake and reverse &nbsp;·&nbsp; A D / ← → steer</div>
+  <script src="lib/three.min.js"></script>
+  <script src="src/map.js"></script>
+  <script src="src/car.js"></script>
+</body>
+</html>

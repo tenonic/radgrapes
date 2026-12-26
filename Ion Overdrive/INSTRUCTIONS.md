@@ -1,0 +1,12 @@
+# Ion Overdrive Instructions
+
+Instructions for the game, recorded in the order they were given.
+
+## Game design
+
+- The game is called "Ion Overdrive".
+- It has its own root folder, "Ion Overdrive", with its own `index.html` and this `INSTRUCTIONS.md`.
+- It is a racing game.
+- Start with the map (the race track).
+- Keep it simple for now.
+- Make a very simple car that drives with WASD or the arrow keys.
