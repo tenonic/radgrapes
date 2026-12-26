@@ -1,0 +1,80 @@
+// Ion Overdrive: simple AI racers.
+//  - Three computer cars (red, yellow, green) start on the grid with you.
+//  - Each one follows the track: it looks a bit ahead along the middle line and steers toward that point,
+//    keeping to its own side of the road.
+//  - They slow down before sharp curves. Each has its own top speed, so some are easier to beat than others.
+//  - Cars bump each other apart instead of driving through each other.
+// Uses the track from src/map.js and makeCar, gridSpot, countdown, car, speed from src/car.js.
+
+const LOOK_AHEAD = 8;                                     // how many track pieces ahead a racer aims
+const racers = [
+  { color: 0xe83a2a, row: 0, side: -1, top: 42 },         // red: the fastest
+  { color: 0xf2c014, row: 1, side: 1, top: 39 },          // yellow
+  { color: 0x3ac85a, row: 1, side: -1, top: 36 },         // green: the slowest
+].map((r) => {
+  const c = makeCar(r.color);
+  const start = gridSpot(r.row, r.side);
+  c.group.position.copy(start);
+  return { ...c, ...r, lane: -r.side * 3.2, heading: Math.atan2(st.x, st.z), speed: 0, steer: 0, idx: nearestPiece(start, 0, N) };
+});
+
+// The track piece closest to point p, searching `range` pieces on each side of piece `from`.
+function nearestPiece(p, from, range) {
+  let best = Infinity, bestI = from;
+  for (let k = -range; k <= range; k++) {
+    const i = (from + k + N) % N, d = (along[i].x - p.x) ** 2 + (along[i].z - p.z) ** 2;
+    if (d < best) { best = d; bestI = i; }
+  }
+  return bestI;
+}
+
+// How much the track bends between piece i and a little further on (0 = straight).
+function bendAhead(i) {
+  const a = curve.getTangentAt(i / N), b = curve.getTangentAt(((i + 25) % N) / N);
+  return Math.acos(Math.max(-1, Math.min(1, a.x * b.x + a.z * b.z)));
+}
+
+function updateRacers(dt) {
+  const go = countdown <= 0.5;
+  for (const r of racers) {
+    const pos = r.group.position;
+    r.idx = nearestPiece(pos, r.idx, 20);
+
+    // Aim at a point a little ahead on the track, on this racer's side of the road.
+    const ti = (r.idx + LOOK_AHEAD) % N, t = curve.getTangentAt(ti / N);
+    const aimX = along[ti].x - t.z * r.lane, aimZ = along[ti].z + t.x * r.lane;
+    let turn = Math.atan2(aimX - pos.x, aimZ - pos.z) - r.heading;
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn));    // (between -180 and 180 degrees)
+    r.steer += (Math.max(-1, Math.min(1, turn * 3)) - r.steer) * Math.min(1, dt * 8);
+
+    // Speed: full speed on straights, slower before curves.
+    const want = go ? r.top * (1 - 0.5 * Math.min(1, bendAhead(r.idx) / 1.2)) : 0;
+    if (r.speed < want) r.speed = Math.min(want, r.speed + ACCEL * dt);
+    else r.speed = Math.max(want, r.speed - BRAKE * dt);
+
+    const grip = Math.min(1, r.speed / 8);
+    r.heading += r.steer * TURN * 1.2 * grip * dt;
+    pos.x += Math.sin(r.heading) * r.speed * dt;
+    pos.z += Math.cos(r.heading) * r.speed * dt;
+    r.group.rotation.y = r.heading;
+    animateWheels(r, r.speed, r.steer, dt);
+  }
+  bumpCars();
+}
+
+// Cars that touch get pushed apart, and the one behind loses a little speed.
+const CAR_GAP = 3.4;
+function bumpCars() {
+  const all = [{ pos: car.position, h: () => heading, slow: (f) => (speed *= f) },
+    ...racers.map((r) => ({ pos: r.group.position, h: () => r.heading, slow: (f) => (r.speed *= f) }))];
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+    const a = all[i], b = all[j];
+    const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz);
+    if (d >= CAR_GAP || d < 0.001) continue;
+    const push = (CAR_GAP - d) / 2, nx = dx / d, nz = dz / d;
+    a.pos.x -= nx * push; a.pos.z -= nz * push;
+    b.pos.x += nx * push; b.pos.z += nz * push;
+    // Whoever is behind (the other car is in front of it) slows down a bit.
+    if (Math.sin(a.h()) * nx + Math.cos(a.h()) * nz > 0) a.slow(0.97); else b.slow(0.97);
+  }
+}
