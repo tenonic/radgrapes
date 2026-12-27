@@ -6,23 +6,24 @@ What this game is and where it stands. Read this first in a new session, togethe
 
 - **Name:** Ion Overdrive.
 - **Kind:** a racing game.
-- **Approach:** keep it simple for now. Work started with the map (the race track). Then came one very simple car you drive with WASD or the arrow keys, then three simple AI racers and a 3, 2, 1, GO! countdown, then a 3-lap race with your position and a finish result, then drifting (for style and tight corners, no speed burst), then three tracks with a menu to pick one, then a map in the corner.
+- **Approach:** keep it simple for now. Work started with the map (the race track). Then came one very simple car you drive with WASD or the arrow keys, then three simple AI racers and a 3, 2, 1, GO! countdown, then a 3-lap race with your position and a finish result, then drifting (for style and tight corners, no speed burst), then three tracks with a menu to pick one, then a map in the corner, then a song for each track.
 - **Not decided yet:** what comes next.
 
 ## Status (December 26, 2026)
 
-- The track and the car are on GitHub main (PR 2, merged). The AI racers are on main too (PR 3). Laps and the finish are on main too (PR 4). Drifting is on main too (PR 5). The three tracks and the track menu are on main too (PR 6), and the menu-on-refresh fix (PR 7). The map was added after that.
+- The track and the car are on GitHub main (PR 2, merged). The AI racers are on main too (PR 3). Laps and the finish are on main too (PR 4). Drifting is on main too (PR 5). The three tracks and the track menu are on main too (PR 6), and the menu-on-refresh fix (PR 7). The map is on main too (PR 8). The songs were added after that.
 - The user asked to undo one change: richer colors (color management and tone mapping). That change is undone, so the track uses the plain three.js color setup.
 
 ## Files
 
-- **`index.html`:** a full-screen canvas, the title "ION OVERDRIVE" at the top, a speed readout (km/h) at the bottom right, and a help line with the keys at the bottom. A big countdown in the middle, the lap / position / time box at the top left, and the result in the middle at the finish. A track menu (`#menu`) over the game at the start. It loads `lib/three.min.js`, then `src/tracks.js`, `src/map.js`, `src/car.js`, `src/racers.js`, `src/race.js` and `src/minimap.js`. The map is a 200 x 200 canvas (`#minimap`) at the bottom left.
+- **`index.html`:** a full-screen canvas, the title "ION OVERDRIVE" at the top, a speed readout (km/h) at the bottom right, and a help line with the keys at the bottom. A big countdown in the middle, the lap / position / time box at the top left, and the result in the middle at the finish. A track menu (`#menu`) over the game at the start. It loads `lib/three.min.js`, then `src/tracks.js`, `src/map.js`, `src/car.js`, `src/racers.js`, `src/race.js`, `src/minimap.js` and `src/music.js`. The map is a 200 x 200 canvas (`#minimap`) at the bottom left.
 - **`src/tracks.js`:** the list of tracks (`TRACKS`), the picked one (`TRACK`, from `?track=N` in the address) and the track menu.
 - **`src/map.js`:** builds the picked track and runs the frame loop (started on window `load`, so `src/car.js` is ready). Each frame it calls `updateCar(dt)`, `updateRacers(dt)`, `updateRace(dt)` and `updateMinimap()`.
 - **`src/car.js`:** `makeCar(color)` (shared by all cars), your car, the keys, the countdown, the starting grid (`gridSpot`) and the chase camera.
 - **`src/racers.js`:** the AI racers, `nearestPiece` and the bumping between cars.
 - **`src/race.js`:** laps, positions, the race clock and the finish.
 - **`src/minimap.js`:** the map in the corner.
+- **`src/music.js`:** the songs (Web Audio, no sound files).
 - **`lib/three.min.js`:** three.js r149 (UMD build), copied from Hyperspace Destruction. It is loaded with a classic script tag and runs straight from `file://`, with no build step and no server.
 - **`INSTRUCTIONS.md`:** the user's instructions, in the order given.
 
@@ -82,6 +83,17 @@ What this game is and where it stands. Read this first in a new session, togethe
 - The whole track from above, fitted to the square, north (+z) at the top, so +x is on the left (not mirrored). A short white bar marks the start/finish line.
 - You: a light blue arrow that points the way your car points. The AI racers: dots in their own colors.
 - The track is drawn once into a hidden canvas and copied each frame; only the cars are redrawn.
+
+## The songs (`src/music.js`)
+
+- One original upbeat electronic, chiptune-style song per track, made in the browser with Web Audio (oscillators and noise, no sound files). The user asked for songs "similar to Geometry Dash's Stereo Madness": same style, but the melodies are our own.
+- Green Valley: "Neon Meadow", 150 BPM, C major (C G Am F), square-wave lead.
+- Desert Canyon: "Dune Runner", 160 BPM, A minor (Am F G E), sawtooth lead.
+- Snow Peak: "Frostbyte", 140 BPM, B minor (Bm G D A), triangle-wave lead.
+- Each song has melody parts A and B (4 bars each, 16 steps per bar), 4 chords and a bass note per bar.
+- Song parts (`PARTS`): intro 4 bars (pad, arpeggio, hi-hats), verse 8 (drums, bass, lead A), chorus 8 (everything, lead B with a harmony an octave below), break 4 (pad, arpeggio, chime playing A, drum fill), drop 8 (everything plus a chime playing B). 32 bars, about 48 to 55 seconds, then it loops from the verse.
+- Instruments: kick, snare, closed and open hi-hats, crash at the start of a part, drum fills at the end of a part, square bass, lead, triangle harmony, square arpeggio over the chord, soft sawtooth chord pad, sine chime.
+- Starts at GO. Browsers only allow sound after a click or key press, so after a reload it may start with your first key. M turns the music off and on. The song name shows under the race clock ("♪ Neon Meadow").
 
 ## Repo rules (from CLAUDE.md and the user's preferences)
 
