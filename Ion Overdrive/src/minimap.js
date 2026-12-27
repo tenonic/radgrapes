@@ -46,7 +46,7 @@ function updateMinimap() {
   });
   // Arrows in each car's color. Yours goes on top, with a white edge so you can always find it.
   if (friend && friend.group.visible) mapArrow(friend.group.position, friend.heading, hex(friend.color), "#000");
-  mapArrow(car.position, heading, hex(PAINTS[myPaint].color), "#fff");
+  mapArrow(car.position, heading, hex(myColor), "#fff");
 }
 // An arrow at a car's place, pointing the way the car points.
 function mapArrow(pos, h, color, edge) {

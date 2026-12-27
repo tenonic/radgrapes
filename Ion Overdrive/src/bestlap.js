@@ -2,10 +2,10 @@
 //  - The game times every lap you drive. Your fastest lap on each track is saved in the browser
 //    (it stays after a refresh), and shows in the race box, in the menu and in the result.
 //  - When you beat it, "New best lap!" shows in the middle of the screen.
-// Uses you, raceTime, clock, showResult from src/race.js, myCar, myPaint from src/garage.js,
+// Uses you, raceTime, clock, showResult from src/race.js, myCar, myColor from src/garage.js,
 // and loadBest, bestKey from src/tracks.js.
 
-let best = loadBest(TRACK_NUM);                            // { time, car, paint } or null
+let best = loadBest(TRACK_NUM);                            // { time, car, color } or null
 let lapStart = 0, lapValid = false, lastCrossings = 0;
 
 const bestEl = document.getElementById("best"), toastEl = document.getElementById("toast");
@@ -27,7 +27,7 @@ function updateBestLap(dt) {
 
 function lapDone(time) {
   if (best && time >= best.time) return;
-  best = { time: Math.round(time * 100) / 100, car: myCar, paint: myPaint };
+  best = { time: Math.round(time * 100) / 100, car: myCar, color: myColor };
   try { localStorage.setItem(bestKey(TRACK_NUM), JSON.stringify(best)); } catch (e) {}
   showBest();
   if (toastEl) { toastEl.textContent = "New best lap! " + clock(best.time); toastTimer = 3; }

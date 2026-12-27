@@ -26,3 +26,5 @@ Instructions for the game, recorded in the order they were given.
 - Best times: the game saves your fastest lap on each track, and you race a see-through ghost of it.
 - Remove the ghost car (keep the best lap times).
 - Add a neon night track: a glowing city at night, to match the name Ion Overdrive.
+- Add a custom car maker: build your own car (body, wing, stripe, wheels, any color) and share points between speed, grip and drift.
+- Car maker: let you make your own car base (shape the body) and choose the wheel size.
