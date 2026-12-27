@@ -90,7 +90,9 @@ What this game is and where it stands. Read this first in a new session, togethe
 - Green Valley: "Neon Meadow", 150 BPM, C major (C G Am F), square-wave lead.
 - Desert Canyon: "Dune Runner", 160 BPM, A minor (Am F G E), sawtooth lead.
 - Snow Peak: "Frostbyte", 140 BPM, B minor (Bm G D A), triangle-wave lead.
-- Each song: 8 bars of 16 steps, looping. Kick on every beat, snare on 2 and 4, hi-hats between, a square bass jumping between low and high root notes, and the lead melody. Melodies are written as text: a note ("G#5"), "-" to hold, "." for silence.
+- Each song has melody parts A and B (4 bars each, 16 steps per bar), 4 chords and a bass note per bar.
+- Song parts (`PARTS`): intro 4 bars (pad, arpeggio, hi-hats), verse 8 (drums, bass, lead A), chorus 8 (everything, lead B with a harmony an octave below), break 4 (pad, arpeggio, chime playing A, drum fill), drop 8 (everything plus a chime playing B). 32 bars, about 48 to 55 seconds, then it loops from the verse.
+- Instruments: kick, snare, closed and open hi-hats, crash at the start of a part, drum fills at the end of a part, square bass, lead, triangle harmony, square arpeggio over the chord, soft sawtooth chord pad, sine chime.
 - Starts at GO. Browsers only allow sound after a click or key press, so after a reload it may start with your first key. M turns the music off and on. The song name shows under the race clock ("♪ Neon Meadow").
 
 ## Repo rules (from CLAUDE.md and the user's preferences)
