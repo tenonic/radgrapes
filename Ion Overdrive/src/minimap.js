@@ -44,17 +44,16 @@ function updateMinimap() {
     mapCtx.fillStyle = DOT_COLORS[i]; mapCtx.fill();
     mapCtx.strokeStyle = "#000"; mapCtx.lineWidth = 1; mapCtx.stroke();
   });
-  // Online, the host is light blue and the guest pink. Your own arrow goes on top.
-  const guest = ONLINE === "join";
-  if (friend && friend.group.visible) mapArrow(friend.group.position, friend.heading, guest ? "#6ae8ff" : "#ff4fd8");
-  mapArrow(car.position, heading, guest ? "#ff4fd8" : "#6ae8ff");
+  // Arrows in each car's color. Yours goes on top, with a white edge so you can always find it.
+  if (friend && friend.group.visible) mapArrow(friend.group.position, friend.heading, hex(friend.color), "#000");
+  mapArrow(car.position, heading, hex(PAINTS[myPaint].color), "#fff");
 }
 // An arrow at a car's place, pointing the way the car points.
-function mapArrow(pos, h, color) {
+function mapArrow(pos, h, color, edge) {
   const [x, y] = toMap(pos.x, pos.z);
   mapCtx.save(); mapCtx.translate(x, y); mapCtx.rotate(Math.atan2(-Math.cos(h), -Math.sin(h)));
   mapCtx.beginPath(); mapCtx.moveTo(8, 0); mapCtx.lineTo(-6, -5.5); mapCtx.lineTo(-3, 0); mapCtx.lineTo(-6, 5.5); mapCtx.closePath();
   mapCtx.fillStyle = color; mapCtx.fill();
-  mapCtx.strokeStyle = "#000"; mapCtx.lineWidth = 1.5; mapCtx.stroke();
+  mapCtx.strokeStyle = edge; mapCtx.lineWidth = 1.5; mapCtx.stroke();
   mapCtx.restore();
 }

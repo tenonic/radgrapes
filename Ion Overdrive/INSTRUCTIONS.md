@@ -22,3 +22,4 @@ Instructions for the game, recorded in the order they were given.
 - Add an online multiplayer mode (added next to the solo race, not replacing it): each player is on their own computer with their own screen, and the two players have different cars.
 - Add sound effects: an engine hum, countdown beeps and tire screeches when you drift.
 - Make the car sounds less annoying and more realistic.
+- Add a garage: pick your car and its color before a race. Each car drives differently (one has a higher top speed, one grips better in corners, one is best at drifting). Online, each player sees the car and color the other one picked.

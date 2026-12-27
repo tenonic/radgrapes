@@ -4,6 +4,7 @@
 //  - The camera follows behind the car.
 //  - Space while steering: drift (slide through the corner and turn sharper).
 //  - A 3, 2, 1, GO! countdown at the start.
+//  - Your car's shape, color and how it drives come from the garage (src/garage.js).
 // Uses the track from src/map.js (scene, camera, along, N, TRACK_W, sp, st, sl).
 
 // ---- Making a car: a body, a cabin, a spoiler and four wheels (the AI racers use this too) ----
@@ -11,18 +12,38 @@ const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.35, 16);
 wheelGeo.rotateZ(Math.PI / 2);                            // (the wheel's axle points sideways)
 const tire = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
 const glass = new THREE.MeshStandardMaterial({ color: 0x0b1a2a, roughness: 0.2, metalness: 0.5 });
-function makeCar(color) {
+// The model changes the shape: "rocket" is long and low, "gecko" is wide, "slider" has a tall wing. The AI cars use "basic".
+function makeCar(color, model = "basic") {
   const group = new THREE.Group();
   const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.3 });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(2, 0.6, 4.2), paint);
-  body.position.y = 0.65;
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.55, 1.9), glass);
-  cabin.position.set(0, 1.22, -0.3);
-  const wing = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.1, 0.5), paint);  // a little spoiler at the back
-  wing.position.set(0, 1.2, -1.95);
-  for (const m of [body, cabin, wing]) { m.castShadow = true; group.add(m); }
+  const box = (w, h, d, x, y, z, mat = paint) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z); m.castShadow = true; group.add(m);
+  };
+  let wx = 1.05, wz = 1.4;                                 // where the wheels go (sideways, front/back)
+  if (model === "rocket") {                                // long and low, with a pointy front
+    box(1.9, 0.5, 4.8, 0, 0.6, 0);
+    box(1.6, 0.25, 0.9, 0, 0.5, 2.7);                     //   the front splitter
+    box(1.4, 0.45, 1.6, 0, 1.08, -0.6, glass);
+    box(1.9, 0.08, 0.45, 0, 0.98, -2.25);                 //   a low spoiler
+    wz = 1.65;
+  } else if (model === "gecko") {                          // wide and boxy, sits low on wide wheels
+    box(2.3, 0.7, 4.0, 0, 0.7, 0);
+    box(1.9, 0.6, 2.0, 0, 1.35, -0.2, glass);
+    box(2.3, 0.12, 0.35, 0, 1.12, -1.85);                 //   a short, flat spoiler
+    wx = 1.2;
+  } else if (model === "slider") {                         // a big wing on two posts at the back
+    box(2, 0.6, 4.2, 0, 0.65, 0);
+    box(1.6, 0.55, 1.9, 0, 1.22, -0.3, glass);
+    box(0.12, 0.5, 0.12, -0.7, 1.2, -1.95); box(0.12, 0.5, 0.12, 0.7, 1.2, -1.95);
+    box(2.4, 0.1, 0.65, 0, 1.5, -1.95);
+  } else {                                                 // the basic car
+    box(2, 0.6, 4.2, 0, 0.65, 0);
+    box(1.6, 0.55, 1.9, 0, 1.22, -0.3, glass);
+    box(2.1, 0.1, 0.5, 0, 1.2, -1.95);                    //   a little spoiler at the back
+  }
   const wheels = [], frontPivots = [];
-  for (const [x, z, front] of [[-1.05, 1.4, true], [1.05, 1.4, true], [-1.05, -1.4, false], [1.05, -1.4, false]]) {
+  for (const [x, z, front] of [[-wx, wz, true], [wx, wz, true], [-wx, -wz, false], [wx, -wz, false]]) {
     const pivot = new THREE.Group();                      // (front pivots turn when steering)
     pivot.position.set(x, 0.42, z);
     const wheel = new THREE.Mesh(wheelGeo, tire);
@@ -41,9 +62,23 @@ function animateWheels(c, speed, steer, dt) {
   for (const p of c.frontPivots) p.rotation.y = steer * 0.45;
 }
 
-// ---- Your car (light blue) ----
-const player = makeCar(0x18b8e8);
+// Change a car's shape and color (keeps its place in the world).
+function restyleCar(c, model, color) {
+  const fresh = makeCar(color, model);
+  scene.remove(fresh.group);
+  while (c.group.children.length) c.group.remove(c.group.children[0]);
+  while (fresh.group.children.length) c.group.add(fresh.group.children[0]);
+  c.wheels = fresh.wheels; c.frontPivots = fresh.frontPivots;
+}
+
+// ---- Your car: the one you picked in the garage (src/garage.js) ----
+let ride = CARS[myCar];                                    // how your car drives
+const player = makeCar(PAINTS[myPaint].color, myCar);
 const car = player.group;
+function applyRide() {                                     // (after a change in the garage)
+  ride = CARS[myCar];
+  restyleCar(player, myCar, PAINTS[myPaint].color);
+}
 
 // Start on the grid behind the start/finish line, facing along the track (on the left side of the front row).
 let heading = Math.atan2(st.x, st.z);                     // which way the car points
@@ -76,15 +111,15 @@ window.addEventListener("keyup", (e) => { keys[e.code] = false; });
 window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
 
 // ---- How the car drives ----
-const MAX_SPEED = 45, MAX_REVERSE = 10, GRASS_MAX = 16;  // m/s (45 m/s is about 160 km/h)
+// Each car in the garage has its own top speed, speeding up, turning and drifting (`ride`, from src/garage.js).
+// These are the basic values (the AI cars use them too).
+const MAX_SPEED = 45, MAX_REVERSE = 10;                    // m/s (45 m/s is about 160 km/h)
 const ACCEL = 14, BRAKE = 30, ROLL = 4;                    // m/s each second
 const TURN = 1.6;                                          // how fast it turns (radians per second)
 
 // ---- Drifting: hold Space while steering at speed. The car turns sharper and slides sideways.
 // It's for style and for getting around tight corners (no speed burst). ----
-const DRIFT_MIN_SPEED = 15;                                // you need at least this speed (m/s) to start a drift
-const DRIFT_TURN = 1.4;                                    // turning is this many times sharper while drifting
-const MAX_SLIDE = 0.6;                                     // the most the car can slide sideways (radians, about 35 degrees)
+// How far it slides, how much sharper it turns and the speed you need all depend on the car (`ride`).
 let moveDir = heading;                                         // the way the car is really moving (it slides behind `heading`)
 let drifting = false, driftTime = 0;
 const driftEl = document.getElementById("drift");
@@ -133,10 +168,10 @@ function updateCar(dt) {
   const gas = go && (keys.KeyW || keys.ArrowUp), back = go && (keys.KeyS || keys.ArrowDown);
   const left = keys.KeyA || keys.ArrowLeft, right = keys.KeyD || keys.ArrowRight;
   const road = onRoad(car.position.x, car.position.z);
-  const top = road ? MAX_SPEED : GRASS_MAX;
+  const top = road ? ride.top : ride.grass;
 
-  if (gas) speed += (speed < 0 ? BRAKE : ACCEL) * dt;
-  else if (back) speed -= (speed > 0 ? BRAKE : ACCEL) * dt;
+  if (gas) speed += (speed < 0 ? BRAKE : ride.accel) * dt;
+  else if (back) speed -= (speed > 0 ? BRAKE : ride.accel) * dt;
   else speed -= Math.sign(speed) * Math.min(Math.abs(speed), ROLL * dt);          // rolls to a stop
 
   const want = (left ? 1 : 0) - (right ? 1 : 0);
@@ -145,18 +180,18 @@ function updateCar(dt) {
 
   // Drifting starts with Space + steering at speed, and ends when you let go of Space, stop steering or slow down.
   const space = go && keys.Space;
-  if (!drifting && space && want !== 0 && speed > DRIFT_MIN_SPEED) { drifting = true; driftTime = 0; }
+  if (!drifting && space && want !== 0 && speed > ride.driftMin) { drifting = true; driftTime = 0; }
   else if (drifting && (!space || want === 0 || speed < 10)) drifting = false;
-  if (drifting) { driftTime += dt; speed -= 3 * dt; }                               // (a drift costs a little speed)
+  if (drifting) { driftTime += dt; speed -= ride.driftLoss * dt; }                               // (a drift costs a little speed)
   if (speed > top) speed = Math.max(top, speed - 25 * dt);                          // slows down on the grass
   speed = Math.max(-MAX_REVERSE, speed);
 
-  heading += steer * TURN * (drifting ? DRIFT_TURN : 1) * grip * Math.sign(speed) * dt;
+  heading += steer * ride.turn * (drifting ? ride.driftTurn : 1) * grip * Math.sign(speed) * dt;
   // The car moves along moveDir. It follows the way the car points: quickly normally, slowly while drifting (the slide).
   let slip = Math.atan2(Math.sin(heading - moveDir), Math.cos(heading - moveDir));
-  moveDir += slip * Math.min(1, dt * (drifting ? 2.5 : 12));
+  moveDir += slip * Math.min(1, dt * (drifting ? ride.slideFollow : 12));
   slip = Math.atan2(Math.sin(heading - moveDir), Math.cos(heading - moveDir));
-  if (Math.abs(slip) > MAX_SLIDE) moveDir = heading - Math.sign(slip) * MAX_SLIDE;  // (never slides too far: no spinning out)
+  if (Math.abs(slip) > ride.slide) moveDir = heading - Math.sign(slip) * ride.slide;  // (never slides too far: no spinning out)
 
   car.position.x += Math.sin(moveDir) * speed * dt;
   car.position.z += Math.cos(moveDir) * speed * dt;
