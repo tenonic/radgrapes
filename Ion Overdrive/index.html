@@ -15,6 +15,9 @@
   #result { display: none; position: absolute; top: 30%; left: 0; right: 0; text-align: center; pointer-events: none; font-size: 84px; font-weight: 900; color: #ffe46a; text-shadow: 0 0 24px #ff8a1a, 0 4px 8px #000; }
   #result small { display: block; margin-top: 10px; font-size: 26px; color: #fff; text-shadow: 0 2px 4px #000; }
   #drift { position: absolute; bottom: 86px; right: 24px; pointer-events: none; font-size: 28px; font-weight: 900; color: #ffb02a; text-shadow: 0 0 12px #ff5a1a, 0 2px 4px #000; }
+  #best { font-size: 18px; color: #c9b6ff; }
+  #toast { position: absolute; top: 22%; left: 0; right: 0; text-align: center; pointer-events: none; font-size: 40px; font-weight: 900; color: #c9b6ff; text-shadow: 0 0 18px #7a4dff, 0 3px 6px #000; }
+  #menu button i { font-style: normal; color: #c9b6ff; }
   #trackname { color: #6ae8ff; }
   #song { font-size: 16px; font-weight: 600; opacity: 0.85; }
   #menu { display: none; position: absolute; inset: 0; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding-bottom: 30px; box-sizing: border-box; background: rgba(5, 7, 13, 0.55); color: #fff; }
@@ -52,9 +55,10 @@
 <body>
   <canvas id="game"></canvas>
   <div id="title">ION OVERDRIVE</div>
-  <div id="race"><div id="trackname"></div><div id="lap">Lap 1 / 3</div><div id="place">Position 1 / 4</div><div id="time">0:00.0</div><div id="song"></div></div>
+  <div id="race"><div id="trackname"></div><div id="lap">Lap 1 / 3</div><div id="place">Position 1 / 4</div><div id="time">0:00.0</div><div id="best"></div><div id="song"></div></div>
   <div id="countdown"></div>
   <div id="result"></div>
+  <div id="toast"></div>
   <div id="drift"></div>
   <div id="speed">0 km/h</div>
   <canvas id="minimap" width="200" height="200"></canvas>
@@ -69,6 +73,7 @@
   <script src="src/car.js"></script>
   <script src="src/racers.js"></script>
   <script src="src/race.js"></script>
+  <script src="src/bestlap.js"></script>
   <script src="src/online.js"></script>
   <script src="src/minimap.js"></script>
   <script src="src/music.js"></script>
