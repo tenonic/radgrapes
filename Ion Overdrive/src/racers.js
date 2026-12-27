@@ -8,9 +8,9 @@
 
 const LOOK_AHEAD = 10;                                     // how many track pieces ahead a racer aims (fewer when slow, so it does not cut hairpins)
 const racers = [
-  { color: 0xe83a2a, row: 0, side: -1, top: 44 },         // red: the fastest
-  { color: 0xf2c014, row: 1, side: 1, top: 41 },          // yellow
-  { color: 0x3ac85a, row: 1, side: -1, top: 38 },         // green: the slowest
+  { color: 0xe83a2a, row: ONLINE ? 1 : 0, side: ONLINE ? 1 : -1, top: 44 },   // red: the fastest (online it starts behind the two players)
+  { color: 0xf2c014, row: 1, side: ONLINE ? -1 : 1, top: 41 },  // yellow
+  { color: 0x3ac85a, row: ONLINE ? 2 : 1, side: ONLINE ? 1 : -1, top: 38 },   // green: the slowest
 ].map((r) => {
   const c = makeCar(r.color);
   const start = gridSpot(r.row, r.side);
@@ -35,6 +35,11 @@ function bendAhead(i) {
 }
 
 function updateRacers(dt) {
+  if (ONLINE === "join") {                                // (online, the host drives the AI racers and sends where they are)
+    for (const r of racers) animateWheels(r, r.speed, r.steer, dt);
+    bumpCars();
+    return;
+  }
   const go = countdown <= 0.5;
   for (const r of racers) {
     const pos = r.group.position;

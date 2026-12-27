@@ -17,17 +17,18 @@ document.getElementById("trackname").textContent = TRACK.name;
 const lapEl = document.getElementById("lap"), placeEl = document.getElementById("place"), timeEl = document.getElementById("time");
 const resultEl = document.getElementById("result");
 
-// How far a runner has gone: whole laps, plus how far along the track (a finisher stays ahead by finish order).
-function distance(r) { return r.finished ? 1e9 - r.finishOrder : r.crossings * N + r.idx; }
+// How far a runner has gone: whole laps, plus how far along the track (finishers rank by their finish time).
+function distance(r) { return r.finished ? 1e9 - r.finishTime : r.crossings * N + r.idx; }
 function place(r) { return 1 + runners.filter((o) => o !== r && distance(o) > distance(r)).length; }
 function ordinal(n) { return n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"); }
 function clock(t) { const m = Math.floor(t / 60), s = (t % 60).toFixed(1); return m + ":" + (s < 10 ? "0" : "") + s; }
 
 function updateRace(dt) {
   const go = countdown <= 0.5;
-  if (go && !you.finished) raceTime += dt;
+  if (go) raceTime += dt;                                  // (keeps running after you finish, to time the others)
 
   for (const r of runners) {
+    if (r.remote) continue;                                // (your online friend's laps come from their computer, in src/online.js)
     const before = r.idx;
     r.idx = nearestPiece(r.pos, r.idx, 40);
     if (before > N - 60 && r.idx < 60) r.crossings++;     // crossed the line going forward
@@ -41,19 +42,20 @@ function updateRace(dt) {
   const lap = Math.max(1, Math.min(LAPS, you.crossings));
   if (lapEl) lapEl.textContent = you.finished ? "Finished!" : "Lap " + lap + " / " + LAPS;
   if (placeEl) placeEl.textContent = "Position " + place(you) + " / " + runners.length;
-  if (timeEl) timeEl.textContent = clock(raceTime);
+  if (timeEl) timeEl.textContent = clock(you.finished ? you.finishTime : raceTime);
 }
 
 function showResult() {
   const p = place(you);
   resultEl.innerHTML = (p === 1 ? "YOU WIN!" : "FINISHED " + ordinal(p).toUpperCase()) +
-    "<small>Time " + clock(you.finishTime) + " &nbsp;·&nbsp; R: race again &nbsp;·&nbsp; T: pick another track</small>";
+    "<small>Time " + clock(you.finishTime) + " &nbsp;·&nbsp; " +
+    (ONLINE ? "T: back to the menu" : "R: race again &nbsp;·&nbsp; T: pick another track") + "</small>";
   resultEl.style.display = "block";
 }
 
 // After the finish: R races the same track again, T goes back to the track menu.
 window.addEventListener("keydown", (e) => {
   if (!you.finished) return;
-  if (e.code === "KeyR") location.search = "?track=" + TRACK_NUM + "&go";
+  if (e.code === "KeyR" && !ONLINE) location.search = "?track=" + TRACK_NUM + "&go";
   if (e.code === "KeyT") location.search = "?track=" + TRACK_NUM;
 });
