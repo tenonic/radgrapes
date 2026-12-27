@@ -16,7 +16,7 @@ What this game is and where it stands. Read this first in a new session, togethe
 
 ## Files
 
-- **`index.html`:** a full-screen canvas, the title "ION OVERDRIVE" at the top, a speed readout (km/h) at the bottom right, and a help line with the keys at the bottom. A big countdown in the middle, the lap / position / time box at the top left, and the result in the middle at the finish. A track menu (`#menu`) over the game at the start. It loads `lib/three.min.js`, `lib/peerjs.min.js`, then `src/tracks.js`, `src/map.js`, `src/car.js`, `src/racers.js`, `src/race.js`, `src/online.js`, `src/minimap.js` and `src/music.js`. The map is a 200 x 200 canvas (`#minimap`) at the bottom left.
+- **`index.html`:** a full-screen canvas, the title "ION OVERDRIVE" at the top, a speed readout (km/h) at the bottom right, and a help line with the keys at the bottom. A big countdown in the middle, the lap / position / time box at the top left, and the result in the middle at the finish. A track menu (`#menu`) over the game at the start. It loads `lib/three.min.js`, `lib/peerjs.min.js`, then `src/tracks.js`, `src/map.js`, `src/car.js`, `src/racers.js`, `src/race.js`, `src/online.js`, `src/minimap.js`, `src/music.js` and `src/sfx.js`. The map is a 200 x 200 canvas (`#minimap`) at the bottom left.
 - **`src/tracks.js`:** the list of tracks (`TRACKS`), the picked one (`TRACK`, from `?track=N` in the address) and the track menu.
 - **`src/map.js`:** builds the picked track and runs the frame loop (started on window `load`, so `src/car.js` is ready). Each frame it calls `updateCar(dt)`, `updateRacers(dt)`, `updateRace(dt)` and `updateMinimap()`.
 - **`src/car.js`:** `makeCar(color)` (shared by all cars), your car, the keys, the countdown, the starting grid (`gridSpot`) and the chase camera.
@@ -26,6 +26,7 @@ What this game is and where it stands. Read this first in a new session, togethe
 - **`lib/peerjs.min.js`:** PeerJS 1.5.5 (MIT, license in `lib/LICENSE-peerjs.txt`), for online races.
 - **`src/minimap.js`:** the map in the corner.
 - **`src/music.js`:** the songs (Web Audio, no sound files).
+- **`src/sfx.js`:** the sound effects (engine, countdown beeps, drift squeal).
 - **`lib/three.min.js`:** three.js r149 (UMD build), copied from Hyperspace Destruction. It is loaded with a classic script tag and runs straight from `file://`, with no build step and no server.
 - **`INSTRUCTIONS.md`:** the user's instructions, in the order given.
 
@@ -96,6 +97,14 @@ What this game is and where it stands. Read this first in a new session, togethe
 - Song parts (`PARTS`): intro 4 bars (pad, arpeggio, hi-hats), verse 8 (drums, bass, lead A), chorus 8 (everything, lead B with a harmony an octave below), break 4 (pad, arpeggio, chime playing A, drum fill), drop 8 (everything plus a chime playing B). 32 bars, about 48 to 55 seconds, then it loops from the verse.
 - Instruments: kick, snare, closed and open hi-hats, crash at the start of a part, drum fills at the end of a part, square bass, lead, triangle harmony, square arpeggio over the chord, soft sawtooth chord pad, sine chime.
 - Starts at GO. Browsers only allow sound after a click or key press, so after a reload it may start with your first key. M turns the music off and on. The song name shows under the race clock ("♪ Neon Meadow").
+
+## Sound effects (`src/sfx.js`)
+
+- Made with Web Audio like the songs (no sound files). They use the same `audio` and noise buffer as `music.js`, with their own volume (`sfx` gain, 0.4), silent while the menu is open.
+- Engine: sounds like a real car with 5 gears (`GEARS`). The rpm climbs with speed and drops a bit at each shift (idle 900 rpm). It's a sawtooth at the firing rate (rpm / 30) through a soft lowpass, a triangle rumble on the same note, and a little filtered noise for the air. A little louder while you press gas or brake. Kept quiet, under the music.
+- Countdown: a 440 Hz beep on 3, 2 and 1, and an 880 Hz beep on GO (not while waiting for an online friend).
+- Drift: looping noise through a narrow bandpass (about 1 kHz, slow wobble) and a lowpass, so it squeals without being sharp. It fades in while `drifting` is true.
+- N turns the sound effects on and off. M is still only the music.
 
 ## Online races (`src/online.js`)
 
