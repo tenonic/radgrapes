@@ -41,6 +41,16 @@ What this game is and where it stands. Read this first in a new session, togethe
 - After the finish, R races the same track again (no menu) and T goes back to the menu.
 - Every track keeps the same parts: 14 m road, curbs, gantry, grandstand. In a test the AI racers stayed on the road on all three.
 
+## Neon City
+
+- The 4th track: a glowing city at night (to match the name Ion Overdrive). About 1490 m, street-circuit corners.
+- Night (`night: true` in tracks.js): a dim blue sky light and a moonlight, dark fog, a dark ground with faint glowing grid lines, and a slightly darker road.
+- Curbs glow cyan and pink (`curbs` colors, unlit material).
+- Instead of trees: 240 buildings in 4 heights (24, 40, 64, 96 m), with lit windows (yellow, cyan, pink) and glowing edges around the roofs of every other one.
+- Street lights every 14 track pieces on alternate sides, with a soft pool of light on the road.
+- Song: "Midnight Circuit", 128 BPM, E minor, sawtooth lead.
+- Checked: the AI cars stay on the road (0 off-road frames), your car finishes, the track never comes closer than 109 m to itself.
+
 ## Green Valley in detail
 
 - **Shape:** one closed loop built as a centripetal Catmull-Rom curve through 13 points. It spans roughly x −230 to 230 and z −160 to 240, in meters. The curve is cut into 600 evenly spaced pieces.

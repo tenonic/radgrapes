@@ -55,6 +55,21 @@ const SONGS = {
       "E5 - - - C#5 - - - E5 - A5 - C#6 - - -",
     ],
   },
+  "Neon City": {
+    title: "Midnight Circuit", bpm: 128, lead: "sawtooth",
+    bass: ["E2", "C2", "G2", "D2", "E2", "C2", "G2", "D2"],
+    chords: [["E3", "G3", "B3"], ["C3", "E3", "G3"], ["G3", "B3", "D4"], ["D3", "F#3", "A3"]],
+    melody: [
+      "E5 . G5 . B5 - A5 G5 . E5 . G5 A5 - B5 -",
+      "C6 - B5 - G5 . E5 . G5 - A5 - B5 . G5 .",
+      "D5 . G5 . B5 - D6 - B5 . G5 . D5 . G5 .",
+      "F#5 - A5 - D6 - C#6 - A5 - F#5 - E5 - - -",
+      "B5 - - - G5 - E5 - B5 - - - C6 - B5 -",
+      "G5 - - - E5 - C5 - G5 - A5 - B5 - C6 -",
+      "D6 - - - B5 - G5 - D6 - E6 - D6 - B5 -",
+      "A5 - - - F#5 - D5 - F#5 - A5 - D6 - - -",
+    ],
+  },
 };
 const SONG = SONGS[TRACK.name];
 
