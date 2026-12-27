@@ -17,3 +17,4 @@ Instructions for the game, recorded in the order they were given.
 - Add more tracks.
 - The track menu shows every time you refresh the page.
 - Add a map that shows you where you are going.
+- Add a song for each track, upbeat electronic like the songs in Geometry Dash (original songs, not copies).
