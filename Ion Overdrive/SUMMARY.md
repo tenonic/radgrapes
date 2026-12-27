@@ -110,18 +110,19 @@ What this game is and where it stands. Read this first in a new session, togethe
 - Instruments: kick, snare, closed and open hi-hats, crash at the start of a part, drum fills at the end of a part, square bass, lead, triangle harmony, square arpeggio over the chord, soft sawtooth chord pad, sine chime.
 - Starts at GO. Browsers only allow sound after a click or key press, so after a reload it may start with your first key. M turns the music off and on. The song name shows under the race clock ("♪ Neon Meadow").
 
-## The garage (`src/garage.js`)
+## The garage and the car maker (`src/garage.js`)
 
-- Opened from the top button of the menu ("Garage: <car>") or with G. Esc or Done goes back. Keys 1-3 don't pick a track while it's open (`inGarage`).
-- Three cars in `CARS`, each with its own driving values that `src/car.js` reads through `ride`:
+- Opened from the top button of the menu ("Garage: <car>") or with G. Esc or Done goes back. Keys 1-4 don't pick a track while it's open (`inGarage`).
+- While it's open, the panel sits on the left, the race box, map and title hide, the AI cars hide, and the camera circles your car on the right (the showroom, in `updateCar`).
+- Four cards: three ready-made cars in `CARS` plus **Custom**. Their driving values reach `src/car.js` through `ride` (`myRide()`):
   - **Rocket:** top 50 m/s, turn 1.4, drift turn 1.35, slide 0.55. Long and low, pointy front, low spoiler.
-  - **Gecko:** top 43, accel 17, turn 2.0, grass top 19, slide 0.45. Wide and boxy, wheels further out.
-  - **Slider:** top 45, turn 1.6, drift from 12 m/s, drift turn 1.8, slide 0.85, comes out of slides slowly (1.8), loses only 1 m/s each second while drifting. Big wing on two posts. The default car.
-- Six colors in `PAINTS` (Ion Blue, Neon Pink, Orange, Purple, White, Black). No red, yellow or green, so you never look like an AI car.
-- The choice is saved in localStorage (`ionOverdriveCar`, `ionOverdrivePaint`). Changing it in the menu restyles your car right away (`applyRide` and `restyleCar` in car.js); the garage screen sits at the top so you can see the car below it.
-- `makeCar(color, model)` draws each shape; the AI cars use "basic" (the old shape).
-- Online: "hello" (from the host) and "ready" (from the guest) carry `car` and `paint`, and the other computer restyles the friend's car to match. On the map, each arrow has its car's color; yours has a white edge.
-- Checked with an autopilot: all three cars finish all three tracks, with close times (Rocket a little faster on Green Valley, Gecko on Desert Canyon).
+  - **Gecko:** top 43, accel 17, turn 2.0, grass top 19, slide 0.45. Wide and boxy, flat spoiler.
+  - **Slider:** top 45, turn 1.6, drift from 12 m/s, drift turn 1.8, slide 0.85, slow to come out of slides (1.8), loses only 1 m/s each second while drifting. Tall wing on posts. The default car.
+- Colors: six swatches in `PAINTS` (no red, yellow or green, the AI colors) plus a color picker for any color (`myColor`).
+- **Car maker** (button, or E in the garage): picks for body (classic, long and low, wide; picking one resets the sizes to that body), sliders for the body's length (3.6 to 5.6 m), width (1.7 to 2.7 m) and height (0.4 to 1.0 m) and the wheel size (0.3 to 0.65 m, normal 0.42; looks only, it doesn't change the driving), wing (none, small, low, flat, tall), stripe (none, white, black, gold) and wheels (black, chrome hubs, glowing hubs in the car's color). Speed, grip and drift share 10 points, 1 to 5 each (`customRide`): top = 40 + 2·speed; grip sets turning, speeding up and grass speed; drift sets the slide, drift turning, drift speed loss and the speed needed to start a drift.
+- A car's look is `{ body, wing, stripe, wheels, len, wid, hgt, wsize }` or a ready-made name (`LOOKS` in car.js; the AI cars use "basic"). `makeCar(color, look)` draws it (the body sits on the wheels, the cabin and wheels follow the body's size); `restyleCar` changes it in place. `BODIES` and `SIZES` are in garage.js (it loads before car.js).
+- Saved in localStorage: `ionOverdriveCar` (rocket, gecko, slider or custom), `ionOverdriveColor`, `ionOverdriveCustom` (look and points). An older `ionOverdrivePaint` save is turned into a color.
+- Online: "hello" (host) and "ready" (guest) carry `look` and `color`; the other computer checks them (`cleanLook`) and restyles the friend's car. On the map each arrow has its car's color; yours has a white edge.
 
 ## Best laps (`src/bestlap.js`)
 

@@ -12,72 +12,84 @@ const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.35, 16);
 wheelGeo.rotateZ(Math.PI / 2);                            // (the wheel's axle points sideways)
 const tire = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
 const glass = new THREE.MeshStandardMaterial({ color: 0x0b1a2a, roughness: 0.2, metalness: 0.5 });
-// The model changes the shape: "rocket" is long and low, "gecko" is wide, "slider" has a tall wing. The AI cars use "basic".
-function makeCar(color, model = "basic") {
+// A car's look: { body, wing, stripe, wheels } (the car maker in src/garage.js), or the name of a ready-made car.
+const LOOKS = {
+  basic:  { body: "classic", wing: "small", stripe: "none", wheels: "black" },   // (the AI cars)
+  rocket: { body: "long", wing: "low", stripe: "none", wheels: "black" },
+  gecko:  { body: "wide", wing: "flat", stripe: "none", wheels: "black" },
+  slider: { body: "classic", wing: "tall", stripe: "none", wheels: "black" },
+};
+// (BODIES and SIZES, the body sizes, are in src/garage.js.)
+const STRIPES = { white: 0xf4f4f4, black: 0x16181c, gold: 0xffc23a };
+const chrome = new THREE.MeshStandardMaterial({ color: 0xd8dde4, metalness: 0.9, roughness: 0.2 });
+const hubGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.38, 14); hubGeo.rotateZ(Math.PI / 2);
+function makeCar(color, look = "basic") {
+  const L = typeof look === "string" ? LOOKS[look] || LOOKS.basic : look, base = BODIES[L.body] || BODIES.classic;
+  const size = (k, d) => (L[k] >= SIZES[k][0] && L[k] <= SIZES[k][1] ? L[k] : d);
+  const len = size("len", base.len), wid = size("wid", base.wid), hgt = size("hgt", base.hgt), r = size("wsize", 0.42);
   const group = new THREE.Group();
   const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.3 });
   const box = (w, h, d, x, y, z, mat = paint) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     m.position.set(x, y, z); m.castShadow = true; group.add(m);
   };
-  let wx = 1.05, wz = 1.4;                                 // where the wheels go (sideways, front/back)
-  if (model === "rocket") {                                // long and low, with a pointy front
-    box(1.9, 0.5, 4.8, 0, 0.6, 0);
-    box(1.6, 0.25, 0.9, 0, 0.5, 2.7);                     //   the front splitter
-    box(1.4, 0.45, 1.6, 0, 1.08, -0.6, glass);
-    box(1.9, 0.08, 0.45, 0, 0.98, -2.25);                 //   a low spoiler
-    wz = 1.65;
-  } else if (model === "gecko") {                          // wide and boxy, sits low on wide wheels
-    box(2.3, 0.7, 4.0, 0, 0.7, 0);
-    box(1.9, 0.6, 2.0, 0, 1.35, -0.2, glass);
-    box(2.3, 0.12, 0.35, 0, 1.12, -1.85);                 //   a short, flat spoiler
-    wx = 1.2;
-  } else if (model === "slider") {                         // a big wing on two posts at the back
-    box(2, 0.6, 4.2, 0, 0.65, 0);
-    box(1.6, 0.55, 1.9, 0, 1.22, -0.3, glass);
-    box(0.12, 0.5, 0.12, -0.7, 1.2, -1.95); box(0.12, 0.5, 0.12, 0.7, 1.2, -1.95);
-    box(2.4, 0.1, 0.65, 0, 1.5, -1.95);
-  } else {                                                 // the basic car
-    box(2, 0.6, 4.2, 0, 0.65, 0);
-    box(1.6, 0.55, 1.9, 0, 1.22, -0.3, glass);
-    box(2.1, 0.1, 0.5, 0, 1.2, -1.95);                    //   a little spoiler at the back
+  const bottom = r * 0.83, top = bottom + hgt, back = -len / 2 + 0.3;   // (the body sits on the wheels)
+  box(wid, hgt, len, 0, bottom + hgt / 2, 0);              // the body
+  const cw = wid - 0.4, ch = 0.5 + hgt * 0.1, cl = len * 0.42, cz = -len * 0.07;
+  box(cw, ch, cl, 0, top + ch / 2, cz, glass);             // the cabin (dark glass)
+  if (base.splitter) box(wid - 0.3, 0.25, 0.9, 0, bottom + 0.1, len / 2 + 0.3);   // a pointy front
+  if (STRIPES[L.stripe]) {                                 // a racing stripe down the middle, over the cabin
+    const sm = new THREE.MeshStandardMaterial({ color: STRIPES[L.stripe], roughness: 0.4 });
+    box(0.5, 0.03, len + 0.02, 0, top + 0.015, 0, sm);
+    box(0.5, 0.03, cl + 0.02, 0, top + ch + 0.015, cz, sm);
   }
-  const wheels = [], frontPivots = [];
+  if (L.wing === "small") box(wid + 0.1, 0.1, 0.5, 0, top + 0.25, back);
+  else if (L.wing === "low") box(wid, 0.08, 0.45, 0, top + 0.08, back - 0.05);
+  else if (L.wing === "flat") box(wid, 0.12, 0.35, 0, top + 0.12, back + 0.05);
+  else if (L.wing === "tall") {                            // a big wing on two posts
+    box(0.12, 0.5, 0.12, -0.7, top + 0.25, back); box(0.12, 0.5, 0.12, 0.7, top + 0.25, back);
+    box(wid + 0.4, 0.1, 0.65, 0, top + 0.55, back);
+  }
+  // Hubs in the middle of the wheels: chrome, glowing (in the car's color), or none (all black).
+  const hubMat = L.wheels === "chrome" ? chrome : L.wheels === "glow" ? new THREE.MeshBasicMaterial({ color }) : null;
+  const wheels = [], frontPivots = [], wx = wid / 2 + 0.05, wz = Math.max(r + 0.4, len / 2 - 0.7);
   for (const [x, z, front] of [[-wx, wz, true], [wx, wz, true], [-wx, -wz, false], [wx, -wz, false]]) {
     const pivot = new THREE.Group();                      // (front pivots turn when steering)
-    pivot.position.set(x, 0.42, z);
+    pivot.position.set(x, r, z);
     const wheel = new THREE.Mesh(wheelGeo, tire);
+    wheel.scale.set(1, r / 0.42, r / 0.42);               // (bigger or smaller wheels; the wheel is made 0.42 m tall)
     wheel.castShadow = true;
+    if (hubMat) wheel.add(new THREE.Mesh(hubGeo, hubMat));
     pivot.add(wheel);
     group.add(pivot);
     wheels.push(wheel);
     if (front) frontPivots.push(pivot);
   }
   scene.add(group);
-  return { group, wheels, frontPivots };
+  return { group, wheels, frontPivots, wheelR: r };
 }
 // Spin the wheels and turn the front ones.
 function animateWheels(c, speed, steer, dt) {
-  for (const w of c.wheels) w.rotation.x += (speed * dt) / 0.42;
+  for (const w of c.wheels) w.rotation.x += (speed * dt) / (c.wheelR || 0.42);
   for (const p of c.frontPivots) p.rotation.y = steer * 0.45;
 }
 
 // Change a car's shape and color (keeps its place in the world).
-function restyleCar(c, model, color) {
-  const fresh = makeCar(color, model);
+function restyleCar(c, look, color) {
+  const fresh = makeCar(color, look);
   scene.remove(fresh.group);
   while (c.group.children.length) c.group.remove(c.group.children[0]);
   while (fresh.group.children.length) c.group.add(fresh.group.children[0]);
-  c.wheels = fresh.wheels; c.frontPivots = fresh.frontPivots;
+  c.wheels = fresh.wheels; c.frontPivots = fresh.frontPivots; c.wheelR = fresh.wheelR;
 }
 
 // ---- Your car: the one you picked in the garage (src/garage.js) ----
-let ride = CARS[myCar];                                    // how your car drives
-const player = makeCar(PAINTS[myPaint].color, myCar);
+let ride = myRide();                                       // how your car drives
+const player = makeCar(myColor, myLook());
 const car = player.group;
-function applyRide() {                                     // (after a change in the garage)
-  ride = CARS[myCar];
-  restyleCar(player, myCar, PAINTS[myPaint].color);
+function applyRide() {                                     // (after a change in the garage or the car maker)
+  ride = myRide();
+  restyleCar(player, myLook(), myColor);
 }
 
 // Start on the grid behind the start/finish line, facing along the track (on the left side of the front row).
@@ -206,6 +218,18 @@ function updateCar(dt) {
     driftEl.textContent = drifting ? "DRIFT " + "|".repeat(Math.min(10, Math.floor(driftTime * 4))) : "";
   }
 
+  // In the garage, the camera circles your car, with the car on the right side of the screen (the garage is on the left).
+  const showroom = menuOpen && inGarage;
+  for (const r of racers) r.group.visible = !showroom;     // (the other cars step aside in the garage, so the camera can circle yours)
+  if (showroom) {
+    const a = performance.now() / 1000 * 0.45, cp = car.position;
+    camera.position.set(cp.x + Math.sin(a) * 8.5, 2.8, cp.z + Math.cos(a) * 8.5);
+    const fwx = -Math.sin(a), fwz = -Math.cos(a);           // (the way the camera looks; its right side is (-fwz, fwx))
+    lookAt.set(cp.x + fwz * 3.2, 0.9, cp.z - fwx * 3.2);
+    camera.lookAt(lookAt);
+    camReady = false;                                       // (snap back behind the car when the garage closes)
+    return;
+  }
   // The camera: behind and above the car, catching up smoothly.
   const fx = Math.sin(moveDir), fz = Math.cos(moveDir);    // (follows the way the car moves, so you see it slide)
   camTarget.set(car.position.x - fx * 11, 4.5, car.position.z - fz * 11);

@@ -52,11 +52,12 @@ if (ONLINE) {
     c.on("close", () => { if (c === conn) friendLeft(); });   // (an old connection closing late doesn't count)
   }
 
-  const myLook = () => ({ car: myCar, paint: myPaint });
-  function friendLook(m) {                                 // (make your friend's car look like the one they picked)
-    if (!(m.car in CARS) || !PAINTS[m.paint]) return;
-    friend.color = PAINTS[m.paint].color;
-    restyleCar(friend, m.car, friend.color);
+  const lookMsg = () => ({ look: myLook(), color: myColor });
+  function friendLook(m) {                                 // (make your friend's car look like the one they picked or made)
+    if (!(m.color >= 0 && m.color <= 0xffffff)) return;
+    const look = typeof m.look === "string" ? (m.look in CARS ? m.look : "basic") : cleanLook(m.look);
+    friend.color = Math.floor(m.color);
+    restyleCar(friend, look, friend.color);
   }
 
   // ---- Messages from the other computer ----
@@ -64,7 +65,7 @@ if (ONLINE) {
     if (m.type === "hello") {                              // (the guest learns the host's track)
       if (m.track !== TRACK_NUM) { location.search = `?track=${m.track}&online=join&room=${ROOM}&go${extra}`; return; }
       friendLook(m);
-      conn.send({ type: "ready", ...myLook() });
+      conn.send({ type: "ready", ...lookMsg() });
     } else if (m.type === "ready" && isHost) {
       friendLook(m);
       conn.send({ type: "start" }); startRace();
@@ -91,7 +92,7 @@ if (ONLINE) {
     peer.on("connection", (c) => {
       if (conn && conn.open && started) { c.on("open", () => c.close()); return; }   // (only one friend at a time)
       conn = c;
-      setup(c, () => c.send({ type: "hello", track: TRACK_NUM, ...myLook() }));
+      setup(c, () => c.send({ type: "hello", track: TRACK_NUM, ...lookMsg() }));
     });
     peer.on("error", (e) => {
       if (e.type === "unavailable-id") { peer.destroy(); host(); }        // (that code is taken: make another)
