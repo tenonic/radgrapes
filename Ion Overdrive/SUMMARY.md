@@ -16,7 +16,7 @@ What this game is and where it stands. Read this first in a new session, togethe
 
 ## Files
 
-- **`index.html`:** a full-screen canvas, the title "ION OVERDRIVE" at the top, a speed readout (km/h) at the bottom right, and a help line with the keys at the bottom. A big countdown in the middle, the lap / position / time box at the top left, and the result in the middle at the finish. A track menu (`#menu`) over the game at the start. It loads `lib/three.min.js`, `lib/peerjs.min.js`, then `src/tracks.js`, `src/garage.js`, `src/map.js`, `src/car.js`, `src/racers.js`, `src/race.js`, `src/online.js`, `src/minimap.js`, `src/music.js` and `src/sfx.js`. The map is a 200 x 200 canvas (`#minimap`) at the bottom left.
+- **`index.html`:** a full-screen canvas, the title "ION OVERDRIVE" at the top, a speed readout (km/h) at the bottom right, and a help line with the keys at the bottom. A big countdown in the middle, the lap / position / time box at the top left, and the result in the middle at the finish. A track menu (`#menu`) over the game at the start. It loads `lib/three.min.js`, `lib/peerjs.min.js`, then `src/tracks.js`, `src/garage.js`, `src/map.js`, `src/car.js`, `src/racers.js`, `src/race.js`, `src/bestlap.js`, `src/online.js`, `src/minimap.js`, `src/music.js` and `src/sfx.js`. The map is a 200 x 200 canvas (`#minimap`) at the bottom left.
 - **`src/tracks.js`:** the list of tracks (`TRACKS`), the picked one (`TRACK`, from `?track=N` in the address) and the track menu.
 - **`src/map.js`:** builds the picked track and runs the frame loop (started on window `load`, so `src/car.js` is ready). Each frame it calls `updateCar(dt)`, `updateRacers(dt)`, `updateRace(dt)` and `updateMinimap()`.
 - **`src/car.js`:** `makeCar(color)` (shared by all cars), your car, the keys, the countdown, the starting grid (`gridSpot`) and the chase camera.
@@ -27,6 +27,7 @@ What this game is and where it stands. Read this first in a new session, togethe
 - **`src/minimap.js`:** the map in the corner.
 - **`src/music.js`:** the songs (Web Audio, no sound files).
 - **`src/garage.js`:** the garage: the three cars, the colors and the garage screen in the menu.
+- **`src/bestlap.js`:** best lap times.
 - **`src/sfx.js`:** the sound effects (engine, countdown beeps, drift squeal).
 - **`lib/three.min.js`:** three.js r149 (UMD build), copied from Hyperspace Destruction. It is loaded with a classic script tag and runs straight from `file://`, with no build step and no server.
 - **`INSTRUCTIONS.md`:** the user's instructions, in the order given.
@@ -111,6 +112,13 @@ What this game is and where it stands. Read this first in a new session, togethe
 - `makeCar(color, model)` draws each shape; the AI cars use "basic" (the old shape).
 - Online: "hello" (from the host) and "ready" (from the guest) carry `car` and `paint`, and the other computer restyles the friend's car to match. On the map, each arrow has its car's color; yours has a white edge.
 - Checked with an autopilot: all three cars finish all three tracks, with close times (Rocket a little faster on Green Valley, Gecko on Desert Canyon).
+
+## Best laps (`src/bestlap.js`)
+
+- Every lap is timed, from one forward crossing of the line to the next (lap 1 starts at the first crossing just after GO). Going back over the line cancels the lap.
+- Your fastest lap on each track is saved in localStorage (`ionOverdriveBest1..3`): its time, your car and color. `loadBest`, `bestKey` and `bestLapText` are in tracks.js.
+- The best lap shows in the race box ("Best lap 0:42.0"), on each track's menu button and in the result. A new record shows "New best lap!" in the middle of the screen for 3 seconds.
+- There is no ghost car: one was tried, and Misha asked to remove it.
 
 ## Sound effects (`src/sfx.js`)
 

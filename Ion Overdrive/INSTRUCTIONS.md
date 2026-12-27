@@ -23,3 +23,5 @@ Instructions for the game, recorded in the order they were given.
 - Add sound effects: an engine hum, countdown beeps and tire screeches when you drift.
 - Make the car sounds less annoying and more realistic.
 - Add a garage: pick your car and its color before a race. Each car drives differently (one has a higher top speed, one grips better in corners, one is best at drifting). Online, each player sees the car and color the other one picked.
+- Best times: the game saves your fastest lap on each track, and you race a see-through ghost of it.
+- Remove the ghost car (keep the best lap times).

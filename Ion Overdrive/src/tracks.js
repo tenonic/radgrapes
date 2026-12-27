@@ -40,6 +40,17 @@ let onlineWaiting = !!ONLINE;                              // (online, the count
 // Take "go" out of the address again, so refreshing the page always shows the menu.
 if (params.has("go")) history.replaceState(null, "", "?track=" + TRACK_NUM);
 
+// Your best lap on each track, saved in the browser (src/bestlap.js saves it).
+const bestKey = (n) => "ionOverdriveBest" + n;
+function loadBest(n) {
+  try { const b = JSON.parse(localStorage.getItem(bestKey(n))); return b && b.time > 0 ? b : null; } catch (e) { return null; }
+}
+function bestLapText(n) {
+  const b = loadBest(n); if (!b) return "";
+  const m = Math.floor(b.time / 60), s = (b.time % 60).toFixed(1);
+  return ` &nbsp;·&nbsp; <i>Best lap ${m}:${s < 10 ? "0" : ""}${s}</i>`;
+}
+
 // ---- The menu: pick a track, or host / join an online race ----
 const menuEl = document.getElementById("menu");
 let hosting = false;                                       // (true after "Host an online race": the next track picked is hosted)
@@ -54,7 +65,7 @@ function pickTrack(n) {
 function showMenu() {
   menuEl.innerHTML = (hosting ? "<h2>Pick a track to host</h2>" : "<h2>Choose a track</h2>") +
     (!hosting && typeof garageButton === "function" ? garageButton() : "") + TRACKS.map((t, i) =>
-    `<button data-n="${i + 1}"><b>${i + 1}. ${t.name}</b><span>${t.about}</span></button>`).join("") +
+    `<button data-n="${i + 1}"><b>${i + 1}. ${t.name}</b><span>${t.about}${bestLapText(i + 1)}</span></button>`).join("") +
     (hosting ? "<p>Click a track or press 1, 2 or 3 &nbsp;·&nbsp; Esc: back</p>" :
       `<div class="online-row"><button data-act="host"><b>Host an online race</b><span>Get a room code for a friend</span></button>` +
       `<button data-act="join"><b>Join an online race</b><span>Type your friend's room code</span></button></div>` +

@@ -48,7 +48,7 @@ function updateRace(dt) {
 function showResult() {
   const p = place(you);
   resultEl.innerHTML = (p === 1 ? "YOU WIN!" : "FINISHED " + ordinal(p).toUpperCase()) +
-    "<small>Time " + clock(you.finishTime) + " &nbsp;·&nbsp; " +
+    "<small>Time " + clock(you.finishTime) + (typeof best !== "undefined" && best ? " &nbsp;·&nbsp; Best lap " + clock(best.time) : "") + " &nbsp;·&nbsp; " +
     (ONLINE ? "T: back to the menu" : "R: race again &nbsp;·&nbsp; T: pick another track") + "</small>";
   resultEl.style.display = "block";
 }
