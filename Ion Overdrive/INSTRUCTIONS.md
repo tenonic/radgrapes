@@ -20,3 +20,5 @@ Instructions for the game, recorded in the order they were given.
 - Add a song for each track, upbeat electronic like the songs in Geometry Dash (original songs, not copies).
 - Songs: add more instruments and make them longer.
 - Add an online multiplayer mode (added next to the solo race, not replacing it): each player is on their own computer with their own screen, and the two players have different cars.
+- Add sound effects: an engine hum, countdown beeps and tire screeches when you drift.
+- Make the car sounds less annoying and more realistic.
