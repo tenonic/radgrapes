@@ -1,7 +1,7 @@
 // Ion Overdrive: online races. Two players on two computers race each other (and the AI cars).
 //  - One player presses "Host an online race" and picks a track. They get a 4-letter room code.
 //  - The other presses "Join an online race" and types the code. Their game loads the host's track.
-//  - When both are there, the countdown starts for both. The host's car is light blue and the guest's is pink.
+//  - When both are there, the countdown starts for both. Each player sees the car and color the other picked in the garage.
 //  - The computers talk straight to each other (WebRTC, using the PeerJS library in lib/peerjs.min.js).
 //    PeerJS's free public server only helps them find each other; the game itself needs no server of its own.
 //  - The host's computer drives the AI racers and sends where they are.
@@ -20,13 +20,11 @@ if (ONLINE) {
   const peerOpts = params.has("peerhost")                   // (for testing with a server on this computer)
     ? { host: params.get("peerhost"), port: +params.get("peerport"), path: "/", secure: false, config: { iceServers: [] } } : {};
 
-  // ---- Your friend's car, and its place in the race. The host's car is light blue and the guest's is pink,
-  // on both screens. ----
-  const HOST_COLOR = 0x18b8e8, GUEST_COLOR = 0xff4fd8;
-  if (!isHost) player.group.children[0].material.color.set(GUEST_COLOR);   // (the body and spoiler share this paint)
-  const fc = makeCar(isHost ? GUEST_COLOR : HOST_COLOR);
+  // ---- Your friend's car, and its place in the race. It changes to the car and color your friend picked
+  // in the garage as soon as their computer tells yours (in the "hello" and "ready" messages). ----
+  const fc = makeCar(0x888888, "basic");
   fc.group.position.copy(gridSpot(0, isHost ? -1 : 1));
-  friend = { ...fc, heading: Math.atan2(st.x, st.z), speed: 0, steer: 0, target: null };
+  friend = { ...fc, heading: Math.atan2(st.x, st.z), speed: 0, steer: 0, target: null, color: 0x888888 };
   fc.group.rotation.y = friend.heading;
   const fr = { pos: fc.group.position, name: "Friend", idx: nearestPiece(fc.group.position, 0, N), crossings: 0,
     finished: false, finishTime: 0, finishOrder: 0, remote: true };
@@ -54,12 +52,21 @@ if (ONLINE) {
     c.on("close", () => { if (c === conn) friendLeft(); });   // (an old connection closing late doesn't count)
   }
 
+  const myLook = () => ({ car: myCar, paint: myPaint });
+  function friendLook(m) {                                 // (make your friend's car look like the one they picked)
+    if (!(m.car in CARS) || !PAINTS[m.paint]) return;
+    friend.color = PAINTS[m.paint].color;
+    restyleCar(friend, m.car, friend.color);
+  }
+
   // ---- Messages from the other computer ----
   function onData(m) {
     if (m.type === "hello") {                              // (the guest learns the host's track)
       if (m.track !== TRACK_NUM) { location.search = `?track=${m.track}&online=join&room=${ROOM}&go${extra}`; return; }
-      conn.send({ type: "ready" });
+      friendLook(m);
+      conn.send({ type: "ready", ...myLook() });
     } else if (m.type === "ready" && isHost) {
+      friendLook(m);
       conn.send({ type: "start" }); startRace();
     } else if (m.type === "start") {
       startRace();
@@ -84,7 +91,7 @@ if (ONLINE) {
     peer.on("connection", (c) => {
       if (conn && conn.open && started) { c.on("open", () => c.close()); return; }   // (only one friend at a time)
       conn = c;
-      setup(c, () => c.send({ type: "hello", track: TRACK_NUM }));
+      setup(c, () => c.send({ type: "hello", track: TRACK_NUM, ...myLook() }));
     });
     peer.on("error", (e) => {
       if (e.type === "unavailable-id") { peer.destroy(); host(); }        // (that code is taken: make another)

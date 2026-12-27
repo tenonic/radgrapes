@@ -43,15 +43,17 @@ if (params.has("go")) history.replaceState(null, "", "?track=" + TRACK_NUM);
 // ---- The menu: pick a track, or host / join an online race ----
 const menuEl = document.getElementById("menu");
 let hosting = false;                                       // (true after "Host an online race": the next track picked is hosted)
+let inGarage = false;                                      // (true while the garage is open: src/garage.js)
 const extra = params.has("peerhost") ? "&peerhost=" + params.get("peerhost") + "&peerport=" + params.get("peerport") : "";  // (for testing)
 function pickTrack(n) {
-  if (!menuOpen) return;
+  if (!menuOpen || inGarage) return;
   if (hosting) location.search = "?track=" + n + "&online=host&go" + extra;
   else if (n === TRACK_NUM) { menuOpen = false; menuEl.style.display = "none"; }   // this track is already built: just start
   else location.search = "?track=" + n + "&go";
 }
 function showMenu() {
-  menuEl.innerHTML = (hosting ? "<h2>Pick a track to host</h2>" : "<h2>Choose a track</h2>") + TRACKS.map((t, i) =>
+  menuEl.innerHTML = (hosting ? "<h2>Pick a track to host</h2>" : "<h2>Choose a track</h2>") +
+    (!hosting && typeof garageButton === "function" ? garageButton() : "") + TRACKS.map((t, i) =>
     `<button data-n="${i + 1}"><b>${i + 1}. ${t.name}</b><span>${t.about}</span></button>`).join("") +
     (hosting ? "<p>Click a track or press 1, 2 or 3 &nbsp;·&nbsp; Esc: back</p>" :
       `<div class="online-row"><button data-act="host"><b>Host an online race</b><span>Get a room code for a friend</span></button>` +

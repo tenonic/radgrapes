@@ -29,6 +29,20 @@
   #menu .online-row button b { color: #ff9be9; font-size: 19px; }
   #menu .join-row button { width: 120px; text-align: center; }
   #menu input { width: 160px; padding: 10px; font: inherit; font-size: 28px; font-weight: 900; letter-spacing: 8px; text-align: center; text-transform: uppercase; border-radius: 12px; border: 2px solid #ff4fd8; background: rgba(10, 20, 40, 0.9); color: #fff; }
+  #menu.garage { justify-content: flex-start; padding-top: 80px; background: linear-gradient(rgba(5, 7, 13, 0.75), rgba(5, 7, 13, 0.4) 55%, transparent 70%); }
+  #menu .car-row { align-items: stretch; }
+  #menu .garage-btn { border-color: #ffb02a; }
+  #menu .garage-btn b { color: #ffd27a; }
+  #menu .dot { display: inline-block; width: 16px; height: 16px; margin-right: 10px; border-radius: 50%; border: 2px solid #fff; vertical-align: -1px; }
+  #menu .car-row, #menu .swatches { display: flex; gap: 14px; }
+  #menu .car-row button { width: 220px; display: flex; flex-direction: column; justify-content: flex-start; }
+  #menu .car-row button.on { border-color: #fff; background: rgba(30, 90, 150, 0.95); box-shadow: 0 0 16px #6ae8ff; }
+  #menu .bars { display: block; margin-top: 8px; font-family: ui-monospace, monospace; font-size: 15px; line-height: 1.4; color: #ffd27a; }
+  #menu .bars em { color: rgba(255, 255, 255, 0.2); font-style: normal; }
+  #menu .swatches { margin: 8px 0; }
+  #menu .swatches button { width: 46px; height: 46px; padding: 0; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.25); }
+  #menu .swatches button.on { border-color: #fff; box-shadow: 0 0 14px #fff; }
+  #menu .done { width: 200px; text-align: center; }
   #online { display: none; position: absolute; top: 80px; left: 50%; transform: translateX(-50%); max-width: 520px; padding: 14px 22px; border-radius: 14px; border: 2px solid #ff4fd8; background: rgba(10, 20, 40, 0.85); color: #fff; text-align: center; font-size: 18px; line-height: 1.5; pointer-events: none; }
   #online b { font-size: 30px; color: #ff9be9; letter-spacing: 3px; }
   #minimap { position: absolute; left: 18px; bottom: 44px; width: 200px; height: 200px; pointer-events: none; border-radius: 14px; background: rgba(5, 12, 25, 0.45); border: 2px solid rgba(106, 232, 255, 0.6); }
@@ -50,6 +64,7 @@
   <script src="lib/three.min.js"></script>
   <script src="lib/peerjs.min.js"></script>
   <script src="src/tracks.js"></script>
+  <script src="src/garage.js"></script>
   <script src="src/map.js"></script>
   <script src="src/car.js"></script>
   <script src="src/racers.js"></script>

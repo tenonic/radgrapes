@@ -16,7 +16,7 @@ What this game is and where it stands. Read this first in a new session, togethe
 
 ## Files
 
-- **`index.html`:** a full-screen canvas, the title "ION OVERDRIVE" at the top, a speed readout (km/h) at the bottom right, and a help line with the keys at the bottom. A big countdown in the middle, the lap / position / time box at the top left, and the result in the middle at the finish. A track menu (`#menu`) over the game at the start. It loads `lib/three.min.js`, `lib/peerjs.min.js`, then `src/tracks.js`, `src/map.js`, `src/car.js`, `src/racers.js`, `src/race.js`, `src/online.js`, `src/minimap.js`, `src/music.js` and `src/sfx.js`. The map is a 200 x 200 canvas (`#minimap`) at the bottom left.
+- **`index.html`:** a full-screen canvas, the title "ION OVERDRIVE" at the top, a speed readout (km/h) at the bottom right, and a help line with the keys at the bottom. A big countdown in the middle, the lap / position / time box at the top left, and the result in the middle at the finish. A track menu (`#menu`) over the game at the start. It loads `lib/three.min.js`, `lib/peerjs.min.js`, then `src/tracks.js`, `src/garage.js`, `src/map.js`, `src/car.js`, `src/racers.js`, `src/race.js`, `src/online.js`, `src/minimap.js`, `src/music.js` and `src/sfx.js`. The map is a 200 x 200 canvas (`#minimap`) at the bottom left.
 - **`src/tracks.js`:** the list of tracks (`TRACKS`), the picked one (`TRACK`, from `?track=N` in the address) and the track menu.
 - **`src/map.js`:** builds the picked track and runs the frame loop (started on window `load`, so `src/car.js` is ready). Each frame it calls `updateCar(dt)`, `updateRacers(dt)`, `updateRace(dt)` and `updateMinimap()`.
 - **`src/car.js`:** `makeCar(color)` (shared by all cars), your car, the keys, the countdown, the starting grid (`gridSpot`) and the chase camera.
@@ -26,6 +26,7 @@ What this game is and where it stands. Read this first in a new session, togethe
 - **`lib/peerjs.min.js`:** PeerJS 1.5.5 (MIT, license in `lib/LICENSE-peerjs.txt`), for online races.
 - **`src/minimap.js`:** the map in the corner.
 - **`src/music.js`:** the songs (Web Audio, no sound files).
+- **`src/garage.js`:** the garage: the three cars, the colors and the garage screen in the menu.
 - **`src/sfx.js`:** the sound effects (engine, countdown beeps, drift squeal).
 - **`lib/three.min.js`:** three.js r149 (UMD build), copied from Hyperspace Destruction. It is loaded with a classic script tag and runs straight from `file://`, with no build step and no server.
 - **`INSTRUCTIONS.md`:** the user's instructions, in the order given.
@@ -55,7 +56,7 @@ What this game is and where it stands. Read this first in a new session, togethe
 
 ## The car (`src/car.js`)
 
-- **Look:** a light blue box body, a dark glass cabin, a small rear spoiler and four black wheels. Wheels spin, and the front wheels turn when steering.
+- **Look:** the car and color you picked in the garage (see below): a box body, a dark glass cabin, a spoiler or wing and four black wheels. Wheels spin, and the front wheels turn when steering.
 - **Start:** front row of the grid, left side, 10 m behind the start/finish line. Nobody can move until GO.
 - **Keys:** W or Up for gas, S or Down to brake and then reverse, A D or Left Right to steer, Space while steering to drift.
 - **Driving:** top speed 45 m/s (about 160 km/h) on the road and curbs, 16 m/s on the grass, 10 m/s in reverse. It rolls to a stop with no keys pressed, and can't turn while standing still. It can't leave the 1,300 m field.
@@ -84,7 +85,7 @@ What this game is and where it stands. Read this first in a new session, togethe
 
 - Bottom left, 200 x 200 pixels, on a dark see-through square with a light blue border.
 - The whole track from above, fitted to the square, north (+z) at the top, so +x is on the left (not mirrored). A short white bar marks the start/finish line.
-- You: a light blue arrow that points the way your car points. The AI racers: dots in their own colors.
+- You: an arrow in your car's color, with a white edge, pointing the way your car points. The AI racers: dots in their own colors.
 - The track is drawn once into a hidden canvas and copied each frame; only the cars are redrawn.
 
 ## The songs (`src/music.js`)
@@ -97,6 +98,19 @@ What this game is and where it stands. Read this first in a new session, togethe
 - Song parts (`PARTS`): intro 4 bars (pad, arpeggio, hi-hats), verse 8 (drums, bass, lead A), chorus 8 (everything, lead B with a harmony an octave below), break 4 (pad, arpeggio, chime playing A, drum fill), drop 8 (everything plus a chime playing B). 32 bars, about 48 to 55 seconds, then it loops from the verse.
 - Instruments: kick, snare, closed and open hi-hats, crash at the start of a part, drum fills at the end of a part, square bass, lead, triangle harmony, square arpeggio over the chord, soft sawtooth chord pad, sine chime.
 - Starts at GO. Browsers only allow sound after a click or key press, so after a reload it may start with your first key. M turns the music off and on. The song name shows under the race clock ("♪ Neon Meadow").
+
+## The garage (`src/garage.js`)
+
+- Opened from the top button of the menu ("Garage: <car>") or with G. Esc or Done goes back. Keys 1-3 don't pick a track while it's open (`inGarage`).
+- Three cars in `CARS`, each with its own driving values that `src/car.js` reads through `ride`:
+  - **Rocket:** top 50 m/s, turn 1.4, drift turn 1.35, slide 0.55. Long and low, pointy front, low spoiler.
+  - **Gecko:** top 43, accel 17, turn 2.0, grass top 19, slide 0.45. Wide and boxy, wheels further out.
+  - **Slider:** top 45, turn 1.6, drift from 12 m/s, drift turn 1.8, slide 0.85, comes out of slides slowly (1.8), loses only 1 m/s each second while drifting. Big wing on two posts. The default car.
+- Six colors in `PAINTS` (Ion Blue, Neon Pink, Orange, Purple, White, Black). No red, yellow or green, so you never look like an AI car.
+- The choice is saved in localStorage (`ionOverdriveCar`, `ionOverdrivePaint`). Changing it in the menu restyles your car right away (`applyRide` and `restyleCar` in car.js); the garage screen sits at the top so you can see the car below it.
+- `makeCar(color, model)` draws each shape; the AI cars use "basic" (the old shape).
+- Online: "hello" (from the host) and "ready" (from the guest) carry `car` and `paint`, and the other computer restyles the friend's car to match. On the map, each arrow has its car's color; yours has a white edge.
+- Checked with an autopilot: all three cars finish all three tracks, with close times (Rocket a little faster on Green Valley, Gecko on Desert Canyon).
 
 ## Sound effects (`src/sfx.js`)
 
@@ -112,7 +126,7 @@ What this game is and where it stands. Read this first in a new session, togethe
 - Menu: "Host an online race" (then pick a track) gives a 4-letter room code. "Join an online race" shows a box to type the code. The address then has `?online=host` or `?online=join&room=CODE`.
 - The computers connect directly with WebRTC through PeerJS. PeerJS's free public server (0.peerjs.com) only introduces them: room code ABCD is the peer name `ion-overdrive-race-ABCD`. Needs internet; some strict networks may block direct connections.
 - The guest loads the host's track (one automatic reload if it differs), then both start the countdown together.
-- Colors: the host's car is light blue and the guest's pink, on both screens and on the map.
+- Cars: each player sees the car and color the other picked in the garage, on the screen and on the map.
 - Each computer sends its car 20 times a second (position, heading, speed, steering, drifting, laps, finished and time). The other car glides smoothly to the received spot. The host drives the AI racers and sends them too; the guest only shows them.
 - Laps of the friend come from their computer. Finishers rank by finish time. 5 cars in the race. If the friend leaves, their car disappears and a message says so.
 - After an online race: T goes back to the menu (no "race again").

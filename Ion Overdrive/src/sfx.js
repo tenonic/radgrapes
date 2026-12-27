@@ -68,7 +68,7 @@ setInterval(() => {
   if (!racing) return;
 
   // Engine: the rpm follows the speed and the gear. It's a little louder when you press the gas.
-  const s = Math.min(1, Math.abs(speed) / MAX_SPEED);
+  const s = Math.min(1, Math.abs(speed) / ride.top);
   const gas = countdown <= 0.5 && (keys.KeyW || keys.ArrowUp || keys.KeyS || keys.ArrowDown);
   rpm += (engineRpm(speed) - rpm) * 0.25;
   const fire = rpm / 30;                                   // how many times a second the engine fires (4 cylinders)
