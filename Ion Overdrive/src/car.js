@@ -54,13 +54,13 @@ function gridSpot(row, side) {
   const back = 10 + row * 9, across = -side * 3.2;       // (map.js's `sl` points to the right of the car)
   return new THREE.Vector3(sp.x - st.x * back + sl.x * across, 0, sp.z - st.z * back + sl.z * across);
 }
-car.position.copy(gridSpot(0, 1));
+car.position.copy(gridSpot(0, ONLINE === "join" ? -1 : 1));   // (online, the friend who joined starts on the right)
 
 // ---- The countdown: 3, 2, 1, GO! Nobody moves before GO. ----
 let countdown = 3.5;                                      // seconds until GO
 const countEl = document.getElementById("countdown");
 function updateCountdown(dt) {
-  if (menuOpen) return;                                   // (waits while you pick a track)
+  if (menuOpen || onlineWaiting) return;                  // (waits while you pick a track, or for your online friend)
   countdown -= dt;
   if (!countEl) return;
   if (countdown > 0.5) countEl.textContent = Math.ceil(countdown - 0.5);

@@ -1,6 +1,7 @@
 // Ion Overdrive: the map in the corner, so you can see where you're going.
 //  - The whole track seen from above, with the start/finish line.
 //  - You are the light blue arrow (it points the way your car points). The AI racers are colored dots.
+//  - In an online race the host is a light blue arrow and the guest a pink one.
 // Uses the track from src/map.js, your car from src/car.js and the racers from src/racers.js.
 
 const mapCanvas = document.getElementById("minimap");
@@ -43,11 +44,17 @@ function updateMinimap() {
     mapCtx.fillStyle = DOT_COLORS[i]; mapCtx.fill();
     mapCtx.strokeStyle = "#000"; mapCtx.lineWidth = 1; mapCtx.stroke();
   });
-  // You: an arrow pointing the way your car points.
-  const [x, y] = toMap(car.position.x, car.position.z);
-  mapCtx.save(); mapCtx.translate(x, y); mapCtx.rotate(Math.atan2(-Math.cos(heading), -Math.sin(heading)));
+  // Online, the host is light blue and the guest pink. Your own arrow goes on top.
+  const guest = ONLINE === "join";
+  if (friend && friend.group.visible) mapArrow(friend.group.position, friend.heading, guest ? "#6ae8ff" : "#ff4fd8");
+  mapArrow(car.position, heading, guest ? "#ff4fd8" : "#6ae8ff");
+}
+// An arrow at a car's place, pointing the way the car points.
+function mapArrow(pos, h, color) {
+  const [x, y] = toMap(pos.x, pos.z);
+  mapCtx.save(); mapCtx.translate(x, y); mapCtx.rotate(Math.atan2(-Math.cos(h), -Math.sin(h)));
   mapCtx.beginPath(); mapCtx.moveTo(8, 0); mapCtx.lineTo(-6, -5.5); mapCtx.lineTo(-3, 0); mapCtx.lineTo(-6, 5.5); mapCtx.closePath();
-  mapCtx.fillStyle = "#6ae8ff"; mapCtx.fill();
+  mapCtx.fillStyle = color; mapCtx.fill();
   mapCtx.strokeStyle = "#000"; mapCtx.lineWidth = 1.5; mapCtx.stroke();
   mapCtx.restore();
 }

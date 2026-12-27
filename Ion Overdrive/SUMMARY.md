@@ -6,22 +6,24 @@ What this game is and where it stands. Read this first in a new session, togethe
 
 - **Name:** Ion Overdrive.
 - **Kind:** a racing game.
-- **Approach:** keep it simple for now. Work started with the map (the race track). Then came one very simple car you drive with WASD or the arrow keys, then three simple AI racers and a 3, 2, 1, GO! countdown, then a 3-lap race with your position and a finish result, then drifting (for style and tight corners, no speed burst), then three tracks with a menu to pick one, then a map in the corner, then a song for each track.
+- **Approach:** keep it simple for now. Work started with the map (the race track). Then came one very simple car you drive with WASD or the arrow keys, then three simple AI racers and a 3, 2, 1, GO! countdown, then a 3-lap race with your position and a finish result, then drifting (for style and tight corners, no speed burst), then three tracks with a menu to pick one, then a map in the corner, then a song for each track, then online multiplayer.
 - **Not decided yet:** what comes next.
 
 ## Status (December 26, 2026)
 
-- The track and the car are on GitHub main (PR 2, merged). The AI racers are on main too (PR 3). Laps and the finish are on main too (PR 4). Drifting is on main too (PR 5). The three tracks and the track menu are on main too (PR 6), and the menu-on-refresh fix (PR 7). The map is on main too (PR 8). The songs were added after that.
+- The track and the car are on GitHub main (PR 2, merged). The AI racers are on main too (PR 3). Laps and the finish are on main too (PR 4). Drifting is on main too (PR 5). The three tracks and the track menu are on main too (PR 6), and the menu-on-refresh fix (PR 7). The map is on main too (PR 8). The songs are on main too (PR 9). Online multiplayer was added after that.
 - The user asked to undo one change: richer colors (color management and tone mapping). That change is undone, so the track uses the plain three.js color setup.
 
 ## Files
 
-- **`index.html`:** a full-screen canvas, the title "ION OVERDRIVE" at the top, a speed readout (km/h) at the bottom right, and a help line with the keys at the bottom. A big countdown in the middle, the lap / position / time box at the top left, and the result in the middle at the finish. A track menu (`#menu`) over the game at the start. It loads `lib/three.min.js`, then `src/tracks.js`, `src/map.js`, `src/car.js`, `src/racers.js`, `src/race.js`, `src/minimap.js` and `src/music.js`. The map is a 200 x 200 canvas (`#minimap`) at the bottom left.
+- **`index.html`:** a full-screen canvas, the title "ION OVERDRIVE" at the top, a speed readout (km/h) at the bottom right, and a help line with the keys at the bottom. A big countdown in the middle, the lap / position / time box at the top left, and the result in the middle at the finish. A track menu (`#menu`) over the game at the start. It loads `lib/three.min.js`, `lib/peerjs.min.js`, then `src/tracks.js`, `src/map.js`, `src/car.js`, `src/racers.js`, `src/race.js`, `src/online.js`, `src/minimap.js` and `src/music.js`. The map is a 200 x 200 canvas (`#minimap`) at the bottom left.
 - **`src/tracks.js`:** the list of tracks (`TRACKS`), the picked one (`TRACK`, from `?track=N` in the address) and the track menu.
 - **`src/map.js`:** builds the picked track and runs the frame loop (started on window `load`, so `src/car.js` is ready). Each frame it calls `updateCar(dt)`, `updateRacers(dt)`, `updateRace(dt)` and `updateMinimap()`.
 - **`src/car.js`:** `makeCar(color)` (shared by all cars), your car, the keys, the countdown, the starting grid (`gridSpot`) and the chase camera.
 - **`src/racers.js`:** the AI racers, `nearestPiece` and the bumping between cars.
 - **`src/race.js`:** laps, positions, the race clock and the finish.
+- **`src/online.js`:** online races.
+- **`lib/peerjs.min.js`:** PeerJS 1.5.5 (MIT, license in `lib/LICENSE-peerjs.txt`), for online races.
 - **`src/minimap.js`:** the map in the corner.
 - **`src/music.js`:** the songs (Web Audio, no sound files).
 - **`lib/three.min.js`:** three.js r149 (UMD build), copied from Hyperspace Destruction. It is loaded with a classic script tag and runs straight from `file://`, with no build step and no server.
@@ -94,6 +96,18 @@ What this game is and where it stands. Read this first in a new session, togethe
 - Song parts (`PARTS`): intro 4 bars (pad, arpeggio, hi-hats), verse 8 (drums, bass, lead A), chorus 8 (everything, lead B with a harmony an octave below), break 4 (pad, arpeggio, chime playing A, drum fill), drop 8 (everything plus a chime playing B). 32 bars, about 48 to 55 seconds, then it loops from the verse.
 - Instruments: kick, snare, closed and open hi-hats, crash at the start of a part, drum fills at the end of a part, square bass, lead, triangle harmony, square arpeggio over the chord, soft sawtooth chord pad, sine chime.
 - Starts at GO. Browsers only allow sound after a click or key press, so after a reload it may start with your first key. M turns the music off and on. The song name shows under the race clock ("♪ Neon Meadow").
+
+## Online races (`src/online.js`)
+
+- Added next to the solo race (the user was clear: add, don't replace; and no split screen). Each player uses their own computer and screen.
+- Menu: "Host an online race" (then pick a track) gives a 4-letter room code. "Join an online race" shows a box to type the code. The address then has `?online=host` or `?online=join&room=CODE`.
+- The computers connect directly with WebRTC through PeerJS. PeerJS's free public server (0.peerjs.com) only introduces them: room code ABCD is the peer name `ion-overdrive-race-ABCD`. Needs internet; some strict networks may block direct connections.
+- The guest loads the host's track (one automatic reload if it differs), then both start the countdown together.
+- Colors: the host's car is light blue and the guest's pink, on both screens and on the map.
+- Each computer sends its car 20 times a second (position, heading, speed, steering, drifting, laps, finished and time). The other car glides smoothly to the received spot. The host drives the AI racers and sends them too; the guest only shows them.
+- Laps of the friend come from their computer. Finishers rank by finish time. 5 cars in the race. If the friend leaves, their car disappears and a message says so.
+- After an online race: T goes back to the menu (no "race again").
+- Testing: `&peerhost=127.0.0.1&peerport=9000` in the address uses a local PeerJS server instead of the public one.
 
 ## Repo rules (from CLAUDE.md and the user's preferences)
 
