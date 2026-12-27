@@ -1,7 +1,8 @@
 // Ion Overdrive: the race track (the map). It builds the track picked in src/tracks.js (TRACK):
 //  - one closed track with curves, on a big field (grass, sand or snow);
 //  - red and white curbs along both edges, a checkered start/finish line;
-//  - a grandstand by the start, trees (round trees, cactuses or pines) around.
+//  - a grandstand by the start, trees (round trees, cactuses or pines) around;
+//  - Neon City: night, tall buildings with lit windows, glowing curbs and street lights.
 // The car and the camera that follows it are in src/car.js, the AI racers in src/racers.js,
 // laps and positions in src/race.js, the map in the corner in src/minimap.js,
 // online races in src/online.js.
@@ -14,12 +15,12 @@ renderer.shadowMap.enabled = true;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(TRACK.sky);
-scene.fog = new THREE.Fog(TRACK.sky, 300, 900);
+scene.fog = new THREE.Fog(TRACK.sky, TRACK.night ? 220 : 300, TRACK.night ? 750 : 900);
 const camera = new THREE.PerspectiveCamera(55, 1, 0.5, 2000);
 
-// ---- Light: sun and sky ----
-scene.add(new THREE.HemisphereLight(0xdff0ff, TRACK.hemiGround, 0.7));
-const sun = new THREE.DirectionalLight(0xfff4e0, 1.1);
+// ---- Light: sun and sky (at night: a dim blue sky light and the moon) ----
+scene.add(TRACK.night ? new THREE.HemisphereLight(0x6a78e8, TRACK.hemiGround, 0.32) : new THREE.HemisphereLight(0xdff0ff, TRACK.hemiGround, 0.7));
+const sun = TRACK.night ? new THREE.DirectionalLight(0xa8b4ff, 0.45) : new THREE.DirectionalLight(0xfff4e0, 1.1);
 sun.position.set(150, 250, 100);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, { left: -320, right: 320, top: 320, bottom: -320, near: 10, far: 700 });
@@ -27,7 +28,16 @@ sun.shadow.mapSize.set(2048, 2048);
 scene.add(sun);
 
 // ---- The field (grass, sand or snow) ----
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshStandardMaterial({ color: TRACK.ground, roughness: 1 }));
+const groundMat = new THREE.MeshStandardMaterial({ color: TRACK.ground, roughness: 1 });
+if (TRACK.night) {                                        // at night the ground has faint glowing grid lines (city blocks)
+  const c = document.createElement("canvas"); c.width = c.height = 128;
+  const x = c.getContext("2d");
+  x.fillStyle = "#000"; x.fillRect(0, 0, 128, 128);
+  x.strokeStyle = "#2a5ab0"; x.lineWidth = 3; x.strokeRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(70, 70); t.encoding = THREE.sRGBEncoding;
+  groundMat.emissive.set(0xffffff); groundMat.emissiveMap = t;
+}
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), groundMat);
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
@@ -46,7 +56,8 @@ function ribbon(inner, outer, y, material, stripes) {
     const p = along[i % N], t = curve.getTangentAt((i % N) / N), left = new THREE.Vector3(-t.z, 0, t.x);
     for (const d of [inner, outer]) pos.push(p.x + left.x * d, y, p.z + left.z * d);
     if (stripes) {                                        // curbs: red and white blocks
-      const c = Math.floor(i / 2) % 2 ? [0.85, 0.1, 0.1] : [0.95, 0.95, 0.95];
+      const [c1, c2] = TRACK.curbs || [[0.85, 0.1, 0.1], [0.95, 0.95, 0.95]];   // (red and white, or the track's own colors)
+      const c = Math.floor(i / 2) % 2 ? c1 : c2;
       col.push(...c, ...c);
     }
     if (i < N) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
@@ -61,8 +72,10 @@ function ribbon(inner, outer, y, material, stripes) {
   scene.add(m);
   return m;
 }
-const road = ribbon(TRACK_W / 2, -TRACK_W / 2, 0.05, new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.9, side: THREE.DoubleSide }));
-const curbMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide });
+const road = ribbon(TRACK_W / 2, -TRACK_W / 2, 0.05, new THREE.MeshStandardMaterial({ color: TRACK.night ? 0x262a38 : 0x3a3d42, roughness: 0.9, side: THREE.DoubleSide }));
+const curbMat = TRACK.night                               // (at night the curbs glow)
+  ? new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })
+  : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide });
 ribbon(TRACK_W / 2, TRACK_W / 2 + 1.6, 0.08, curbMat, true);
 ribbon(-TRACK_W / 2, -TRACK_W / 2 - 1.6, 0.08, curbMat, true);
 // The white dashed line down the middle.
@@ -131,7 +144,7 @@ scene.add(banner);
 }
 
 // ---- Trees around the field (not on the track): round trees, cactuses or pines ----
-{
+if (TRACK.trees !== "buildings") {
   let trunkGeo, leafGeo;
   if (TRACK.trees === "cactus") {                         // a tall green column with two arms
     trunkGeo = new THREE.CylinderGeometry(0.55, 0.65, 6, 8); trunkGeo.translate(0, 3, 0);
@@ -157,6 +170,75 @@ scene.add(banner);
   spots.forEach(([x, z, s], i) => { m.makeScale(s, s, s).setPosition(x, 0, z); trunks.setMatrixAt(i, m); leaves.setMatrixAt(i, m); });
   trunks.castShadow = leaves.castShadow = true;
   scene.add(trunks, leaves);
+}
+
+// ---- Neon City: tall buildings with lit windows and glowing roof edges, and street lights along the road ----
+if (TRACK.trees === "buildings") {
+  let seed = 11;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // Windows: a picture of a building's side with some windows lit, repeated up and across each building.
+  const winTex = (() => {
+    const c = document.createElement("canvas"); c.width = 64; c.height = 128;
+    const x = c.getContext("2d");
+    x.fillStyle = "#000"; x.fillRect(0, 0, 64, 128);
+    for (let r = 0; r < 8; r++) for (let k = 0; k < 4; k++) {
+      const on = rand();
+      x.fillStyle = on < 0.35 ? "#ffd98a" : on < 0.5 ? "#7fe8ff" : on < 0.58 ? "#ff8ae8" : "#0b0d18";
+      x.fillRect(k * 16 + 4, r * 16 + 5, 8, 8);
+    }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding;
+    return t;
+  })();
+  const nearTrack = (x, z, gap) => { for (let i = 0; i < N; i += 3) if (Math.hypot(along[i].x - x, along[i].z - z) < TRACK_W / 2 + gap) return true; return false; };
+  const spots = [];
+  while (spots.length < TRACK.treeCount) {
+    const x = (rand() - 0.5) * 1000, z = (rand() - 0.5) * 1000, w = 12 + rand() * 12, d = 12 + rand() * 12;
+    if (nearTrack(x, z, 10 + Math.max(w, d) * 0.75) || Math.hypot(x - sp.x, z - sp.z) < 70) continue;
+    if (spots.some((o) => Math.abs(o.x - x) < (o.w + w) / 2 + 3 && Math.abs(o.z - z) < (o.d + d) / 2 + 3)) continue;   // (no overlapping)
+    spots.push({ x, z, w, d });
+  }
+  // Four heights. Each height gets its own copy of the window picture, repeated to fit (8 m wide, 16 m tall each).
+  const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
+  const neonColors = [0x22e8ff, 0xff3ad8, 0x8a5cff, 0xffd23a].map((c) => new THREE.Color(c));
+  const trims = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), spots.length);
+  const m = new THREE.Matrix4();
+  let trimCount = 0;
+  [24, 40, 64, 96].forEach((h, hi) => {
+    const mine = spots.filter((_, i) => i % 4 === hi);
+    const tex = winTex.clone(); tex.needsUpdate = true; tex.repeat.set(2, h / 16);
+    const mat = new THREE.MeshStandardMaterial({ color: 0x141826, roughness: 0.8, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.9 });
+    const blocks = new THREE.InstancedMesh(box, mat, mine.length);
+    mine.forEach((o, i) => {
+      m.makeScale(o.w, h, o.d).setPosition(o.x, 0, o.z); blocks.setMatrixAt(i, m);
+      if (i % 2 === 0) {                                  // a glowing edge around the roof of every other building
+        m.makeScale(o.w + 0.8, 0.8, o.d + 0.8).setPosition(o.x, h + 0.4, o.z);
+        trims.setMatrixAt(trimCount, m); trims.setColorAt(trimCount, neonColors[(i / 2 + hi) % 4]); trimCount++;
+      }
+    });
+    blocks.castShadow = true;
+    scene.add(blocks);
+  });
+  trims.count = trimCount;
+  scene.add(trims);
+
+  // Street lights: a pole with a glowing lamp every so often, on alternate sides, with a soft pool of light on the road.
+  const poleGeo = new THREE.CylinderGeometry(0.15, 0.2, 7, 6); poleGeo.translate(0, 3.5, 0);
+  const lampGeo = new THREE.BoxGeometry(0.8, 0.3, 2.4);
+  const poolGeo = new THREE.CircleGeometry(7, 20); poolGeo.rotateX(-Math.PI / 2);
+  const every = 14, count = Math.floor(N / every);
+  const poles = new THREE.InstancedMesh(poleGeo, new THREE.MeshStandardMaterial({ color: 0x2a2e3a, metalness: 0.6, roughness: 0.5 }), count);
+  const lamps = new THREE.InstancedMesh(lampGeo, new THREE.MeshBasicMaterial({ color: 0xfff0c8 }), count);
+  const pools = new THREE.InstancedMesh(poolGeo, new THREE.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, opacity: 0.11, depthWrite: false }), count);
+  const q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), yAxis = new THREE.Vector3(0, 1, 0);
+  for (let k = 0; k < count; k++) {
+    const i = k * every, p = along[i], t = curve.getTangentAt(i / N), side = k % 2 ? 1 : -1;
+    const lx = -t.z * side, lz = t.x * side;               // (to the left or right of the road)
+    q.setFromAxisAngle(yAxis, Math.atan2(t.x, t.z));
+    poles.setMatrixAt(k, m.compose(new THREE.Vector3(p.x + lx * (TRACK_W / 2 + 3), 0, p.z + lz * (TRACK_W / 2 + 3)), q, one));
+    lamps.setMatrixAt(k, m.compose(new THREE.Vector3(p.x + lx * (TRACK_W / 2 + 2), 7, p.z + lz * (TRACK_W / 2 + 2)), q, one));
+    pools.setMatrixAt(k, m.compose(new THREE.Vector3(p.x + lx * (TRACK_W / 4), 0.1 + k % 2 * 0.002, p.z + lz * (TRACK_W / 4)), q, one));
+  }
+  scene.add(poles, lamps, pools);
 }
 
 // ---- The camera follows the car (see src/car.js). ----

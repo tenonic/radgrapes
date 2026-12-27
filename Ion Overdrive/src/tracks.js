@@ -1,5 +1,6 @@
 // Ion Overdrive: the tracks, and the screen where you pick one.
-//  - Each track has its own shape (points the road goes through, in meters), sky, ground and trees.
+//  - Each track has its own shape (points the road goes through, in meters), sky, ground and trees
+//    (Neon City has buildings instead, and it's night there: see `night` in src/map.js).
 //  - The track to race is in the page address (index.html?track=2). Picking a different track reloads the page.
 //  - The menu shows every time the page is loaded or refreshed.
 //  - The menu also has "Host an online race" and "Join an online race" (see src/online.js).
@@ -26,6 +27,14 @@ const TRACKS = [
     points: [[0, -120], [110, -130], [170, -60], [100, -10], [160, 60], [120, 150], [20, 120], [-30, 180], [-130, 160], [-110, 70], [-180, 20], [-170, -90], [-90, -130]],
     sky: 0xcfdbe6, ground: 0xf0f4f8, hemiGround: 0xb8c4d0,
     trees: "pine", trunk: 0x5a3f28, leaves: 0x1f5a3a, treeCount: 480,
+  },
+  {
+    name: "Neon City",
+    about: "A glowing city at night, with neon lights.",
+    points: [[0, -160], [140, -160], [185, -120], [185, -30], [110, 10], [105, 95], [185, 135], [180, 205], [120, 235], [-40, 235], [-85, 190], [-85, 100], [-175, 65], [-200, -40], [-160, -120], [-95, -160]],
+    sky: 0x070818, ground: 0x080a14, hemiGround: 0x140c26,
+    night: true, curbs: [[0.1, 0.9, 1], [1, 0.2, 0.85]],   // (glowing cyan and pink curbs)
+    trees: "buildings", treeCount: 240,
   },
 ];
 
@@ -66,11 +75,11 @@ function showMenu() {
   menuEl.innerHTML = (hosting ? "<h2>Pick a track to host</h2>" : "<h2>Choose a track</h2>") +
     (!hosting && typeof garageButton === "function" ? garageButton() : "") + TRACKS.map((t, i) =>
     `<button data-n="${i + 1}"><b>${i + 1}. ${t.name}</b><span>${t.about}${bestLapText(i + 1)}</span></button>`).join("") +
-    (hosting ? "<p>Click a track or press 1, 2 or 3 &nbsp;·&nbsp; Esc: back</p>" :
+    (hosting ? `<p>Click a track or press 1 to ${TRACKS.length} &nbsp;·&nbsp; Esc: back</p>` :
       `<div class="online-row"><button data-act="host"><b>Host an online race</b><span>Get a room code for a friend</span></button>` +
       `<button data-act="join"><b>Join an online race</b><span>Type your friend's room code</span></button></div>` +
       `<div class="join-row" style="display:none"><input id="roomcode" maxlength="4" placeholder="CODE" autocomplete="off"><button data-act="go"><b>Join</b></button></div>` +
-      "<p>Click a track or press 1, 2 or 3 to race the computer</p>");
+      `<p>Click a track or press 1 to ${TRACKS.length} to race the computer</p>`);
 }
 if (menuEl) {
   showMenu();
