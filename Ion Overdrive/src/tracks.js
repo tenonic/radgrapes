@@ -3,7 +3,7 @@
 //    (Neon City has buildings instead, and it's night there: see `night` in src/map.js).
 //  - The track to race is in the page address (index.html?track=2). Picking a different track reloads the page.
 //  - The menu shows every time the page is loaded or refreshed.
-//  - The menu also has "Host an online race" and "Join an online race" (see src/online.js).
+//  - The menu also has "Host online race" and "Join online race" (see src/online.js).
 //  - src/map.js builds whichever track is picked (TRACK).
 
 const TRACKS = [
@@ -39,6 +39,27 @@ const TRACKS = [
 ];
 
 const params = new URLSearchParams(location.search);
+
+// ---- Your own track, drawn in the track maker (src/trackmaker.js). It becomes track 5. ----
+// A drawn track is { points: [[x, z], ...], look: 0..3 } (the look borrows sky, ground, trees and song from a track above).
+// Online, the host's own track is sent to the friend, who races it as "Friend's track" (kept in sessionStorage).
+const BUILT_IN = TRACKS.length, MY_TRACK_NUM = BUILT_IN + 1, MAP_LIMIT = 300;   // (drawn points stay within 300 m of the middle)
+function checkTrackData(d) {
+  if (!d || !Array.isArray(d.points) || d.points.length < 5 || d.points.length > 40) return null;
+  if (!d.points.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => Math.abs(v) <= MAP_LIMIT))) return null;
+  const look = Math.round(d.look);
+  return { points: d.points.map(([x, z]) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10]), look: look >= 0 && look < BUILT_IN ? look : 0 };
+}
+function readTrack(store, key) { try { return checkTrackData(JSON.parse(store.getItem(key))); } catch (e) { return null; } }
+function trackFromData(d, name, about) {
+  const t = TRACKS[d.look];
+  return { ...t, name, about, points: d.points, song: t.name, custom: d };
+}
+const sharedTrack = params.has("shared") ? readTrack(sessionStorage, "ionOverdriveSharedTrack") : null;
+const myTrack = readTrack(localStorage, "ionOverdriveMyTrack");
+if (sharedTrack) TRACKS.push({ ...trackFromData(sharedTrack, "Friend's track", "Your friend made this one."), shared: true });
+else if (myTrack) TRACKS.push(trackFromData(myTrack, "Your track", "Made in the track maker."));
+
 const TRACK_NUM = Math.max(1, Math.min(TRACKS.length, parseInt(params.get("track")) || 1));
 const TRACK = TRACKS[TRACK_NUM - 1];
 let menuOpen = !params.has("go");                         // (right after picking a track or "race again" the menu is skipped)
@@ -62,22 +83,24 @@ function bestLapText(n) {
 
 // ---- The menu: pick a track, or host / join an online race ----
 const menuEl = document.getElementById("menu");
-let hosting = false;                                       // (true after "Host an online race": the next track picked is hosted)
+let hosting = false;                                       // (true after "Host online race": the next track picked is hosted)
 let inGarage = false;                                      // (true while the garage is open: src/garage.js)
+let inTrackMaker = false;                                  // (true while the track maker is open: src/trackmaker.js)
 const extra = params.has("peerhost") ? "&peerhost=" + params.get("peerhost") + "&peerport=" + params.get("peerport") : "";  // (for testing)
 function pickTrack(n) {
-  if (!menuOpen || inGarage) return;
+  if (!menuOpen || inGarage || inTrackMaker) return;
   if (hosting) location.search = "?track=" + n + "&online=host&go" + extra;
   else if (n === TRACK_NUM) { menuOpen = false; menuEl.style.display = "none"; }   // this track is already built: just start
   else location.search = "?track=" + n + "&go";
 }
 function showMenu() {
   menuEl.innerHTML = (hosting ? "<h2>Pick a track to host</h2>" : "<h2>Choose a track</h2>") +
-    (!hosting && typeof garageButton === "function" ? garageButton() : "") + TRACKS.map((t, i) =>
+    (!hosting && typeof garageButton === "function" ? `<div class="top-row">${garageButton()}` +
+      `<button class="maker-btn" data-act="trackmaker"><b>Track maker</b><span>Draw a track (K)</span></button></div>` : "") + TRACKS.map((t, i) =>
     `<button data-n="${i + 1}"><b>${i + 1}. ${t.name}</b><span>${t.about}${bestLapText(i + 1)}</span></button>`).join("") +
     (hosting ? `<p>Click a track or press 1 to ${TRACKS.length} &nbsp;·&nbsp; Esc: back</p>` :
-      `<div class="online-row"><button data-act="host"><b>Host an online race</b><span>Get a room code for a friend</span></button>` +
-      `<button data-act="join"><b>Join an online race</b><span>Type your friend's room code</span></button></div>` +
+      `<div class="online-row"><button data-act="host"><b>Host online race</b><span>Get a room code</span></button>` +
+      `<button data-act="join"><b>Join online race</b><span>Type a room code</span></button></div>` +
       `<div class="join-row" style="display:none"><input id="roomcode" maxlength="4" placeholder="CODE" autocomplete="off"><button data-act="go"><b>Join</b></button></div>` +
       `<p>Click a track or press 1 to ${TRACKS.length} to race the computer</p>`);
 }

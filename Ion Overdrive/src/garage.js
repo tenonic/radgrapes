@@ -98,7 +98,7 @@ function bars(n) { return "▮".repeat(n) + "<em>" + "▮".repeat(5 - n) + "</em
 function statBars(st) { return `<span class="bars">Speed ${bars(st[0])}<br>Grip&nbsp; ${bars(st[1])}<br>Drift ${bars(st[2])}</span>`; }
 function garageButton() {                                  // (the button at the top of the menu)
   return `<button class="garage-btn" data-act="garage"><b><i class="dot" style="background:${hex(myColor)}"></i>` +
-    `Garage: ${myCarName()}</b><span>Change your car and color, or make your own (G)</span></button>`;
+    `Garage: ${myCarName()}</b><span>Car and color (G)</span></button>`;
 }
 function paintRow() {
   return "<div class='swatches'>" + PAINTS.map((p) =>
@@ -171,7 +171,7 @@ if (menuEl) {
   });
   menuEl.addEventListener("change", (e) => { if (e.target.classList.contains("colorpick")) redraw(); });
   window.addEventListener("keydown", (e) => {
-    if (!menuOpen || hosting || e.target.tagName === "INPUT") return;
+    if (!menuOpen || hosting || inTrackMaker || e.target.tagName === "INPUT") return;
     if (e.code === "KeyG" && !inGarage) showGarage();
     else if (e.code === "KeyE" && screen === "garage") { myCar = "custom"; screen = "maker"; changed(); }
     else if (e.key === "Escape" && screen === "maker") showGarage();

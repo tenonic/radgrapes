@@ -24,10 +24,10 @@
   #menu h2 { margin: 0 0 8px; font-size: 40px; letter-spacing: 2px; text-shadow: 0 0 14px #1a6aff; }
   #menu button { width: 420px; padding: 8px 20px; border: 2px solid #6ae8ff; border-radius: 12px; background: rgba(10, 20, 40, 0.85); color: #fff; font: inherit; text-align: left; cursor: pointer; }
   #menu button:hover { background: rgba(30, 70, 120, 0.9); }
-  #menu button b { display: block; font-size: 24px; color: #6ae8ff; }
-  #menu button span { opacity: 0.85; }
-  #menu p { opacity: 0.8; }
-  #menu .online-row, #menu .join-row { display: flex; gap: 14px; margin-top: 10px; }
+  #menu button b { display: block; font-size: 22px; color: #6ae8ff; }
+  #menu button span { opacity: 0.85; font-size: 15px; }
+  #menu p { opacity: 0.8; margin: 6px 0; }
+  #menu .online-row, #menu .join-row { display: flex; gap: 14px; margin-top: 4px; }
   #menu .online-row button { width: 203px; border-color: #ff4fd8; }
   #menu .online-row button b { color: #ff9be9; font-size: 19px; }
   #menu .join-row button { width: 120px; text-align: center; }
@@ -56,6 +56,24 @@
   #menu button.small b { font-size: 20px; }
   #menu input.colorpick { width: 46px; height: 46px; padding: 0; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.25); letter-spacing: 0; cursor: pointer; overflow: hidden; }
   #menu input.colorpick.on { border-color: #fff; box-shadow: 0 0 14px #fff; }
+  #menu .top-row { display: flex; gap: 14px; }
+  #menu .top-row button { width: 203px; }
+  #menu .top-row button b { font-size: 18px; white-space: nowrap; }
+  #menu .top-row button span, #menu .online-row button span { font-size: 14px; }
+  #menu .maker-btn { border-color: #3ae87a; }
+  #menu .maker-btn b { color: #8af5b0; }
+  #menu.trackmaker { background: rgba(5, 7, 13, 0.82); }
+  #menu .tm { display: flex; gap: 28px; align-items: center; }
+  #menu #tm-canvas { width: min(560px, 80vh); height: min(560px, 80vh); border-radius: 14px; border: 2px solid #6ae8ff; cursor: crosshair; }
+  #menu .tm-side { width: 340px; display: flex; flex-direction: column; gap: 10px; }
+  #menu .tm-help { margin: 0; font-size: 15px; line-height: 1.45; }
+  #menu .tm-looks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: -6px; }
+  #menu #tm-status { min-height: 44px; font-size: 16px; color: #ffb4a8; }
+  #menu #tm-status.ok { color: #fff; }
+  #menu #tm-status b { display: inline; font-size: 17px; color: #3ae87a; }
+  #menu #tm-race { width: 100%; border-color: #3ae87a; }
+  #menu #tm-race b { color: #8af5b0; }
+  #menu #tm-race:disabled { opacity: 0.4; cursor: default; }
   #menu .garage-btn { border-color: #ffb02a; }
   #menu .garage-btn b { color: #ffd27a; }
   #menu .dot { display: inline-block; width: 16px; height: 16px; margin-right: 10px; border-radius: 50%; border: 2px solid #fff; vertical-align: -1px; }
@@ -88,6 +106,7 @@
   <script src="lib/peerjs.min.js"></script>
   <script src="src/tracks.js"></script>
   <script src="src/garage.js"></script>
+  <script src="src/trackmaker.js"></script>
   <script src="src/map.js"></script>
   <script src="src/car.js"></script>
   <script src="src/racers.js"></script>

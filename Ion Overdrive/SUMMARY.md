@@ -110,6 +110,19 @@ What this game is and where it stands. Read this first in a new session, togethe
 - Instruments: kick, snare, closed and open hi-hats, crash at the start of a part, drum fills at the end of a part, square bass, lead, triangle harmony, square arpeggio over the chord, soft sawtooth chord pad, sine chime.
 - Starts at GO. Browsers only allow sound after a click or key press, so after a reload it may start with your first key. M turns the music off and on. The song name shows under the race clock ("♪ Neon Meadow").
 
+## The track maker (`src/trackmaker.js`)
+
+- Opened from the "Track maker" button next to the garage at the top of the menu, or K. Esc or Back goes back.
+- A 560 x 560 drawing of the field seen from above (same way round as the corner map: +x to the left), 640 m across; points stay within 300 m of the middle (`MAP_LIMIT`).
+- Click to add a point; near the road it goes in between the two points there. Drag to move, right-click to remove. Up to 40 points. Point 1 (green) is the start line; an arrow shows the driving direction.
+- The road is drawn at its real width, smoothed the same way as `src/map.js` (centripetal Catmull-Rom).
+- Checks (`analyzeTrack`): at least 5 points; no two parts of the road (more than 60 pieces apart) closer than 26 m (shown red); no corner tighter than a 12 m radius over 20 m (shown orange; the built-in tracks are at least 14.5 m); 500 to 3000 m long. "Race it!" only works when all pass.
+- Look: borrows sky, ground, trees or buildings, curbs and song from one of the 4 tracks.
+- Saved in localStorage: `ionOverdriveMyTrack` (the raced track, `{ points, look }`) and `ionOverdriveTrackDraft` (what's being drawn). Saving a changed track clears its best lap.
+- The saved track becomes track 5, "Your track" (`trackFromData` in tracks.js), and works like the others (best lap, menu key 5, AI cars).
+- Online: the host's hello carries `custom` (the track). The guest checks it (`checkTrackData`), keeps it in sessionStorage (`ionOverdriveSharedTrack`) and reloads with `&shared`, racing it as "Friend's track". No best laps are saved on a friend's track.
+- Checked: drawing, inserting, dragging, removing, the crossing warning, racing it (AI cars 0 off-road frames), and an online race on a drawn track.
+
 ## The garage and the car maker (`src/garage.js`)
 
 - Opened from the top button of the menu ("Garage: <car>") or with G. Esc or Done goes back. Keys 1-4 don't pick a track while it's open (`inGarage`).
@@ -142,7 +155,7 @@ What this game is and where it stands. Read this first in a new session, togethe
 ## Online races (`src/online.js`)
 
 - Added next to the solo race (the user was clear: add, don't replace; and no split screen). Each player uses their own computer and screen.
-- Menu: "Host an online race" (then pick a track) gives a 4-letter room code. "Join an online race" shows a box to type the code. The address then has `?online=host` or `?online=join&room=CODE`.
+- Menu: "Host online race" (then pick a track) gives a 4-letter room code. "Join online race" shows a box to type the code. The address then has `?online=host` or `?online=join&room=CODE`.
 - The computers connect directly with WebRTC through PeerJS. PeerJS's free public server (0.peerjs.com) only introduces them: room code ABCD is the peer name `ion-overdrive-race-ABCD`. Needs internet; some strict networks may block direct connections.
 - The guest loads the host's track (one automatic reload if it differs), then both start the countdown together.
 - Cars: each player sees the car and color the other picked in the garage, on the screen and on the map.

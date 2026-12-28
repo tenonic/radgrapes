@@ -1,6 +1,6 @@
 // Ion Overdrive: online races. Two players on two computers race each other (and the AI cars).
-//  - One player presses "Host an online race" and picks a track. They get a 4-letter room code.
-//  - The other presses "Join an online race" and types the code. Their game loads the host's track.
+//  - One player presses "Host online race" and picks a track. They get a 4-letter room code.
+//  - The other presses "Join online race" and types the code. Their game loads the host's track.
 //  - When both are there, the countdown starts for both. Each player sees the car and color the other picked in the garage.
 //  - The computers talk straight to each other (WebRTC, using the PeerJS library in lib/peerjs.min.js).
 //    PeerJS's free public server only helps them find each other; the game itself needs no server of its own.
@@ -63,7 +63,14 @@ if (ONLINE) {
   // ---- Messages from the other computer ----
   function onData(m) {
     if (m.type === "hello") {                              // (the guest learns the host's track)
-      if (m.track !== TRACK_NUM) { location.search = `?track=${m.track}&online=join&room=${ROOM}&go${extra}`; return; }
+      if (m.custom) {                                      // (the host drew this track: race it as "Friend's track")
+        const d = checkTrackData(m.custom);
+        if (!d) { say("Your friend's track could not be loaded.<br><small>T: back to the menu</small>"); return; }
+        if (!(TRACK.shared && JSON.stringify(TRACK.custom) === JSON.stringify(d))) {
+          sessionStorage.setItem("ionOverdriveSharedTrack", JSON.stringify(d));
+          location.search = `?track=${MY_TRACK_NUM}&online=join&room=${ROOM}&shared&go${extra}`; return;
+        }
+      } else if (m.track !== TRACK_NUM || TRACK.custom) { location.search = `?track=${m.track}&online=join&room=${ROOM}&go${extra}`; return; }
       friendLook(m);
       conn.send({ type: "ready", ...lookMsg() });
     } else if (m.type === "ready" && isHost) {
@@ -86,13 +93,13 @@ if (ONLINE) {
     code = Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join("");
     peer = new Peer(PEER_PREFIX + code, peerOpts);
     peer.on("open", () => {
-      waitingText = `<b>Room code: ${code}</b><br>Tell your friend to open Ion Overdrive, press "Join an online race" and type this code.<br><small>Waiting for your friend… &nbsp;·&nbsp; T: back to the menu</small>`;
+      waitingText = `<b>Room code: ${code}</b><br>Tell your friend to open Ion Overdrive, press "Join online race" and type this code.<br><small>Waiting for your friend… &nbsp;·&nbsp; T: back to the menu</small>`;
       if (!conn) say(waitingText);
     });
     peer.on("connection", (c) => {
       if (conn && conn.open && started) { c.on("open", () => c.close()); return; }   // (only one friend at a time)
       conn = c;
-      setup(c, () => c.send({ type: "hello", track: TRACK_NUM, ...lookMsg() }));
+      setup(c, () => c.send({ type: "hello", track: TRACK_NUM, custom: TRACK.custom || null, ...lookMsg() }));
     });
     peer.on("error", (e) => {
       if (e.type === "unavailable-id") { peer.destroy(); host(); }        // (that code is taken: make another)

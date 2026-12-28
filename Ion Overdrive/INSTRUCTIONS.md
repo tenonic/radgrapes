@@ -28,3 +28,4 @@ Instructions for the game, recorded in the order they were given.
 - Add a neon night track: a glowing city at night, to match the name Ion Overdrive.
 - Add a custom car maker: build your own car (body, wing, stripe, wheels, any color) and share points between speed, grip and drift.
 - Car maker: let you make your own car base (shape the body) and choose the wheel size.
+- Add all of these, one at a time: a track maker (draw your own track, pick a look, race it in your car), difficulty levels, power-ups, a championship, and weather.
