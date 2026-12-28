@@ -13,6 +13,7 @@
   #countdown { position: absolute; top: 32%; left: 0; right: 0; text-align: center; pointer-events: none; font-size: 120px; font-weight: 900; color: #fff; text-shadow: 0 0 24px #1a6aff, 0 4px 8px #000; }
   #race { position: absolute; top: 18px; left: 24px; pointer-events: none; color: #fff; font-weight: 800; font-size: 24px; line-height: 1.35; text-shadow: 0 0 10px #1a6aff, 0 2px 4px #000; }
   #result { display: none; position: absolute; top: 30%; left: 0; right: 0; text-align: center; pointer-events: none; font-size: 84px; font-weight: 900; color: #ffe46a; text-shadow: 0 0 24px #ff8a1a, 0 4px 8px #000; }
+  #result:has(.cup-box) { top: 9%; font-size: 64px; }
   #result small { display: block; margin-top: 10px; font-size: 26px; color: #fff; text-shadow: 0 2px 4px #000; }
   #drift { position: absolute; bottom: 86px; right: 24px; pointer-events: none; font-size: 28px; font-weight: 900; color: #ffb02a; text-shadow: 0 0 12px #ff5a1a, 0 2px 4px #000; }
   #best { font-size: 18px; color: #c9b6ff; }
@@ -35,6 +36,18 @@
   #menu em.easy { background: #7ce87c; } #menu em.medium { background: #ffd27a; } #menu em.hard { background: #ff7a7a; }
   #menu button.levels-btn { border-color: #ffd27a; text-align: center; }
   #menu button.levels-btn b { font-size: 28px; color: #ffd27a; letter-spacing: 2px; }
+  #menu button.cup-btn { border-color: #ffd23a; text-align: center; background: rgba(40, 30, 5, 0.85); }
+  #menu button.cup-btn b { color: #ffd23a; }
+  #trackname small { display: block; font-size: 17px; color: #ffd23a; }
+  #result .cup-box { display: inline-block; margin-top: 14px; padding: 12px 26px; border: 2px solid #ffd23a; border-radius: 14px; background: rgba(10, 12, 24, 0.85); font-size: 22px; color: #fff; text-shadow: none; }
+  #result .cup-box b { display: block; font-size: 26px; color: #ffd23a; }
+  #result .cup-box.final b { font-size: 44px; }
+  #result .cup-box span { display: block; margin-top: 6px; font-size: 18px; opacity: 0.85; }
+  #result .standings { margin: 6px auto; border-collapse: collapse; font-weight: 700; }
+  #result .standings td { padding: 2px 14px; text-align: left; }
+  #result .standings tr.me { color: #6ae8ff; }
+  #result .trophy { font-size: 80px; line-height: 1.1; }
+  #result .trophy-name { font-size: 26px; font-weight: 900; }
   #menu .online-row, #menu .join-row { display: flex; gap: 14px; margin-top: 4px; }
   #menu .online-row button { width: 203px; border-color: #ff4fd8; }
   #menu .online-row button b { color: #ff9be9; font-size: 19px; }
@@ -123,6 +136,7 @@
   <script src="src/tracks.js"></script>
   <script src="src/garage.js"></script>
   <script src="src/trackmaker.js"></script>
+  <script src="src/championship.js"></script>
   <script src="src/map.js"></script>
   <script src="src/car.js"></script>
   <script src="src/racers.js"></script>

@@ -30,3 +30,4 @@ Instructions for the game, recorded in the order they were given.
 - Car maker: let you make your own car base (shape the body) and choose the wheel size.
 - Add all of these, one at a time: a track maker (draw your own track, pick a look, race it in your car), difficulty levels, power-ups, a championship, and weather.
 - Add 15 more main levels. They should all be stored in a button named "Levels".
+- Make every level have a different song.
