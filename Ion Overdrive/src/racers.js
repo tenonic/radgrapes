@@ -3,6 +3,7 @@
 //  - Each one follows the track: it looks a bit ahead along the middle line and steers toward that point,
 //    keeping to its own side of the road.
 //  - They slow down before sharp curves. Each has its own top speed, so some are easier to beat than others.
+//  - The difficulty (Easy, Medium, Hard, picked in the menu) makes all of them slower or faster.
 //  - Cars bump each other apart instead of driving through each other.
 // Uses the track from src/map.js and makeCar, gridSpot, countdown, car, speed from src/car.js.
 
@@ -41,12 +42,13 @@ function updateRacers(dt) {
     return;
   }
   const go = countdown <= 0.5;
+  const L = LEVELS[difficulty];                           // (the difficulty, from src/tracks.js)
   for (const r of racers) {
     const pos = r.group.position;
     r.idx = nearestPiece(pos, r.idx, 20);
 
     // Aim at a point a little ahead on the track, on this racer's side of the road.
-    const ti = (r.idx + Math.round(LOOK_AHEAD * Math.min(1, 0.3 + r.speed / 50))) % N, t = curve.getTangentAt(ti / N);
+    const ti = (r.idx + Math.round(LOOK_AHEAD * Math.min(1, 0.3 + r.speed / (50 * L.top)))) % N, t = curve.getTangentAt(ti / N);
     const aimX = along[ti].x - t.z * r.lane, aimZ = along[ti].z + t.x * r.lane;
     let turn = Math.atan2(aimX - pos.x, aimZ - pos.z) - r.heading;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));    // (between -180 and 180 degrees)
@@ -55,13 +57,14 @@ function updateRacers(dt) {
     // Speed: full speed on straights, slower before curves.
     // (hairpins, which bend more than 1.2 radians, need extra braking)
     const bend = Math.max(bendAhead(r.idx), bendAhead((r.idx + 10) % N));
-    const slow = 0.22 * Math.min(1, bend / 1.2) + 0.35 * Math.max(0, Math.min(1, (bend - 1.2) / 0.6));
-    const want = go ? r.top * (1 - slow) : 0;
-    if (r.speed < want) r.speed = Math.min(want, r.speed + ACCEL * dt);
+    // The difficulty changes their top speed, speeding up, braking for curves and turning.
+    const slow = Math.min(0.8, L.slow * (0.22 * Math.min(1, bend / 1.2) + 0.35 * Math.max(0, Math.min(1, (bend - 1.2) / 0.6))));
+    const want = go ? r.top * L.top * (1 - slow) : 0;
+    if (r.speed < want) r.speed = Math.min(want, r.speed + ACCEL * L.accel * dt);
     else r.speed = Math.max(want, r.speed - BRAKE * dt);
 
     const grip = Math.min(1, r.speed / 8);
-    r.heading += r.steer * TURN * 1.2 * grip * dt;
+    r.heading += r.steer * TURN * L.turn * grip * dt;
     pos.x += Math.sin(r.heading) * r.speed * dt;
     pos.z += Math.cos(r.heading) * r.speed * dt;
     r.group.rotation.y = r.heading;
