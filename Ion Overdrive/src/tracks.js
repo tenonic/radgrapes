@@ -81,6 +81,24 @@ function bestLapText(n) {
   return ` &nbsp;·&nbsp; <i>Best lap ${m}:${s < 10 ? "0" : ""}${s}</i>`;
 }
 
+// ---- Difficulty: how good the AI cars are (src/racers.js uses it). Saved in the browser. D changes it in the menu. ----
+const LEVELS = {
+  easy:   { name: "Easy",   top: 0.86, accel: 0.85, slow: 1.2, turn: 1.2 },   // slower, and brakes more for corners
+  medium: { name: "Medium", top: 1,    accel: 1,   slow: 1,    turn: 1.2 },
+  hard:   { name: "Hard",   top: 1.09, accel: 1.25, slow: 0.95, turn: 1.45 }, // faster, and takes corners quicker
+};
+let difficulty = (() => { try { return localStorage.getItem("ionOverdriveLevel"); } catch (e) { return null; } })();
+if (!(difficulty in LEVELS)) difficulty = "medium";
+function setDifficulty(d) {
+  difficulty = d;
+  try { localStorage.setItem("ionOverdriveLevel", d); } catch (e) {}
+  showMenu();
+}
+function levelRow() {
+  return `<div class="level-row"><label>AI cars</label>` + Object.entries(LEVELS).map(([k, l]) =>
+    `<button class="opt${k === difficulty ? " on" : ""}" data-level="${k}">${l.name}</button>`).join("") + "<small>(D)</small></div>";
+}
+
 // ---- The menu: pick a track, or host / join an online race ----
 const menuEl = document.getElementById("menu");
 let hosting = false;                                       // (true after "Host online race": the next track picked is hosted)
@@ -96,7 +114,8 @@ function pickTrack(n) {
 function showMenu() {
   menuEl.innerHTML = (hosting ? "<h2>Pick a track to host</h2>" : "<h2>Choose a track</h2>") +
     (!hosting && typeof garageButton === "function" ? `<div class="top-row">${garageButton()}` +
-      `<button class="maker-btn" data-act="trackmaker"><b>Track maker</b><span>Draw a track (K)</span></button></div>` : "") + TRACKS.map((t, i) =>
+      `<button class="maker-btn" data-act="trackmaker"><b>Track maker</b><span>Draw a track (K)</span></button></div>` : "") +
+    levelRow() + TRACKS.map((t, i) =>
     `<button data-n="${i + 1}"><b>${i + 1}. ${t.name}</b><span>${t.about}${bestLapText(i + 1)}</span></button>`).join("") +
     (hosting ? `<p>Click a track or press 1 to ${TRACKS.length} &nbsp;·&nbsp; Esc: back</p>` :
       `<div class="online-row"><button data-act="host"><b>Host online race</b><span>Get a room code</span></button>` +
@@ -109,6 +128,7 @@ if (menuEl) {
   menuEl.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.n) pickTrack(+b.dataset.n);
+    else if (b.dataset.level) setDifficulty(b.dataset.level);
     else if (b.dataset.act === "host") { hosting = true; showMenu(); }
     else if (b.dataset.act === "join") { menuEl.querySelector(".join-row").style.display = "flex"; menuEl.querySelector("#roomcode").focus(); }
     else if (b.dataset.act === "go") joinRoom();
@@ -123,6 +143,9 @@ function joinRoom() {
 window.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT") return;
   if (e.key === "Escape" && hosting && menuOpen) { hosting = false; showMenu(); }
+  if (e.code === "KeyD" && menuOpen && !inGarage && !inTrackMaker) {   // (D: the next difficulty)
+    const k = Object.keys(LEVELS); setDifficulty(k[(k.indexOf(difficulty) + 1) % k.length]);
+  }
   const n = parseInt(e.key);
   if (n >= 1 && n <= TRACKS.length) pickTrack(n);
 });

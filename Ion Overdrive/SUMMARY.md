@@ -84,6 +84,12 @@ What this game is and where it stands. Read this first in a new session, togethe
 - The track is about 1,530 m long. A lap takes red about 38 seconds and the others about 42 to 43. A good lap for you is about 34 seconds. In a test they never left the road.
 - Cars closer than 3.4 m are pushed apart, and the one behind loses a little speed.
 
+## Difficulty levels (`LEVELS` in `src/tracks.js`)
+
+- The menu has an "AI cars: Easy / Medium / Hard" row under the garage; D changes it. Saved in localStorage (`ionOverdriveLevel`), Medium by default. Online, the host's level counts (the host drives the AI cars).
+- Each level scales the AI cars (in `updateRacers`): top speed (Easy 0.86, Medium 1, Hard 1.09), speeding up (0.85, 1, 1.25), braking for curves (1.2, 1, 0.95) and turning (1.2, 1.2, 1.45). The look-ahead grows with speed relative to the level's top speed, so Hard cars don't cut corners.
+- Checked (AI only, 3 laps): Green Valley red car 150 s on Easy, 122 s on Medium, 110 s on Hard; all levels and tracks stay on the road (Hard on Desert Canyon touches the edge for a sixth of a second).
+
 ## The race (`src/race.js`)
 
 - 3 laps. Cars start just behind the line, so the first time they cross it starts lap 1, and the 4th crossing is the finish.
