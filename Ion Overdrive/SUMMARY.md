@@ -107,8 +107,17 @@ What this game is and where it stands. Read this first in a new session, togethe
 - Levels opens a grid of all tracks (4 across). Each shows its name, a tag (easy 5-9, medium 10-14, hard 15-19) and its best lap, or its description. Keys 1-9 pick from the grid. Esc or Back goes back. "Host online race" opens the same grid.
 - The 15 new levels (5-19): Autumn Forest, Sunset Beach, Cherry Hills, Ice Lake, Red Mesa, Tropical Island, Midnight Dunes, Jungle Run, Glacier Pass, Volcano Ridge, Neon Harbor, Frozen Night, Moon Base, Crystal Caverns, Thunder Peak. They get twistier as they go (tightest corner radius from 80 m on level 5 down to 16 m).
 - Shapes were made by a small script (points around a loop with random wobble) and kept only if the road never comes within 60 m of itself, no corner is tighter than 15 m, and the length is 1000-2300 m.
-- New scenery (`src/map.js`): palm trees, rocks and glowing crystals besides round trees, cactuses, pines and buildings. Night tracks without buildings get glowing curbs but no city grid on the ground. Each level reuses one of the 4 songs (`song` in tracks.js).
+- New scenery (`src/map.js`): palm trees, rocks and glowing crystals besides round trees, cactuses, pines and buildings. Night tracks without buildings get glowing curbs but no city grid on the ground. Each level has its own song (the user asked for a different song on every level): 15 more songs in `src/music.js`, each with its own key, tempo, chords and lead sound.
 - Checked: AI cars on Hard and Easy stay on the road on every new level (0 off-road frames) and finish.
+
+## Championship (`src/championship.js`)
+
+- A "Championship" button (C) under Levels opens 3 cups of 4 tracks: Rookie Cup (1, 5, 6, 7), Pro Cup (2, 10, 12, 13), Master Cup (16, 17, 18, 19). Each shows its best trophy so far.
+- Points per race: 1st 10, 2nd 6, 3rd 3, 4th 1, given when you finish (cars still racing are ranked by how far they got). The result shows the standings. Enter goes to the next race; R doesn't work in a cup (no retries). T goes to the menu, and the menu offers "Continue" for the cup in progress.
+- After race 4: "CHAMPION!" or your overall place, and a gold, silver or bronze trophy for 1st to 3rd overall (ties go your way). The HUD shows the cup and race number under the track name.
+- Cup races load with `&cup` in the address; `CUP_RACE` is set only if that track is the cup's next one. No cups online.
+- Saved in localStorage: `ionOverdriveCup` (cup in progress) and `ionOverdriveTrophies` (best place in each cup).
+- Checked: a whole Rookie Cup (points add up, gold trophy saved), leaving and continuing a cup, R blocked in a cup, normal races unchanged.
 
 ## The race (`src/race.js`)
 
