@@ -7,7 +7,7 @@
 //    no corner too sharp for a car (shown orange), and between 500 and 3000 m long.
 //  - "Race it!" saves your track as track 5 ("Your track") and starts a race on it against the AI cars.
 //    You can also host it in an online race: your friend gets your track too.
-// Uses menuEl, showMenu, inTrackMaker, checkTrackData, MY_TRACK_NUM, MAP_LIMIT, TRACKS, BUILT_IN from src/tracks.js.
+// Uses menuEl, showMenu, inTrackMaker, checkTrackData, MY_TRACK_NUM, MAP_LIMIT, TRACKS, MAKER_LOOKS from src/tracks.js.
 
 const TM_SIZE = 560, TM_SCALE = TM_SIZE / (MAP_LIMIT * 2 + 40);   // the drawing (pixels), and pixels per meter
 const MIN_GAP = 26, MIN_RADIUS = 12, MIN_LEN = 500, MAX_LEN = 3000;
@@ -102,7 +102,7 @@ function showTrackMaker() {
   if (!draft) {
     let d = null;
     try { d = JSON.parse(localStorage.getItem("ionOverdriveTrackDraft")); } catch (e) {}
-    draft = (d && Array.isArray(d.points) && { points: d.points.filter((p) => Array.isArray(p) && p.length === 2 && p.every((v) => Math.abs(v) <= MAP_LIMIT)).slice(0, 40), look: TRACKS[d.look] && d.look < BUILT_IN ? d.look : 0 })
+    draft = (d && Array.isArray(d.points) && { points: d.points.filter((p) => Array.isArray(p) && p.length === 2 && p.every((v) => Math.abs(v) <= MAP_LIMIT)).slice(0, 40), look: TRACKS[d.look] && d.look < MAKER_LOOKS ? d.look : 0 })
       || (myTrack ? { points: myTrack.points.map((p) => p.slice()), look: myTrack.look } : { points: [], look: 0 });
   }
   menuEl.classList.add("trackmaker"); document.body.classList.add("in-garage");
@@ -110,7 +110,7 @@ function showTrackMaker() {
     "<h2>Track maker</h2>" +
     "<p class='tm-help'>Click to add a point. The road goes from point 1 (the start) through the points in order.<br>" +
     "Click near the road to add a point in between. Drag a point to move it. Right-click a point to remove it.</p>" +
-    "<div class='opt-row'><label>Look</label></div><div class='tm-looks'>" + TRACKS.slice(0, BUILT_IN).map((t, i) =>
+    "<div class='opt-row'><label>Look</label></div><div class='tm-looks'>" + TRACKS.slice(0, MAKER_LOOKS).map((t, i) =>
       `<button class="opt${draft.look === i ? " on" : ""}" data-look="${i}">${t.name}</button>`).join("") + "</div>" +
     "<div id='tm-status'></div>" +
     `<button id="tm-race" class="small" data-tm="race"><b>Race it!</b></button>` +

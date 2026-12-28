@@ -90,6 +90,26 @@ What this game is and where it stands. Read this first in a new session, togethe
 - Each level scales the AI cars (in `updateRacers`): top speed (Easy 0.86, Medium 1, Hard 1.09), speeding up (0.85, 1, 1.25), braking for curves (1.2, 1, 0.95) and turning (1.2, 1.2, 1.45). The look-ahead grows with speed relative to the level's top speed, so Hard cars don't cut corners.
 - Checked (AI only, 3 laps): Green Valley red car 150 s on Easy, 122 s on Medium, 110 s on Hard; all levels and tracks stay on the road (Hard on Desert Canyon touches the edge for a sixth of a second).
 
+## Power-ups (`src/powerups.js`)
+
+- Item boxes (glowing yellow "?" cubes): three across the road at 1/4, 1/2 and 3/4 of the way round. Driving through one gives an item if you have none; the box comes back after 4 s. The AI cars pick them up too.
+- Items, used with E or Shift (shown at the top right):
+  - **Turbo:** 2 s with top speed +12 m/s and extra speeding up (AI: +10 m/s, only on fairly straight bits).
+  - **Shield:** 6 s in a see-through bubble. Oil can't spin you, and you push other cars away harder.
+  - **Oil slick:** dropped 4.5 m behind the car (3.2 m wide, lasts 20 s). A car without a shield that drives over it spins round once in 1 s, slows to 45 % and can't steer meanwhile. The AI drop oil when a car is close behind them (or after 8 s).
+- Effects live in `playerFx` (car.js) and each AI car's `fx` (racers.js); `updatePowerups` counts them down.
+- The menu row "Power-ups: On / Off" (P) is saved in localStorage (`ionOverdrivePowerups`). Online races have no power-ups (the two computers would need to share the boxes and oil).
+- Checked: in a 3-lap autopilot race, items are picked up and used by you and the AI, and cars spin on oil.
+
+## Levels (19 tracks)
+
+- The user asked for 15 more main levels, all in a button named "Levels". The menu now shows the title, the Garage and Track maker buttons, the AI cars / power-ups row, a big **Levels** button (L), "Your track" if there is one, and the online buttons.
+- Levels opens a grid of all tracks (4 across). Each shows its name, a tag (easy 5-9, medium 10-14, hard 15-19) and its best lap, or its description. Keys 1-9 pick from the grid. Esc or Back goes back. "Host online race" opens the same grid.
+- The 15 new levels (5-19): Autumn Forest, Sunset Beach, Cherry Hills, Ice Lake, Red Mesa, Tropical Island, Midnight Dunes, Jungle Run, Glacier Pass, Volcano Ridge, Neon Harbor, Frozen Night, Moon Base, Crystal Caverns, Thunder Peak. They get twistier as they go (tightest corner radius from 80 m on level 5 down to 16 m).
+- Shapes were made by a small script (points around a loop with random wobble) and kept only if the road never comes within 60 m of itself, no corner is tighter than 15 m, and the length is 1000-2300 m.
+- New scenery (`src/map.js`): palm trees, rocks and glowing crystals besides round trees, cactuses, pines and buildings. Night tracks without buildings get glowing curbs but no city grid on the ground. Each level reuses one of the 4 songs (`song` in tracks.js).
+- Checked: AI cars on Hard and Easy stay on the road on every new level (0 off-road frames) and finish.
+
 ## The race (`src/race.js`)
 
 - 3 laps. Cars start just behind the line, so the first time they cross it starts lap 1, and the 4th crossing is the finish.
@@ -125,7 +145,7 @@ What this game is and where it stands. Read this first in a new session, togethe
 - Checks (`analyzeTrack`): at least 5 points; no two parts of the road (more than 60 pieces apart) closer than 26 m (shown red); no corner tighter than a 12 m radius over 20 m (shown orange; the built-in tracks are at least 14.5 m); 500 to 3000 m long. "Race it!" only works when all pass.
 - Look: borrows sky, ground, trees or buildings, curbs and song from one of the 4 tracks.
 - Saved in localStorage: `ionOverdriveMyTrack` (the raced track, `{ points, look }`) and `ionOverdriveTrackDraft` (what's being drawn). Saving a changed track clears its best lap.
-- The saved track becomes track 5, "Your track" (`trackFromData` in tracks.js), and works like the others (best lap, menu key 5, AI cars).
+- The saved track becomes track 20, "Your track" (`trackFromData` in tracks.js), after the 19 levels, and works like the others (best lap, AI cars). It has its own button in the menu, under Levels. Its look comes from one of the first 4 tracks (`MAKER_LOOKS`). (It used to be track 5; its best lap was moved once, flag `ionOverdriveLevels19`.)
 - Online: the host's hello carries `custom` (the track). The guest checks it (`checkTrackData`), keeps it in sessionStorage (`ionOverdriveSharedTrack`) and reloads with `&shared`, racing it as "Friend's track". No best laps are saved on a friend's track.
 - Checked: drawing, inserting, dragging, removing, the crossing warning, racing it (AI cars 0 off-road frames), and an online race on a drawn track.
 

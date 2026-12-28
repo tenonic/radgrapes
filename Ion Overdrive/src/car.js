@@ -78,7 +78,7 @@ function animateWheels(c, speed, steer, dt) {
 function restyleCar(c, look, color) {
   const fresh = makeCar(color, look);
   scene.remove(fresh.group);
-  while (c.group.children.length) c.group.remove(c.group.children[0]);
+  for (const ch of [...c.group.children]) if (!ch.userData.keep) c.group.remove(ch);   // (keeps extras like a shield bubble)
   while (fresh.group.children.length) c.group.add(fresh.group.children[0]);
   c.wheels = fresh.wheels; c.frontPivots = fresh.frontPivots; c.wheelR = fresh.wheelR;
 }
@@ -95,6 +95,7 @@ function applyRide() {                                     // (after a change in
 // Start on the grid behind the start/finish line, facing along the track (on the left side of the front row).
 let heading = Math.atan2(st.x, st.z);                     // which way the car points
 let speed = 0;                                            // meters per second (minus = backwards)
+const playerFx = { turbo: 0, spin: 0, shield: 0, spinAngle: 0 };   // power-up effects on your car, in seconds left (src/powerups.js)
 let steer = 0;                                            // -1 (right) .. 1 (left), eased in
 // gridSpot(row, side): a place on the starting grid. side +1 / -1 is the left or right half of the road.
 function gridSpot(row, side) {
@@ -177,11 +178,14 @@ let camReady = false;
 function updateCar(dt) {
   updateCountdown(dt);
   const go = countdown <= 0.5;
-  const gas = go && (keys.KeyW || keys.ArrowUp), back = go && (keys.KeyS || keys.ArrowDown);
-  const left = keys.KeyA || keys.ArrowLeft, right = keys.KeyD || keys.ArrowRight;
+  const spinning = playerFx.spin > 0;                     // (spinning on an oil slick: no control for a moment)
+  const gas = go && !spinning && (keys.KeyW || keys.ArrowUp), back = go && !spinning && (keys.KeyS || keys.ArrowDown);
+  const left = !spinning && (keys.KeyA || keys.ArrowLeft), right = !spinning && (keys.KeyD || keys.ArrowRight);
   const road = onRoad(car.position.x, car.position.z);
-  const top = road ? ride.top : ride.grass;
+  const turbo = playerFx.turbo > 0;                        // (a turbo: higher top speed and quicker speeding up)
+  const top = (road ? ride.top : ride.grass) + (turbo ? 12 : 0);
 
+  if (turbo && speed >= 0) speed += 20 * dt;
   if (gas) speed += (speed < 0 ? BRAKE : ride.accel) * dt;
   else if (back) speed -= (speed > 0 ? BRAKE : ride.accel) * dt;
   else speed -= Math.sign(speed) * Math.min(Math.abs(speed), ROLL * dt);          // rolls to a stop
@@ -209,7 +213,7 @@ function updateCar(dt) {
   car.position.z += Math.cos(moveDir) * speed * dt;
   car.position.x = Math.max(-650, Math.min(650, car.position.x));                  // stay on the field
   car.position.z = Math.max(-650, Math.min(650, car.position.z));
-  car.rotation.y = heading;
+  car.rotation.y = heading + playerFx.spinAngle;            // (spins round on an oil slick)
   car.rotation.z = drifting ? -steer * 0.06 : 0;                                    // leans a little in a drift
 
   animateWheels(player, speed, steer, dt);

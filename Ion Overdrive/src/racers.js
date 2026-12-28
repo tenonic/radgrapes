@@ -16,7 +16,8 @@ const racers = [
   const c = makeCar(r.color);
   const start = gridSpot(r.row, r.side);
   c.group.position.copy(start);
-  return { ...c, ...r, lane: -r.side * 3.2, heading: Math.atan2(st.x, st.z), speed: 0, steer: 0, idx: nearestPiece(start, 0, N) };
+  return { ...c, ...r, lane: -r.side * 3.2, heading: Math.atan2(st.x, st.z), speed: 0, steer: 0, idx: nearestPiece(start, 0, N),
+    fx: { turbo: 0, spin: 0, shield: 0, spinAngle: 0 } };   // (power-up effects, src/powerups.js)
 });
 
 // The track piece closest to point p, searching `range` pieces on each side of piece `from`.
@@ -59,15 +60,16 @@ function updateRacers(dt) {
     const bend = Math.max(bendAhead(r.idx), bendAhead((r.idx + 10) % N));
     // The difficulty changes their top speed, speeding up, braking for curves and turning.
     const slow = Math.min(0.8, L.slow * (0.22 * Math.min(1, bend / 1.2) + 0.35 * Math.max(0, Math.min(1, (bend - 1.2) / 0.6))));
-    const want = go ? r.top * L.top * (1 - slow) : 0;
-    if (r.speed < want) r.speed = Math.min(want, r.speed + ACCEL * L.accel * dt);
+    // Power-ups: a turbo makes it faster; spinning on an oil slick slows it right down.
+    const want = !go ? 0 : r.fx.spin > 0 ? 8 : r.top * L.top * (1 - slow) + (r.fx.turbo > 0 ? 10 : 0);
+    if (r.speed < want) r.speed = Math.min(want, r.speed + ACCEL * L.accel * (r.fx.turbo > 0 ? 2 : 1) * dt);
     else r.speed = Math.max(want, r.speed - BRAKE * dt);
 
     const grip = Math.min(1, r.speed / 8);
     r.heading += r.steer * TURN * L.turn * grip * dt;
     pos.x += Math.sin(r.heading) * r.speed * dt;
     pos.z += Math.cos(r.heading) * r.speed * dt;
-    r.group.rotation.y = r.heading;
+    r.group.rotation.y = r.heading + r.fx.spinAngle;
     animateWheels(r, r.speed, r.steer, dt);
   }
   bumpCars();

@@ -27,6 +27,14 @@
   #menu button b { display: block; font-size: 22px; color: #6ae8ff; }
   #menu button span { opacity: 0.85; font-size: 15px; }
   #menu p { opacity: 0.8; margin: 6px 0; }
+  #menu .levels-grid { display: grid; grid-template-columns: repeat(4, 250px); gap: 8px; }
+  #menu .levels-grid button { width: 250px; padding: 5px 12px; }
+  #menu .levels-grid button b { font-size: 17px; }
+  #menu .levels-grid button span { font-size: 13px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #menu em { font-style: normal; font-weight: 700; padding: 0 5px; border-radius: 5px; color: #0a1020; }
+  #menu em.easy { background: #7ce87c; } #menu em.medium { background: #ffd27a; } #menu em.hard { background: #ff7a7a; }
+  #menu button.levels-btn { border-color: #ffd27a; text-align: center; }
+  #menu button.levels-btn b { font-size: 28px; color: #ffd27a; letter-spacing: 2px; }
   #menu .online-row, #menu .join-row { display: flex; gap: 14px; margin-top: 4px; }
   #menu .online-row button { width: 203px; border-color: #ff4fd8; }
   #menu .online-row button b { color: #ff9be9; font-size: 19px; }
@@ -59,6 +67,10 @@
   #menu .level-row { display: flex; align-items: center; gap: 8px; }
   #menu .level-row label { font-weight: 700; color: #ffd27a; margin-right: 4px; }
   #menu .level-row small { opacity: 0.7; }
+  #menu .level-row .sep { margin-left: 12px; }
+  #item { position: absolute; top: 18px; right: 24px; pointer-events: none; padding: 8px 14px; border-radius: 12px; font-size: 20px; font-weight: 900; color: #fff; background: rgba(10, 20, 40, 0.6); border: 2px solid #ffd23a; text-shadow: 0 2px 4px #000; }
+  #item:empty { display: none; }
+  #item small { display: block; font-size: 13px; font-weight: 600; opacity: 0.8; }
   #menu .top-row { display: flex; gap: 14px; }
   #menu .top-row button { width: 203px; }
   #menu .top-row button b { font-size: 18px; white-space: nowrap; }
@@ -99,12 +111,13 @@
   <div id="countdown"></div>
   <div id="result"></div>
   <div id="toast"></div>
+  <div id="item"></div>
   <div id="drift"></div>
   <div id="speed">0 km/h</div>
   <canvas id="minimap" width="200" height="200"></canvas>
   <div id="online"></div>
   <div id="menu"></div>
-  <div id="help">W / ↑ gas &nbsp;·&nbsp; S / ↓ brake and reverse &nbsp;·&nbsp; A D / ← → steer &nbsp;·&nbsp; Space + steer: drift &nbsp;·&nbsp; M: music on/off &nbsp;·&nbsp; N: sounds on/off &nbsp;·&nbsp; 3 laps</div>
+  <div id="help">W / ↑ gas &nbsp;·&nbsp; S / ↓ brake and reverse &nbsp;·&nbsp; A D / ← → steer &nbsp;·&nbsp; Space + steer: drift &nbsp;·&nbsp; E: use item &nbsp;·&nbsp; M: music on/off &nbsp;·&nbsp; N: sounds on/off &nbsp;·&nbsp; 3 laps</div>
   <script src="lib/three.min.js"></script>
   <script src="lib/peerjs.min.js"></script>
   <script src="src/tracks.js"></script>
@@ -114,6 +127,7 @@
   <script src="src/car.js"></script>
   <script src="src/racers.js"></script>
   <script src="src/race.js"></script>
+  <script src="src/powerups.js"></script>
   <script src="src/bestlap.js"></script>
   <script src="src/online.js"></script>
   <script src="src/minimap.js"></script>
