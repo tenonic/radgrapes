@@ -71,7 +71,7 @@ const SONGS = {
     ],
   },
 };
-const SONG = SONGS[TRACK.name];
+const SONG = SONGS[TRACK.song || TRACK.name];          // (your own track plays the song of the track whose look it has)
 
 // "C#5" -> frequency in hertz.
 function noteFreq(n) {

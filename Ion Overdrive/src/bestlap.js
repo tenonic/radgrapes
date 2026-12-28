@@ -5,7 +5,7 @@
 // Uses you, raceTime, clock, showResult from src/race.js, myCar, myColor from src/garage.js,
 // and loadBest, bestKey from src/tracks.js.
 
-let best = loadBest(TRACK_NUM);                            // { time, car, color } or null
+let best = TRACK.shared ? null : loadBest(TRACK_NUM);                            // { time, car, color } or null
 let lapStart = 0, lapValid = false, lastCrossings = 0;
 
 const bestEl = document.getElementById("best"), toastEl = document.getElementById("toast");
@@ -26,6 +26,7 @@ function updateBestLap(dt) {
 }
 
 function lapDone(time) {
+  if (TRACK.shared) return;                                // (a friend's track isn't yours to keep records on)
   if (best && time >= best.time) return;
   best = { time: Math.round(time * 100) / 100, car: myCar, color: myColor };
   try { localStorage.setItem(bestKey(TRACK_NUM), JSON.stringify(best)); } catch (e) {}
