@@ -2,7 +2,8 @@
 //  - Each track has its own shape (points the road goes through, in meters), sky, ground and trees
 //    (Neon City has buildings instead, and it's night there: see `night` in src/map.js).
 //  - The track to race is in the page address (index.html?track=2). Picking a different track reloads the page.
-//  - The menu shows every time the page is loaded or refreshed.
+//  - The menu shows every time the page is loaded or refreshed. Its "Levels" button (L) opens the list of all 19 tracks:
+//    the first 4, then 15 more levels that get harder (easy 5-9, medium 10-14, hard 15-19).
 //  - The menu also has "Host online race" and "Join online race" (see src/online.js).
 //  - src/map.js builds whichever track is picked (TRACK).
 
@@ -36,19 +37,139 @@ const TRACKS = [
     night: true, curbs: [[0.1, 0.9, 1], [1, 0.2, 0.85]],   // (glowing cyan and pink curbs)
     trees: "buildings", treeCount: 240,
   },
+  // ---- Levels 5 to 19 (added later): they get harder as they go, with tighter and twistier corners. ----
+  {
+    name: "Autumn Forest", song: "Green Valley",
+    about: "Wide, easy bends between orange trees.",
+    points: [[-196,11],[-202,-180],[26,-281],[134,-184],[237,51],[83,279],[-86,246]],
+    sky: 0xf2c99a, ground: 0x8a7a3a, hemiGround: 0x6a4a2a,
+    trees: "round", trunk: 0x5a3a20, leaves: 0xd8702a, treeCount: 420,
+  },
+  {
+    name: "Sunset Beach", song: "Desert Canyon",
+    about: "A fast loop on the sand, past palm trees.",
+    points: [[174,181],[-1,212],[-209,145],[-218,-52],[-148,-204],[73,-249],[202,-86]],
+    sky: 0xffb48a, ground: 0xe8d29a, hemiGround: 0xb08a5a,
+    trees: "palm", trunk: 0x8a6a40, leaves: 0x3a9a3a, treeCount: 260,
+  },
+  {
+    name: "Cherry Hills", song: "Green Valley",
+    about: "Pink blossom trees and a few sharper turns.",
+    points: [[-95,132],[-218,14],[-233,-99],[-209,-208],[-37,-197],[171,-77],[272,34],[234,179],[92,185]],
+    sky: 0xbfe0ff, ground: 0x7aaa5a, hemiGround: 0x5a7a4a,
+    trees: "round", trunk: 0x5a3a30, leaves: 0xf2a0c8, treeCount: 420,
+  },
+  {
+    name: "Ice Lake", song: "Snow Peak",
+    about: "Around a frozen lake, with icy blue ground.",
+    points: [[-160,12],[-159,-152],[-105,-277],[12,-275],[129,-153],[172,76],[101,192],[33,245],[-82,208]],
+    sky: 0xd8ecf8, ground: 0xb8dcf0, hemiGround: 0x9ab8d0,
+    trees: "pine", trunk: 0x5a3f28, leaves: 0x2a6a5a, treeCount: 380,
+  },
+  {
+    name: "Red Mesa", song: "Desert Canyon",
+    about: "Red rocks and red sand under a hot sky.",
+    points: [[-54,149],[-165,99],[-279,-48],[-274,-107],[-144,-190],[7,-206],[93,-151],[249,-27],[256,50],[196,115],[41,188]],
+    sky: 0xf8c89a, ground: 0xc0603a, hemiGround: 0x8a3a20,
+    trees: "rock", trunk: 0x8a3a20, leaves: 0xa04a2a, treeCount: 300,
+  },
+  {
+    name: "Tropical Island", song: "Green Valley",
+    about: "Green grass, palm trees and a bright blue sky.",
+    points: [[-127,-16],[-111,-192],[-18,-269],[89,-196],[149,-10],[125,161],[4,244],[-79,157]],
+    sky: 0x7fd0ff, ground: 0x5ab04a, hemiGround: 0x3a8a4a,
+    trees: "palm", trunk: 0x8a6a40, leaves: 0x2a8a2a, treeCount: 320,
+  },
+  {
+    name: "Midnight Dunes", song: "Neon City",
+    about: "The desert at night, under the stars.",
+    points: [[-24,202],[-107,158],[-216,75],[-205,-48],[-188,-141],[-100,-176],[18,-179],[117,-181],[213,-94],[220,-31],[211,46],[152,122],[58,186]],
+    sky: 0x0a0c22, ground: 0x2a2440, hemiGround: 0x1a1430,
+    night: true, curbs: [[1, 0.6, 0.1], [0.3, 0.5, 1]],   // (glowing orange and blue curbs)
+    trees: "cactus", trunk: 0x2a5a3a, leaves: 0x2a5a3a, treeCount: 240,
+  },
+  {
+    name: "Jungle Run", song: "Green Valley",
+    about: "Thick dark jungle all around. Watch the bends.",
+    points: [[225,121],[110,159],[-14,175],[-204,99],[-175,-7],[-108,-121],[2,-154],[94,-172],[198,-46]],
+    sky: 0xa8d8b0, ground: 0x3a7a30, hemiGround: 0x2a5a2a,
+    trees: "round", trunk: 0x4a3020, leaves: 0x1a5a1a, treeCount: 620,
+  },
+  {
+    name: "Glacier Pass", song: "Snow Peak",
+    about: "A long, cold road through the mountains.",
+    points: [[-37,236],[-209,189],[-245,97],[-243,-126],[-151,-138],[6,-176],[129,-237],[194,-88],[222,-14],[230,129],[61,164]],
+    sky: 0xb8cce0, ground: 0xf4f8fc, hemiGround: 0xb0c0d0,
+    trees: "pine", trunk: 0x5a3f28, leaves: 0x1a4a3a, treeCount: 520,
+  },
+  {
+    name: "Volcano Ridge", song: "Desert Canyon",
+    about: "Dark rocks under a red sky. Long and tricky.",
+    points: [[-255,133],[-205,-8],[-215,-150],[-140,-246],[46,-220],[113,-218],[215,-91],[257,62],[220,214],[119,182],[-30,242],[-139,228]],
+    sky: 0xc05a3a, ground: 0x2a2224, hemiGround: 0x4a1a10,
+    trees: "rock", trunk: 0x1a1414, leaves: 0x3a2a2a, treeCount: 320,
+  },
+  {
+    name: "Neon Harbor", song: "Neon City",
+    about: "City lights by the water, at night.",
+    points: [[-152,184],[-216,70],[-218,16],[-156,-99],[-107,-171],[-30,-218],[57,-196],[153,-168],[221,-172],[279,-39],[190,9],[143,144],[39,213],[-42,236],[-89,237]],
+    sky: 0x060a1a, ground: 0x0a0e18, hemiGround: 0x0c1426,
+    night: true, curbs: [[0.2, 1, 0.4], [1, 0.85, 0.2]],   // (glowing green and yellow curbs)
+    trees: "buildings", treeCount: 240,
+  },
+  {
+    name: "Frozen Night", song: "Snow Peak",
+    about: "Snow and pine trees, in the dark. Tight turns.",
+    points: [[-204,168],[-211,63],[-202,-105],[-217,-170],[-59,-209],[70,-284],[156,-165],[281,-80],[220,22],[200,126],[58,198],[-22,247],[-171,250]],
+    sky: 0x0c1428, ground: 0x6a7a90, hemiGround: 0x2a3a5a,
+    night: true, curbs: [[0.6, 0.9, 1], [1, 1, 1]],   // (glowing ice-blue and white curbs)
+    trees: "pine", trunk: 0x3a2a20, leaves: 0x1a3a30, treeCount: 480,
+  },
+  {
+    name: "Moon Base", song: "Neon City",
+    about: "Gray moon rocks and a black sky. Very twisty.",
+    points: [[157,116],[26,200],[-47,273],[-158,180],[-246,146],[-229,88],[-222,-34],[-117,-169],[-64,-247],[88,-254],[151,-219],[249,-152],[228,-49],[223,100]],
+    sky: 0x05060c, ground: 0x6a6a70, hemiGround: 0x2a2a30,
+    night: true, curbs: [[0.9, 0.9, 1], [0.4, 0.4, 0.5]],
+    trees: "rock", trunk: 0x5a5a60, leaves: 0x8a8a90, treeCount: 300,
+  },
+  {
+    name: "Crystal Caverns", song: "Neon City",
+    about: "Glowing purple crystals. Hard corners everywhere.",
+    points: [[6,268],[-137,156],[-199,161],[-205,26],[-239,-77],[-173,-126],[-61,-257],[10,-202],[77,-188],[183,-100],[279,-14],[260,49],[173,121],[88,232]],
+    sky: 0x140a26, ground: 0x1e1430, hemiGround: 0x2a1a4a,
+    night: true, curbs: [[0.8, 0.3, 1], [0.3, 1, 0.9]],
+    trees: "crystal", trunk: 0x6a3aff, leaves: 0xc070ff, treeCount: 300,
+  },
+  {
+    name: "Thunder Peak", song: "Snow Peak",
+    about: "The last and hardest level: short and full of hairpins.",
+    points: [[115,97],[3,173],[-63,197],[-135,157],[-157,74],[-170,43],[-127,-24],[-81,-97],[1,-181],[74,-190],[109,-122],[155,-109],[162,-17],[157,16]],
+    sky: 0x5a6478, ground: 0x4a5a4a, hemiGround: 0x2a3030,
+    trees: "pine", trunk: 0x3a2a20, leaves: 0x1a3a2a, treeCount: 480,
+  },
 ];
 
 const params = new URLSearchParams(location.search);
 
-// ---- Your own track, drawn in the track maker (src/trackmaker.js). It becomes track 5. ----
-// A drawn track is { points: [[x, z], ...], look: 0..3 } (the look borrows sky, ground, trees and song from a track above).
+// ---- Your own track, drawn in the track maker (src/trackmaker.js). It comes after the levels (track 20). ----
+// A drawn track is { points: [[x, z], ...], look: 0..3 } (the look borrows sky, ground, trees and song from one of the first 4 tracks).
 // Online, the host's own track is sent to the friend, who races it as "Friend's track" (kept in sessionStorage).
 const BUILT_IN = TRACKS.length, MY_TRACK_NUM = BUILT_IN + 1, MAP_LIMIT = 300;   // (drawn points stay within 300 m of the middle)
+const MAKER_LOOKS = 4;                                     // (the track maker offers the looks of the first 4 tracks)
+// Your track used to be track 5. Its best lap moves along with it, once (track 5 is now Autumn Forest).
+try {
+  if (!localStorage.getItem("ionOverdriveLevels19")) {
+    const old = localStorage.getItem("ionOverdriveBest5");
+    if (old) { localStorage.setItem("ionOverdriveBest" + MY_TRACK_NUM, old); localStorage.removeItem("ionOverdriveBest5"); }
+    localStorage.setItem("ionOverdriveLevels19", "1");
+  }
+} catch (e) {}
 function checkTrackData(d) {
   if (!d || !Array.isArray(d.points) || d.points.length < 5 || d.points.length > 40) return null;
   if (!d.points.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => Math.abs(v) <= MAP_LIMIT))) return null;
   const look = Math.round(d.look);
-  return { points: d.points.map(([x, z]) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10]), look: look >= 0 && look < BUILT_IN ? look : 0 };
+  return { points: d.points.map(([x, z]) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10]), look: look >= 0 && look < MAKER_LOOKS ? look : 0 };
 }
 function readTrack(store, key) { try { return checkTrackData(JSON.parse(store.getItem(key))); } catch (e) { return null; } }
 function trackFromData(d, name, about) {
@@ -94,34 +215,58 @@ function setDifficulty(d) {
   try { localStorage.setItem("ionOverdriveLevel", d); } catch (e) {}
   showMenu();
 }
+// Power-ups on or off (src/powerups.js). Saved in the browser. P changes it in the menu. (Off in online races.)
+let powerupsOn = (() => { try { return localStorage.getItem("ionOverdrivePowerups") !== "off"; } catch (e) { return true; } })();
+let powerupsChanged = false;                                // (the track was built with the old setting: pick it again = reload)
+function setPowerups(on) {
+  powerupsOn = on; powerupsChanged = true;
+  try { localStorage.setItem("ionOverdrivePowerups", on ? "on" : "off"); } catch (e) {}
+  showMenu();
+}
 function levelRow() {
   return `<div class="level-row"><label>AI cars</label>` + Object.entries(LEVELS).map(([k, l]) =>
-    `<button class="opt${k === difficulty ? " on" : ""}" data-level="${k}">${l.name}</button>`).join("") + "<small>(D)</small></div>";
+    `<button class="opt${k === difficulty ? " on" : ""}" data-level="${k}">${l.name}</button>`).join("") + "<small>(D)</small>" +
+    `<label class="sep">Power-ups</label><button class="opt${powerupsOn ? " on" : ""}" data-pu="on">On</button>` +
+    `<button class="opt${powerupsOn ? "" : " on"}" data-pu="off">Off</button><small>(P)</small></div>`;
 }
 
-// ---- The menu: pick a track, or host / join an online race ----
+// ---- The menu: the Levels button (every track), the garage, the track maker, or host / join an online race ----
 const menuEl = document.getElementById("menu");
 let hosting = false;                                       // (true after "Host online race": the next track picked is hosted)
 let inGarage = false;                                      // (true while the garage is open: src/garage.js)
 let inTrackMaker = false;                                  // (true while the track maker is open: src/trackmaker.js)
+let levelsOpen = false;                                    // (true while the Levels list is showing)
 const extra = params.has("peerhost") ? "&peerhost=" + params.get("peerhost") + "&peerport=" + params.get("peerport") : "";  // (for testing)
 function pickTrack(n) {
   if (!menuOpen || inGarage || inTrackMaker) return;
   if (hosting) location.search = "?track=" + n + "&online=host&go" + extra;
-  else if (n === TRACK_NUM) { menuOpen = false; menuEl.style.display = "none"; }   // this track is already built: just start
+  else if (n === TRACK_NUM && !powerupsChanged) { menuOpen = false; menuEl.style.display = "none"; }   // this track is already built: just start
   else location.search = "?track=" + n + "&go";
 }
+function levelButton(t, i) {
+  const n = i + 1, best = loadBest(n);
+  const tag = i < 4 ? "" : i < 9 ? "easy" : i < 14 ? "medium" : i < BUILT_IN ? "hard" : "";
+  return `<button data-n="${n}" title="${t.about}"><b>${n}. ${t.name}</b><span>${tag ? `<em class="${tag}">${tag}</em> ` : ""}` +
+    (best ? `<i>Best ${Math.floor(best.time / 60)}:${(best.time % 60).toFixed(1).padStart(4, "0")}</i>` : t.about) + "</span></button>";
+}
 function showMenu() {
-  menuEl.innerHTML = (hosting ? "<h2>Pick a track to host</h2>" : "<h2>Choose a track</h2>") +
-    (!hosting && typeof garageButton === "function" ? `<div class="top-row">${garageButton()}` +
+  if (levelsOpen || hosting) {                             // the Levels list: every track in a grid
+    menuEl.innerHTML = (hosting ? "<h2>Pick a track to host</h2>" : "<h2>Levels</h2>") +
+      `<div class="levels-grid">${TRACKS.map(levelButton).join("")}</div>` +
+      `<div class="online-row"><button data-act="back"><b>Back</b><span>Esc</span></button></div>` +
+      `<p>Click a track, or press 1 to 9 for the first ones</p>`;
+    return;
+  }
+  menuEl.innerHTML = "<h2>Ion Overdrive</h2>" +
+    (typeof garageButton === "function" ? `<div class="top-row">${garageButton()}` +
       `<button class="maker-btn" data-act="trackmaker"><b>Track maker</b><span>Draw a track (K)</span></button></div>` : "") +
-    levelRow() + TRACKS.map((t, i) =>
-    `<button data-n="${i + 1}"><b>${i + 1}. ${t.name}</b><span>${t.about}${bestLapText(i + 1)}</span></button>`).join("") +
-    (hosting ? `<p>Click a track or press 1 to ${TRACKS.length} &nbsp;·&nbsp; Esc: back</p>` :
-      `<div class="online-row"><button data-act="host"><b>Host online race</b><span>Get a room code</span></button>` +
-      `<button data-act="join"><b>Join online race</b><span>Type a room code</span></button></div>` +
-      `<div class="join-row" style="display:none"><input id="roomcode" maxlength="4" placeholder="CODE" autocomplete="off"><button data-act="go"><b>Join</b></button></div>` +
-      `<p>Click a track or press 1 to ${TRACKS.length} to race the computer</p>`);
+    levelRow() +
+    `<button class="levels-btn" data-act="levels"><b>Levels</b><span>${BUILT_IN} tracks, from easy to hard (L)</span></button>` +
+    (TRACKS.length > BUILT_IN ? `<button data-n="${MY_TRACK_NUM}"><b>${TRACKS[BUILT_IN].name}</b><span>${TRACKS[BUILT_IN].about}${bestLapText(MY_TRACK_NUM)}</span></button>` : "") +
+    `<div class="online-row"><button data-act="host"><b>Host online race</b><span>Get a room code</span></button>` +
+    `<button data-act="join"><b>Join online race</b><span>Type a room code</span></button></div>` +
+    `<div class="join-row" style="display:none"><input id="roomcode" maxlength="4" placeholder="CODE" autocomplete="off"><button data-act="go"><b>Join</b></button></div>` +
+    `<p>Open Levels to pick a track and race the computer</p>`;
 }
 if (menuEl) {
   showMenu();
@@ -129,6 +274,9 @@ if (menuEl) {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.n) pickTrack(+b.dataset.n);
     else if (b.dataset.level) setDifficulty(b.dataset.level);
+    else if (b.dataset.pu) setPowerups(b.dataset.pu === "on");
+    else if (b.dataset.act === "levels") { levelsOpen = true; showMenu(); }
+    else if (b.dataset.act === "back") { levelsOpen = hosting = false; showMenu(); }
     else if (b.dataset.act === "host") { hosting = true; showMenu(); }
     else if (b.dataset.act === "join") { menuEl.querySelector(".join-row").style.display = "flex"; menuEl.querySelector("#roomcode").focus(); }
     else if (b.dataset.act === "go") joinRoom();
@@ -142,10 +290,12 @@ function joinRoom() {
 }
 window.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT") return;
-  if (e.key === "Escape" && hosting && menuOpen) { hosting = false; showMenu(); }
+  if (e.key === "Escape" && (hosting || levelsOpen) && menuOpen && !inGarage && !inTrackMaker) { hosting = levelsOpen = false; showMenu(); }
+  if (e.code === "KeyL" && menuOpen && !inGarage && !inTrackMaker && !levelsOpen && !hosting) { levelsOpen = true; showMenu(); }
   if (e.code === "KeyD" && menuOpen && !inGarage && !inTrackMaker) {   // (D: the next difficulty)
     const k = Object.keys(LEVELS); setDifficulty(k[(k.indexOf(difficulty) + 1) % k.length]);
   }
+  if (e.code === "KeyP" && menuOpen && !inGarage && !inTrackMaker) setPowerups(!powerupsOn);
   const n = parseInt(e.key);
-  if (n >= 1 && n <= TRACKS.length) pickTrack(n);
+  if (n >= 1 && n <= TRACKS.length && (levelsOpen || hosting)) pickTrack(n);
 });

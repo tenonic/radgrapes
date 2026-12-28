@@ -1,8 +1,9 @@
 // Ion Overdrive: the race track (the map). It builds the track picked in src/tracks.js (TRACK):
 //  - one closed track with curves, on a big field (grass, sand or snow);
 //  - red and white curbs along both edges, a checkered start/finish line;
-//  - a grandstand by the start, trees (round trees, cactuses or pines) around;
-//  - Neon City: night, tall buildings with lit windows, glowing curbs and street lights.
+//  - a grandstand by the start, trees (round trees, cactuses, pines, palms, rocks or glowing crystals) around;
+//  - Neon City and Neon Harbor: night, tall buildings with lit windows, glowing curbs and street lights.
+//  - other night tracks (Midnight Dunes, Frozen Night, Moon Base, Crystal Caverns) have glowing curbs too.
 // The car and the camera that follows it are in src/car.js, the AI racers in src/racers.js,
 // laps and positions in src/race.js, the map in the corner in src/minimap.js,
 // online races in src/online.js.
@@ -29,7 +30,7 @@ scene.add(sun);
 
 // ---- The field (grass, sand or snow) ----
 const groundMat = new THREE.MeshStandardMaterial({ color: TRACK.ground, roughness: 1 });
-if (TRACK.night) {                                        // at night the ground has faint glowing grid lines (city blocks)
+if (TRACK.trees === "buildings") {                        // in the city at night the ground has faint glowing grid lines (city blocks)
   const c = document.createElement("canvas"); c.width = c.height = 128;
   const x = c.getContext("2d");
   x.fillStyle = "#000"; x.fillRect(0, 0, 128, 128);
@@ -152,6 +153,15 @@ if (TRACK.trees !== "buildings") {
   } else if (TRACK.trees === "pine") {                     // a short trunk and a tall dark cone
     trunkGeo = new THREE.CylinderGeometry(0.35, 0.5, 2.5, 7); trunkGeo.translate(0, 1.25, 0);
     leafGeo = new THREE.ConeGeometry(2.8, 8, 8); leafGeo.translate(0, 6, 0);
+  } else if (TRACK.trees === "palm") {                     // a tall thin trunk and a flat star of leaves on top
+    trunkGeo = new THREE.CylinderGeometry(0.25, 0.45, 8, 7); trunkGeo.translate(0, 4, 0);
+    leafGeo = new THREE.ConeGeometry(4, 1.6, 6); leafGeo.translate(0, 8.4, 0);
+  } else if (TRACK.trees === "rock") {                     // a big lumpy rock and a smaller one beside it
+    trunkGeo = new THREE.DodecahedronGeometry(1.4, 0); trunkGeo.translate(2.6, 0.7, 1);
+    leafGeo = new THREE.DodecahedronGeometry(3, 0); leafGeo.scale(1, 0.75, 1); leafGeo.translate(0, 1.6, 0);
+  } else if (TRACK.trees === "crystal") {                  // a tall pointy crystal and a short one (they glow)
+    trunkGeo = new THREE.OctahedronGeometry(1.6, 0); trunkGeo.scale(1, 2.2, 1); trunkGeo.translate(2.4, 2.2, 0.8);
+    leafGeo = new THREE.OctahedronGeometry(2.2, 0); leafGeo.scale(1, 3.2, 1); leafGeo.translate(0, 6, 0);
   } else {                                                // a trunk and a round top
     trunkGeo = new THREE.CylinderGeometry(0.4, 0.6, 4, 7); trunkGeo.translate(0, 2, 0);
     leafGeo = new THREE.IcosahedronGeometry(3.4, 1); leafGeo.translate(0, 6.5, 0);
@@ -164,8 +174,9 @@ if (TRACK.trees !== "buildings") {
     const x = (rand() - 0.5) * 900, z = (rand() - 0.5) * 900;
     if (!nearTrack(x, z) && Math.hypot(x - sp.x, z - sp.z) > 60) spots.push([x, z, 0.7 + rand() * 0.7]);
   }
-  const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: TRACK.trunk }), spots.length);
-  const leaves = new THREE.InstancedMesh(leafGeo, new THREE.MeshStandardMaterial({ color: TRACK.leaves, roughness: 0.9 }), spots.length);
+  const glow = TRACK.trees === "crystal" ? 0.7 : 0;      // (crystals glow in the dark)
+  const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: TRACK.trunk, emissive: TRACK.trunk, emissiveIntensity: glow, flatShading: TRACK.trees === "rock" || !!glow }), spots.length);
+  const leaves = new THREE.InstancedMesh(leafGeo, new THREE.MeshStandardMaterial({ color: TRACK.leaves, roughness: 0.9, emissive: TRACK.leaves, emissiveIntensity: glow, flatShading: TRACK.trees === "rock" || !!glow }), spots.length);
   const m = new THREE.Matrix4();
   spots.forEach(([x, z, s], i) => { m.makeScale(s, s, s).setPosition(x, 0, z); trunks.setMatrixAt(i, m); leaves.setMatrixAt(i, m); });
   trunks.castShadow = leaves.castShadow = true;
@@ -257,6 +268,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   updateCar(dt);                                          // (moves your car and the camera, in src/car.js)
   updateRacers(dt);                                       // (moves the AI racers, in src/racers.js)
+  updatePowerups(dt);                                     // (item boxes, turbo, shield and oil, in src/powerups.js)
   updateRace(dt);                                         // (laps, positions and the finish, in src/race.js)
   updateBestLap(dt);                                      // (best lap times, in src/bestlap.js)
   updateOnline(dt);                                       // (online races, in src/online.js)
