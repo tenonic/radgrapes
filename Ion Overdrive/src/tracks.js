@@ -182,7 +182,8 @@ if (sharedTrack) TRACKS.push({ ...trackFromData(sharedTrack, "Friend's track", "
 else if (myTrack) TRACKS.push(trackFromData(myTrack, "Your track", "Made in the track maker."));
 
 // ---- The daily level (src/stunts.js has its stunts): a new track every day, the same for everyone. ----
-// It is made from the date: its shape, its look, and where its loop-the-loops and ramps over spikes go.
+// It is made from the date: its shape, its look, and where its stunts (loop-the-loops, ramps over spikes,
+// barrel roll jumps, bumps) and boost pads go.
 // It is always track number 50 (?track=50), so "race again" and the menu work like any other track.
 const DAILY_NUM = 50;
 const today = new Date(), DAY_KEY = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
@@ -219,11 +220,21 @@ function makeDaily(day) {
       spots.push(i);
     }
     if (spots.length < 2) continue;
-    const kinds = spots.map((_, k) => (k + day) % 2 ? "loop" : "jump");
+    // Four kinds of stunt, in a different order every day: a ramp over spikes, a loop-the-loop,
+    // a barrel roll jump (you spin round in the air, through a ring) and a row of bumps.
+    const KINDS = ["jump", "loop", "roll", "bumps"], kinds = spots.map((_, k) => KINDS[(k + day) % 4]);
+    // Boost pads on other straight bits, away from the stunts: drive over one for a quick turbo.
+    const boosts = [];
+    for (let i = 20; i < 580 && boosts.length < 3; i += 3) {
+      if (!straight(i) || busy.some((b) => Math.abs(b - i) < 20 || Math.abs(b + 600 - i) < 20)) continue;
+      if (spots.some((o) => (i - o + 600) % 600 < 40 || (o - i + 600) % 600 < 50)) continue;
+      if (boosts.some((o) => Math.abs(o - i) < 70)) continue;
+      boosts.push(i);
+    }
     let look = Math.floor(rand() * 18); if (look >= 16) look++;   // (the look of one of the levels, but not the Moon: 17)
     const t = TRACKS[look];
-    return { ...t, name: "Daily level · " + DAY_NAME, about: "A new track every day, with loop-the-loops and ramps over spikes.",
-      points: pts, song: t.name, daily: true, stunts: spots.map((at, k) => ({ kind: kinds[k], at: at / 600 })) };
+    return { ...t, name: "Daily level · " + DAY_NAME, about: "A new track every day, with loop-the-loops, ramps over spikes, barrel rolls, bumps and boost pads.",
+      points: pts, song: t.name, daily: true, stunts: spots.map((at, k) => ({ kind: kinds[k], at: at / 600 })), boosts: boosts.map((at) => at / 600) };
   }
   return { ...TRACKS[0], name: "Daily level · " + DAY_NAME, daily: true, stunts: [] };
 }

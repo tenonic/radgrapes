@@ -168,6 +168,13 @@ What this game is and where it stands. Read this first in a new session, togethe
 - Dark skid marks stay on the road while drifting or braking hard (the newest 900 pieces).
 - Orange sparks fly and fall when cars bump into each other, scrape the invisible barrier by a stunt, or land after a jump. (The old drift puffs in `src/car.js` are gone.)
 
+## More daily level stunts (`src/stunts.js`, chosen in `makeDaily` in `src/tracks.js`)
+
+- Each daily level now picks its stunts from four kinds, in an order that changes every day: ramp over spikes, loop-the-loop, barrel roll jump and bumps.
+- Barrel roll jump: purple ramps over spikes with a glowing spinning ring in the middle; in the air the car spins once round (rotation.z), finishing just before it lands.
+- Bumps: 5 striped humps (6 m long, 1.1 m high, 3 m apart). The car falls with gravity and the humps throw it up (`userData.vy`), so it hops from hump to hump; skipping them sends you back like the other stunts.
+- Boost pads (`TRACK.boosts`, up to 3 on straight bits away from the stunts): glowing arrows across the road; driving over one gives a 1.5 s turbo (for the AI cars too). Without power-ups, `updateBoosts` wears the turbo off itself.
+
 ## The race (`src/race.js`)
 
 - 3 laps. Cars start just behind the line, so the first time they cross it starts lap 1, and the 4th crossing is the finish.
