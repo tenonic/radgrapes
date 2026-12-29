@@ -1,13 +1,14 @@
 // Ion Overdrive: coins, and the cars you bought with them.
 //  - You earn coins when you finish a race: 50 for 1st place, 30 for 2nd, 20 for 3rd, 10 for 4th,
 //    times 1 on Easy, 1.5 on Medium and 2 on Hard. The daily level gives 20 more.
+//  - Each account (src/accounts.js) has its own coins and cars.
 //  - Spend them in the Car Shop (in the menu, src/garage.js) on new cars. Your coins and cars are saved in the browser.
 // The coin picture is COIN_IMG (src/coinimg.js).
 
-let coins = (() => { try { return Math.max(0, parseInt(localStorage.getItem("ionOverdriveCoins")) || 0); } catch (e) { return 0; } })();
-let ownedCars = (() => { try { const o = JSON.parse(localStorage.getItem("ionOverdriveOwned")); return Array.isArray(o) ? o : []; } catch (e) { return []; } })();
+let coins = (() => { try { return Math.max(0, parseInt(localStorage.getItem(acctKey("ionOverdriveCoins"))) || 0); } catch (e) { return 0; } })();
+let ownedCars = (() => { try { const o = JSON.parse(localStorage.getItem(acctKey("ionOverdriveOwned"))); return Array.isArray(o) ? o : []; } catch (e) { return []; } })();
 function saveCoins() {
-  try { localStorage.setItem("ionOverdriveCoins", String(coins)); localStorage.setItem("ionOverdriveOwned", JSON.stringify(ownedCars)); } catch (e) {}
+  try { localStorage.setItem(acctKey("ionOverdriveCoins"), String(coins)); localStorage.setItem(acctKey("ionOverdriveOwned"), JSON.stringify(ownedCars)); } catch (e) {}
   showCoins();
 }
 function addCoins(n) { coins += n; saveCoins(); }

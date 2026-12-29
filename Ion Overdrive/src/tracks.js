@@ -330,7 +330,7 @@ function showMenu() {
       `<p>Click a track, or press 1 to 9 for the first ones</p>`;
     return;
   }
-  menuEl.innerHTML = "<h2>Ion Overdrive</h2>" +
+  menuEl.innerHTML = (typeof accountButton === "function" ? accountButton() : "") + "<h2>Ion Overdrive</h2>" +
     (typeof garageButton === "function" ? `<div class="top-row">${garageButton()}` +
       `<button class="maker-btn" data-act="trackmaker"><b>Track maker</b><span>Draw a track (K)</span></button></div>` : "") +
     (typeof showShop === "function" ? `<button class="shop-btn" data-act="shop"><b>Car Shop</b><span>Buy new cars with the coins you win (B)</span></button>` : "") +

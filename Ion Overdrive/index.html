@@ -141,6 +141,14 @@
   .price { display: inline-flex; align-items: center; gap: 4px; color: #ffd23a; font-weight: 900; }
   #menu .bars u { color: #6ae8ff; text-decoration: none; text-shadow: 0 0 6px #6ae8ff; }
   #menu .bars.up { letter-spacing: -1px; }
+  #menu .acct-btn { position: absolute; top: 14px; left: 18px; width: auto; padding: 6px 14px; border-color: #6ae8ff; background: rgba(8, 24, 44, 0.95); z-index: 2; }
+  #menu .acct-btn b { font-size: 17px; color: #bff4ff; }
+  #menu .acct-btn span { font-size: 12px; }
+  #menu .acct-form { display: flex; flex-direction: column; gap: 10px; width: 340px; }
+  #menu .acct-form label { display: flex; justify-content: space-between; align-items: center; font-size: 18px; font-weight: 700; }
+  #menu .acct-form input { letter-spacing: normal; text-transform: none; text-align: left; width: 210px; font: inherit; font-size: 18px; padding: 6px 10px; border-radius: 8px; border: 2px solid #3a6a9a; background: #0c1426; color: #fff; }
+  #menu .acct-msg { color: #ff8a8a; min-height: 20px; margin: 2px 0; }
+  #menu .acct-note { max-width: 420px; font-size: 13px; color: #aab; text-align: center; }
 </style>
 </head>
 <body>
@@ -160,6 +168,7 @@
   <script src="lib/three.min.js"></script>
   <script src="lib/peerjs.min.js"></script>
   <script src="src/tracks.js"></script>
+  <script src="src/accounts.js"></script>
   <script src="src/coinimg.js"></script>
   <script src="src/coins.js"></script>
   <script src="src/garage.js"></script>

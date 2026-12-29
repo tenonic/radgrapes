@@ -279,7 +279,7 @@ if (menuEl) {
   window.addEventListener("keydown", (e) => {
     if (!menuOpen || hosting || inTrackMaker || e.target.tagName === "INPUT") return;
     if (e.code === "KeyG" && !inGarage) showGarage();
-    else if (e.code === "KeyB" && screen !== "shop" && screen !== "maker" && !levelsOpen && !(typeof cupsOpen !== "undefined" && cupsOpen)) showShop();
+    else if (e.code === "KeyB" && screen !== "shop" && screen !== "maker" && screen !== "account" && !levelsOpen && !(typeof cupsOpen !== "undefined" && cupsOpen)) showShop();
     else if (e.key === "Escape" && screen === "shop") closeGarage();
     else if (e.code === "KeyE" && screen === "garage") { myCar = "custom"; screen = "maker"; changed(); }
     else if (e.key === "Escape" && screen === "maker") showGarage();
