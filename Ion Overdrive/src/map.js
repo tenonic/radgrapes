@@ -51,9 +51,13 @@ const N = 600;                                            // how many pieces the
 const along = curve.getSpacedPoints(N);
 
 // A flat ribbon along the track from `in` to `out` (distances from the middle line; + is to the left).
-function ribbon(inner, outer, y, material, stripes) {
-  const pos = [], col = [], idx = [];
+// With `tile` (meters), it also gets texture coordinates: across from 0 to 1, along the road 1 per `tile` meters.
+const alongDist = [0];                                    // (how far along the road each piece is, in meters)
+for (let i = 1; i <= N; i++) alongDist.push(alongDist[i - 1] + along[i % N].distanceTo(along[i - 1]));
+function ribbon(inner, outer, y, material, stripes, tile) {
+  const pos = [], col = [], idx = [], uv = [];
   for (let i = 0; i <= N; i++) {
+    if (tile) uv.push(0, alongDist[i] / tile, 1, alongDist[i] / tile);
     const p = along[i % N], t = curve.getTangentAt((i % N) / N), left = new THREE.Vector3(-t.z, 0, t.x);
     for (const d of [inner, outer]) pos.push(p.x + left.x * d, y, p.z + left.z * d);
     if (stripes) {                                        // curbs: red and white blocks
@@ -66,6 +70,7 @@ function ribbon(inner, outer, y, material, stripes) {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   if (stripes) g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  if (tile) g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
   const m = new THREE.Mesh(g, material);
@@ -73,7 +78,34 @@ function ribbon(inner, outer, y, material, stripes) {
   scene.add(m);
   return m;
 }
-const road = ribbon(TRACK_W / 2, -TRACK_W / 2, 0.05, new THREE.MeshStandardMaterial({ color: TRACK.night ? 0x262a38 : 0x3a3d42, roughness: 0.9, side: THREE.DoubleSide }));
+// The asphalt: a picture of one 14 m square of road, repeated along it. Little light and dark specks, a few cracks
+// and patches, darker tire tracks where the cars drive, and white lines along both edges.
+const asphalt = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const x = c.getContext("2d");
+  let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  x.fillStyle = "#9a9a9a"; x.fillRect(0, 0, 256, 256);
+  for (let k = 0; k < 9000; k++) { const v = Math.floor(120 + rnd() * 70); x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(rnd() * 256, rnd() * 256, 1.5, 1.5); }
+  for (let k = 0; k < 5; k++) {                           // (darker patches where the road was fixed)
+    x.fillStyle = "rgba(60,60,60,0.25)"; x.fillRect(30 + rnd() * 180, rnd() * 230, 18 + rnd() * 30, 12 + rnd() * 26);
+  }
+  x.strokeStyle = "rgba(40,40,40,0.55)"; x.lineWidth = 1.2;  // (thin cracks)
+  for (let k = 0; k < 7; k++) {
+    let px = 30 + rnd() * 196, py = rnd() * 256; x.beginPath(); x.moveTo(px, py);
+    for (let j = 0; j < 6; j++) { px += (rnd() - 0.5) * 18; py += 4 + rnd() * 8; x.lineTo(px, py); }
+    x.stroke();
+  }
+  for (const lane of [0.5 - 3.2 / TRACK_W, 0.5 + 3.2 / TRACK_W]) for (const w of [-0.9, 0.9]) {   // (tire tracks)
+    const g = x.createLinearGradient((lane + (w - 0.5) / TRACK_W) * 256, 0, (lane + (w + 0.5) / TRACK_W) * 256, 0);
+    g.addColorStop(0, "rgba(50,50,50,0)"); g.addColorStop(0.5, "rgba(50,50,50,0.22)"); g.addColorStop(1, "rgba(50,50,50,0)");
+    x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+  }
+  x.fillStyle = "#f2f2f2";                                // (white lines along both edges)
+  x.fillRect(256 * 0.025, 0, 256 * 0.022, 256); x.fillRect(256 * (1 - 0.047), 0, 256 * 0.022, 256);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  return t;
+})();
+const road = ribbon(TRACK_W / 2, -TRACK_W / 2, 0.05, new THREE.MeshStandardMaterial({ color: TRACK.night ? 0x4a5068 : 0x6a6e76, map: asphalt, roughness: 0.9, side: THREE.DoubleSide }), false, TRACK_W);
 const curbMat = TRACK.night                               // (at night the curbs glow)
   ? new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })
   : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide });
