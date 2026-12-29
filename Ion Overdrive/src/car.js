@@ -172,32 +172,7 @@ let moveDir = heading;                                         // the way the ca
 let drifting = false, driftTime = 0;
 const driftEl = document.getElementById("drift");
 
-// Tire smoke: little gray puffs behind the rear wheels while drifting.
-const puffs = [], puffGeo = new THREE.SphereGeometry(0.5, 8, 6);
-for (let i = 0; i < 40; i++) {
-  const m = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ color: 0xdddddd, transparent: true, opacity: 0, depthWrite: false }));
-  m.visible = false; scene.add(m); puffs.push({ m, age: 9 });
-}
-let nextPuff = 0, puffTimer = 0;
-function updateSmoke(dt) {
-  puffTimer -= dt;
-  if (drifting && puffTimer <= 0) {
-    puffTimer = 0.04;
-    for (const side of [-1, 1]) {                          // one puff behind each rear wheel
-      const p = puffs[nextPuff = (nextPuff + 1) % puffs.length];
-      const fx = Math.sin(heading), fz = Math.cos(heading);
-      p.m.position.set(car.position.x - fx * 1.6 + fz * side * 1, 0.4, car.position.z - fz * 1.6 - fx * side * 1);
-      p.age = 0; p.m.visible = true;
-    }
-  }
-  for (const p of puffs) {
-    if (p.age > 0.8) { p.m.visible = false; continue; }
-    p.age += dt;
-    p.m.scale.setScalar(1 + p.age * 2);
-    p.m.position.y += dt * 0.8;
-    p.m.material.opacity = 0.4 * (1 - p.age / 0.8);
-  }
-}
+// (Tire smoke, dust, skid marks and sparks are in src/effects.js.)
 
 // Is the car on the road (or the curbs)? Find the closest point of the track's middle line.
 function onRoad(x, z) {
@@ -253,7 +228,6 @@ function updateCar(dt) {
   car.rotation.z = drifting ? -steer * 0.06 : 0;                                    // leans a little in a drift
 
   animateWheels(player, speed, steer, dt);
-  updateSmoke(dt);
   if (driftEl) {
     driftEl.textContent = drifting ? "DRIFT " + "|".repeat(Math.min(10, Math.floor(driftTime * 4))) : "";
   }

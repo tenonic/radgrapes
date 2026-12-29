@@ -377,6 +377,7 @@ function frame(now) {
   updateMinimap();                                        // (the map in the corner, in src/minimap.js)
   updateScenery(dt);                                      // (clouds drifting, in src/scenery.js)
   updateCrowd(dt);                                        // (the fans in the grandstand, in src/crowd.js)
+  updateEffects(dt);                                      // (tire smoke, dust, skid marks and sparks, in src/effects.js)
   updateWeather(dt);                                      // (rain or snow falling around the camera, in src/weather.js)
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
