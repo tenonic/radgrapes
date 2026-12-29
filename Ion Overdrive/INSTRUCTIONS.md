@@ -36,3 +36,4 @@ Instructions for the game, recorded in the order they were given.
 - Daily levels: you must not be able to skip a stunt from anywhere, including the grass.
 - Daily levels: remove the yellow walls and use an invisible barrier, 120 cars high, instead.
 - Daily levels: remove the big pole near the loop-the-loop.
+- Start adding more detail (first the cars, then the scenery and the road).

@@ -139,6 +139,12 @@ What this game is and where it stands. Read this first in a new session, togethe
 - The AI cars do the stunts too. Cars in the air or in a loop don't bump. The camera rises with the car.
 - Checked: the AI cars finish the daily level (0 off-road frames, no restarts); your car flies over the spikes, goes round the loop and lands; too slow restarts for both.
 
+## More detail: the cars (`makeCar` in `src/car.js`)
+
+- The user asked for more detail; the cars came first. The body is now a side shape pushed out across the car (a sloping nose, a flat top, a slanted tail) with rounded edges, instead of a box.
+- The cabin has a sloped windshield and back window (dark glass) and a roof in the car's color. Side mirrors, a dark underside and side skirts, a grille, glowing headlights and red taillights, and two chrome exhaust pipes.
+- Wheels have a rim and five spokes (gray, chrome or glowing), which you can see turn. Racing stripes sit on the flat top and the roof. All sizes from the car maker still work.
+
 ## The race (`src/race.js`)
 
 - 3 laps. Cars start just behind the line, so the first time they cross it starts lap 1, and the 4th crossing is the finish.

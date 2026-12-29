@@ -7,7 +7,8 @@
 //  - Your car's shape, color and how it drives come from the garage (src/garage.js).
 // Uses the track from src/map.js (scene, camera, along, N, TRACK_W, sp, st, sl).
 
-// ---- Making a car: a body, a cabin, a spoiler and four wheels (the AI racers use this too) ----
+// ---- Making a car: a shaped body, a glass cabin with a roof, lights, mirrors, exhausts, a spoiler and four wheels
+//      with rims and spokes (the AI racers use this too) ----
 const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.35, 16);
 wheelGeo.rotateZ(Math.PI / 2);                            // (the wheel's axle points sideways)
 const tire = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
@@ -23,6 +24,13 @@ const LOOKS = {
 const STRIPES = { white: 0xf4f4f4, black: 0x16181c, gold: 0xffc23a };
 const chrome = new THREE.MeshStandardMaterial({ color: 0xd8dde4, metalness: 0.9, roughness: 0.2 });
 const hubGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.38, 14); hubGeo.rotateZ(Math.PI / 2);
+const rimGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.4, 10); rimGeo.rotateZ(Math.PI / 2);     // (the middle of the wheel)
+const spokeGeo = new THREE.BoxGeometry(0.37, 0.07, 0.27); spokeGeo.translate(0, 0, 0.13);     // (from the middle out to the tire)
+const rimDark = new THREE.MeshStandardMaterial({ color: 0x5a5e66, metalness: 0.6, roughness: 0.4 });
+const trim = new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.8 });                // (dark plastic parts)
+const headLight = new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xfff2c0, emissiveIntensity: 0.9 });
+const tailLight = new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xff1a1a, emissiveIntensity: 0.8 });
+const pipeGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.3, 10); pipeGeo.rotateX(Math.PI / 2);
 function makeCar(color, look = "basic") {
   const L = typeof look === "string" ? LOOKS[look] || LOOKS.basic : look, base = BODIES[L.body] || BODIES.classic;
   const size = (k, d) => (L[k] >= SIZES[k][0] && L[k] <= SIZES[k][1] ? L[k] : d);
@@ -34,14 +42,38 @@ function makeCar(color, look = "basic") {
     m.position.set(x, y, z); m.castShadow = true; group.add(m);
   };
   const bottom = r * 0.83, top = bottom + hgt, back = -len / 2 + 0.3;   // (the body sits on the wheels)
-  box(wid, hgt, len, 0, bottom + hgt / 2, 0);              // the body
+  // The body: a side shape (a sloping nose, a flat top, a slanted tail) pushed out across the car's width,
+  // with rounded edges.
+  const side = (pts, width, mat, y) => {
+    const sh = new THREE.Shape(pts.map(([z, yy]) => new THREE.Vector2(z, yy)));
+    const g = new THREE.ExtrudeGeometry(sh, { depth: width - 0.12, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelSegments: 2, curveSegments: 4 });
+    g.translate(0, 0, -(width - 0.12) / 2); g.rotateY(-Math.PI / 2);
+    const m = new THREE.Mesh(g, mat); m.position.y = y; m.castShadow = true; group.add(m); return m;
+  };
+  const hoodZ = len * 0.15;
+  side([[-len / 2 + 0.06, 0.06], [len / 2 - 0.16, 0.06], [len / 2 - 0.06, hgt * 0.4], [len / 2 - 0.55, hgt - 0.06],
+    [-len / 2 + 0.2, hgt - 0.06], [-len / 2 + 0.06, hgt * 0.55]], wid, paint, bottom);
+  // The cabin: dark glass with a sloped windshield and back window, and a roof in the car's color.
   const cw = wid - 0.4, ch = 0.5 + hgt * 0.1, cl = len * 0.42, cz = -len * 0.07;
-  box(cw, ch, cl, 0, top + ch / 2, cz, glass);             // the cabin (dark glass)
+  side([[cz - cl / 2, 0], [cz + cl / 2 + 0.15, 0], [cz + cl / 2 - 0.4, ch - 0.06], [cz - cl / 2 + 0.3, ch - 0.06]], cw, glass, top - 0.05);
+  box(cw - 0.1, 0.07, cl - 0.75, 0, top + ch - 0.03, cz - 0.08);   // the roof
+  for (const e of [-1, 1]) {                               // side mirrors
+    box(0.22, 0.12, 0.1, e * (cw / 2 + 0.1), top + 0.18, cz + cl / 2 - 0.15);
+  }
+  // A dark underside, side skirts, a grille, headlights, taillights and two exhaust pipes.
+  box(wid - 0.3, 0.16, len - 0.5, 0, bottom - 0.02, 0, trim);
+  for (const e of [-1, 1]) box(0.08, 0.14, len * 0.5, e * (wid / 2 + 0.01), bottom + 0.1, 0, trim);
+  box(wid * 0.34, hgt * 0.2, 0.06, 0, bottom + hgt * 0.22, len / 2 + 0.01, trim);
+  for (const e of [-1, 1]) {
+    box(wid * 0.22, 0.12, 0.08, e * wid * 0.31, bottom + hgt * 0.3, len / 2 + 0.01, headLight);
+    box(wid * 0.24, 0.12, 0.06, e * wid * 0.29, bottom + hgt * 0.4, -len / 2 - 0.02, tailLight);
+    const pipe = new THREE.Mesh(pipeGeo, chrome); pipe.position.set(e * wid * 0.22, bottom + 0.06, -len / 2 + 0.02); group.add(pipe);
+  }
   if (base.splitter) box(wid - 0.3, 0.25, 0.9, 0, bottom + 0.1, len / 2 + 0.3);   // a pointy front
   if (STRIPES[L.stripe]) {                                 // a racing stripe down the middle, over the cabin
     const sm = new THREE.MeshStandardMaterial({ color: STRIPES[L.stripe], roughness: 0.4 });
-    box(0.5, 0.03, len + 0.02, 0, top + 0.015, 0, sm);
-    box(0.5, 0.03, cl + 0.02, 0, top + ch + 0.015, cz, sm);
+    box(0.5, 0.03, len / 2 + hoodZ - 0.25, 0, top + 0.005, (-len / 2 + 0.2 + hoodZ) / 2, sm);   // (on the flat top)
+    box(0.5, 0.03, cl - 0.75, 0, top + ch + 0.02, cz - 0.08, sm);                           // (on the roof)
   }
   if (L.wing === "small") box(wid + 0.1, 0.1, 0.5, 0, top + 0.25, back);
   else if (L.wing === "low") box(wid, 0.08, 0.45, 0, top + 0.08, back - 0.05);
@@ -59,7 +91,10 @@ function makeCar(color, look = "basic") {
     const wheel = new THREE.Mesh(wheelGeo, tire);
     wheel.scale.set(1, r / 0.42, r / 0.42);               // (bigger or smaller wheels; the wheel is made 0.42 m tall)
     wheel.castShadow = true;
-    if (hubMat) wheel.add(new THREE.Mesh(hubGeo, hubMat));
+    wheel.add(new THREE.Mesh(rimGeo, hubMat || rimDark));  // the rim
+    for (let k = 0; k < 5; k++) {                         // five spokes (you can see them turn)
+      const sp = new THREE.Mesh(spokeGeo, hubMat || rimDark); sp.rotation.x = (k / 5) * Math.PI * 2; wheel.add(sp);
+    }
     pivot.add(wheel);
     group.add(pivot);
     wheels.push(wheel);
