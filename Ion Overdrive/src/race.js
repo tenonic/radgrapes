@@ -3,6 +3,7 @@
 //    (driving back over it backwards takes the lap away again, so no cheating).
 //  - Your position: who has gone furthest (laps first, then how far along the track).
 //  - When you finish the 3rd lap you see your place and time. Press R to race again, T for another track.
+//  - You earn coins for finishing (src/coins.js): the result shows how many.
 //  - In a championship race (src/championship.js) the result also shows the cup standings, and Enter starts the next race.
 // Uses the track from src/map.js, your car from src/car.js and the racers from src/racers.js.
 
@@ -49,9 +50,11 @@ function updateRace(dt) {
 
 function showResult() {
   const p = place(you);
+  const won = raceReward(p); addCoins(won);                // (coins for finishing: more for a better place, src/coins.js)
   resultEl.innerHTML = (p === 1 ? "YOU WIN!" : "FINISHED " + ordinal(p).toUpperCase()) +
     "<small>Time " + clock(you.finishTime) + (typeof best !== "undefined" && best ? " &nbsp;·&nbsp; Best lap " + clock(best.time) : "") +
-    (CUP_RACE ? "" : " &nbsp;·&nbsp; " + (ONLINE ? "T: back to the menu" : "R: race again &nbsp;·&nbsp; T: pick another track")) + "</small>";
+    (CUP_RACE ? "" : " &nbsp;·&nbsp; " + (ONLINE ? "T: back to the menu" : "R: race again &nbsp;·&nbsp; T: pick another track")) + "</small>" +
+    `<small class="won">${coinPic(26)} +${won} coins &nbsp;·&nbsp; you have ${coins}</small>`;
   if (CUP_RACE) {                                          // (a cup race: everyone's place, each only once, for the points)
     const order = runners.slice().sort((a, b) => distance(b) - distance(a));
     resultEl.innerHTML += cupFinish(runners.map((r) => 1 + order.indexOf(r)));

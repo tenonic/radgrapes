@@ -262,3 +262,10 @@ What this game is and where it stands. Read this first in a new session, togethe
 - After a change, open the game, explain it briefly, and ask "Should I push it?". Commit and push only when the user says yes.
 - When committing, add only this game's folder (plus `CLAUDE.md` if it changed). Never commit `README.md` or `robot-rampage/index.html`: they have changes the assistant didn't make.
 - Keep games original: similar mechanics are fine, but don't copy a specific existing game.
+
+## Coins and the Car Shop (`src/coins.js`, `src/coinimg.js`, `src/garage.js`)
+
+- Finishing a race gives 50 / 30 / 20 / 10 coins for 1st to 4th, times 1 (Easy), 1.5 (Medium) or 2 (Hard), plus 20 on the daily level. The result shows them, and a counter with Misha's coin picture sits in the top right (the power-up box is just below it). Saved as `ionOverdriveCoins`.
+- The coin picture (`src/coinimg.js`) is Misha's image cut into a 256 px round WebP, kept in the file as a data URL so it works from file://.
+- The Car Shop (menu button, or B in the menu or Garage; `showShop` in `src/garage.js`): 24 cars to buy (`SHOP_CARS`), from Pixel (100) to Blizzard (2000). Click a car to see it spin on the right with its stats, then buy it or drive it. Each has its own look (put into LOOKS in `src/car.js`) and paint; picking one gives you its paint (change it in the Garage). Bolt, Viper, Phantom and Titan have their own driving numbers; the other 20 drive from their stats (`superRide`: like a custom car up to 5, then a little more for each upgrade bar). The last seven cars have upgrade bars above 5 (shown as 10 bars, the extra ones in glowing cyan), up to Blizzard with 10 / 10 / 10 (about 208 km/h). Bought cars are saved as `ionOverdriveOwned`, and the Garage shows only the cars you own.
+- Freestyle City (a big city with a Car Shop) was built and then removed at Misha's ask on 2026-12-29, before it was pushed. A copy (a patch plus `freestyle.js`) is in the project files under `ion-overdrive/freestyle-backup/`.

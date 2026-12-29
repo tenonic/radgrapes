@@ -1,0 +1,27 @@
+// Ion Overdrive: coins, and the cars you bought with them.
+//  - You earn coins when you finish a race: 50 for 1st place, 30 for 2nd, 20 for 3rd, 10 for 4th,
+//    times 1 on Easy, 1.5 on Medium and 2 on Hard. The daily level gives 20 more.
+//  - Spend them in the Car Shop (in the menu, src/garage.js) on new cars. Your coins and cars are saved in the browser.
+// The coin picture is COIN_IMG (src/coinimg.js).
+
+let coins = (() => { try { return Math.max(0, parseInt(localStorage.getItem("ionOverdriveCoins")) || 0); } catch (e) { return 0; } })();
+let ownedCars = (() => { try { const o = JSON.parse(localStorage.getItem("ionOverdriveOwned")); return Array.isArray(o) ? o : []; } catch (e) { return []; } })();
+function saveCoins() {
+  try { localStorage.setItem("ionOverdriveCoins", String(coins)); localStorage.setItem("ionOverdriveOwned", JSON.stringify(ownedCars)); } catch (e) {}
+  showCoins();
+}
+function addCoins(n) { coins += n; saveCoins(); }
+const coinPic = (size) => `<img class="coin" src="${COIN_IMG}" style="width:${size}px;height:${size}px" alt="coins">`;
+
+// The coin counter in the top right corner (during a race and in the menu).
+const coinsEl = document.createElement("div");
+coinsEl.id = "coins";
+document.body.appendChild(coinsEl);
+function showCoins() { coinsEl.innerHTML = coinPic(30) + "<b>" + coins + "</b>"; }
+showCoins();
+
+// Coins for finishing a race in place p (1 to 4).
+function raceReward(p) {
+  const base = [50, 30, 20, 10][p - 1] || 10, times = { easy: 1, medium: 1.5, hard: 2 }[difficulty] || 1;
+  return Math.round(base * times) + (TRACK.daily ? 20 : 0);
+}

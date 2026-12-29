@@ -20,6 +20,7 @@ const LOOKS = {
   gecko:  { body: "wide", wing: "flat", stripe: "none", wheels: "black" },
   slider: { body: "classic", wing: "tall", stripe: "none", wheels: "black" },
 };
+for (const k in CARS) if (CARS[k].look) LOOKS[k] = CARS[k].look;   // (the Car Shop's cars, src/garage.js)
 // (BODIES and SIZES, the body sizes, are in src/garage.js.)
 const STRIPES = { white: 0xf4f4f4, black: 0x16181c, gold: 0xffc23a };
 const chrome = new THREE.MeshStandardMaterial({ color: 0xd8dde4, metalness: 0.9, roughness: 0.2 });
