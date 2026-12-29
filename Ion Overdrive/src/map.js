@@ -144,27 +144,36 @@ scene.add(banner);
   scene.add(stand);
 }
 
-// ---- Trees around the field (not on the track): round trees, cactuses or pines ----
+// ---- Trees around the field (not on the track): round trees, cactuses, pines, palms, rocks or crystals ----
+// Each kind is made of a few parts (a trunk, and leaves or arms). Every tree is turned a different way,
+// and its leaves are a slightly different shade, so the forest doesn't look copied.
 if (TRACK.trees !== "buildings") {
-  let trunkGeo, leafGeo;
-  if (TRACK.trees === "cactus") {                         // a tall green column with two arms
-    trunkGeo = new THREE.CylinderGeometry(0.55, 0.65, 6, 8); trunkGeo.translate(0, 3, 0);
-    leafGeo = new THREE.BoxGeometry(3.2, 0.8, 0.8); leafGeo.translate(0, 3.2, 0);
-  } else if (TRACK.trees === "pine") {                     // a short trunk and a tall dark cone
-    trunkGeo = new THREE.CylinderGeometry(0.35, 0.5, 2.5, 7); trunkGeo.translate(0, 1.25, 0);
-    leafGeo = new THREE.ConeGeometry(2.8, 8, 8); leafGeo.translate(0, 6, 0);
-  } else if (TRACK.trees === "palm") {                     // a tall thin trunk and a flat star of leaves on top
-    trunkGeo = new THREE.CylinderGeometry(0.25, 0.45, 8, 7); trunkGeo.translate(0, 4, 0);
-    leafGeo = new THREE.ConeGeometry(4, 1.6, 6); leafGeo.translate(0, 8.4, 0);
-  } else if (TRACK.trees === "rock") {                     // a big lumpy rock and a smaller one beside it
-    trunkGeo = new THREE.DodecahedronGeometry(1.4, 0); trunkGeo.translate(2.6, 0.7, 1);
-    leafGeo = new THREE.DodecahedronGeometry(3, 0); leafGeo.scale(1, 0.75, 1); leafGeo.translate(0, 1.6, 0);
-  } else if (TRACK.trees === "crystal") {                  // a tall pointy crystal and a short one (they glow)
-    trunkGeo = new THREE.OctahedronGeometry(1.6, 0); trunkGeo.scale(1, 2.2, 1); trunkGeo.translate(2.4, 2.2, 0.8);
-    leafGeo = new THREE.OctahedronGeometry(2.2, 0); leafGeo.scale(1, 3.2, 1); leafGeo.translate(0, 6, 0);
-  } else {                                                // a trunk and a round top
-    trunkGeo = new THREE.CylinderGeometry(0.4, 0.6, 4, 7); trunkGeo.translate(0, 2, 0);
-    leafGeo = new THREE.IcosahedronGeometry(3.4, 1); leafGeo.translate(0, 6.5, 0);
+  const at = (g, x, y, z) => { g.translate(x, y, z); return g; };
+  let trunkParts, leafParts;
+  if (TRACK.trees === "cactus") {                         // a tall column with two arms that bend upward
+    trunkParts = [at(new THREE.CylinderGeometry(0.55, 0.65, 6, 8), 0, 3, 0)];
+    leafParts = [at(new THREE.CylinderGeometry(0.3, 0.3, 1.4, 6).rotateZ(Math.PI / 2), 1.2, 3, 0), at(new THREE.CylinderGeometry(0.32, 0.32, 1.8, 6), 1.85, 3.8, 0),
+      at(new THREE.CylinderGeometry(0.28, 0.28, 1.2, 6).rotateZ(Math.PI / 2), -1.1, 2.3, 0), at(new THREE.CylinderGeometry(0.3, 0.3, 1.5, 6), -1.6, 2.9, 0),
+      at(new THREE.SphereGeometry(0.55, 8, 6), 0, 6, 0)];
+  } else if (TRACK.trees === "pine") {                     // a short trunk and three cones stacked up
+    trunkParts = [at(new THREE.CylinderGeometry(0.35, 0.5, 3, 7), 0, 1.5, 0)];
+    leafParts = [at(new THREE.ConeGeometry(3.1, 4.4, 8), 0, 4.2, 0), at(new THREE.ConeGeometry(2.4, 3.8, 8), 0, 6.4, 0), at(new THREE.ConeGeometry(1.6, 3.2, 8), 0, 8.5, 0)];
+  } else if (TRACK.trees === "palm") {                     // a leaning trunk, drooping leaves and coconuts
+    trunkParts = [at(new THREE.CylinderGeometry(0.22, 0.42, 8, 7).rotateZ(0.12), -0.5, 4, 0), at(new THREE.SphereGeometry(0.35, 6, 5), -0.75, 7.9, 0.3), at(new THREE.SphereGeometry(0.35, 6, 5), -1.25, 7.8, -0.2)];
+    leafParts = [];
+    for (let k = 0; k < 7; k++) {                         // (each leaf is a long thin box that droops down from the top)
+      const g = new THREE.BoxGeometry(0.9, 0.12, 4.2); g.translate(0, 0, 2.1); g.rotateX(0.45); g.rotateY((k / 7) * Math.PI * 2); g.translate(-1, 8.3, 0);
+      leafParts.push(g);
+    }
+  } else if (TRACK.trees === "rock") {                     // a big lumpy rock with two smaller ones beside it
+    trunkParts = [at(new THREE.DodecahedronGeometry(1.4, 0), 2.6, 0.7, 1), at(new THREE.DodecahedronGeometry(0.8, 0), -2.4, 0.4, -1.4)];
+    leafParts = [at(new THREE.DodecahedronGeometry(3, 0).scale(1, 0.75, 1), 0, 1.6, 0)];
+  } else if (TRACK.trees === "crystal") {                  // a tall pointy crystal and two short ones (they glow)
+    trunkParts = [at(new THREE.OctahedronGeometry(1.6, 0).scale(1, 2.2, 1), 2.4, 2.2, 0.8), at(new THREE.OctahedronGeometry(1.1, 0).scale(1, 2, 1).rotateZ(0.4), -2.2, 1.6, -0.6)];
+    leafParts = [at(new THREE.OctahedronGeometry(2.2, 0).scale(1, 3.2, 1), 0, 6, 0)];
+  } else {                                                // a trunk and a bumpy round top made of three balls
+    trunkParts = [at(new THREE.CylinderGeometry(0.4, 0.6, 4.4, 7), 0, 2.2, 0)];
+    leafParts = [at(new THREE.IcosahedronGeometry(3.2, 1), 0, 6.5, 0), at(new THREE.IcosahedronGeometry(2.3, 1), 1.9, 5.6, 0.7), at(new THREE.IcosahedronGeometry(2.2, 1), -1.4, 7.7, -0.9)];
   }
   const spots = [];
   let seed = 7;
@@ -172,15 +181,24 @@ if (TRACK.trees !== "buildings") {
   const nearTrack = (x, z) => { for (let i = 0; i < N; i += 3) if (Math.hypot(along[i].x - x, along[i].z - z) < TRACK_W / 2 + 12) return true; return false; };
   while (spots.length < TRACK.treeCount) {
     const x = (rand() - 0.5) * 900, z = (rand() - 0.5) * 900;
-    if (!nearTrack(x, z) && Math.hypot(x - sp.x, z - sp.z) > 60) spots.push([x, z, 0.7 + rand() * 0.7]);
+    if (!nearTrack(x, z) && Math.hypot(x - sp.x, z - sp.z) > 60) spots.push([x, z, 0.7 + rand() * 0.7, rand() * Math.PI * 2, rand()]);
   }
   const glow = TRACK.trees === "crystal" ? 0.7 : 0;      // (crystals glow in the dark)
-  const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: TRACK.trunk, emissive: TRACK.trunk, emissiveIntensity: glow, flatShading: TRACK.trees === "rock" || !!glow }), spots.length);
-  const leaves = new THREE.InstancedMesh(leafGeo, new THREE.MeshStandardMaterial({ color: TRACK.leaves, roughness: 0.9, emissive: TRACK.leaves, emissiveIntensity: glow, flatShading: TRACK.trees === "rock" || !!glow }), spots.length);
-  const m = new THREE.Matrix4();
-  spots.forEach(([x, z, s], i) => { m.makeScale(s, s, s).setPosition(x, 0, z); trunks.setMatrixAt(i, m); leaves.setMatrixAt(i, m); });
-  trunks.castShadow = leaves.castShadow = true;
-  scene.add(trunks, leaves);
+  const flat = TRACK.trees !== "palm";                    // (flat-shaded faces: a neat low-poly look)
+  const trunkMat = new THREE.MeshStandardMaterial({ color: TRACK.trunk, emissive: TRACK.trunk, emissiveIntensity: glow, flatShading: flat, roughness: 0.9 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, emissive: TRACK.leaves, emissiveIntensity: glow, flatShading: flat });
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), base = new THREE.Color(TRACK.leaves), shade = new THREE.Color();
+  const build = (geo, mat, tint) => {
+    const mesh = new THREE.InstancedMesh(geo, mat, spots.length);
+    spots.forEach(([x, z, s, turn, c], i) => {
+      m.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(up, turn), new THREE.Vector3(s, s * (0.9 + c * 0.25), s));
+      mesh.setMatrixAt(i, m);
+      if (tint) mesh.setColorAt(i, shade.copy(base).offsetHSL((c - 0.5) * 0.05, (c - 0.5) * 0.15, (c - 0.5) * 0.12));
+    });
+    mesh.castShadow = true; scene.add(mesh);
+  };
+  for (const g of trunkParts) build(g, trunkMat, false);
+  for (const g of leafParts) build(g, leafMat, true);
 }
 
 // ---- Neon City: tall buildings with lit windows and glowing roof edges, and street lights along the road ----
@@ -274,6 +292,7 @@ function frame(now) {
   updateBestLap(dt);                                      // (best lap times, in src/bestlap.js)
   updateOnline(dt);                                       // (online races, in src/online.js)
   updateMinimap();                                        // (the map in the corner, in src/minimap.js)
+  updateScenery(dt);                                      // (clouds drifting, in src/scenery.js)
   updateWeather(dt);                                      // (rain or snow falling around the camera, in src/weather.js)
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
