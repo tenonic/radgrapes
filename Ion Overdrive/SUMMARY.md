@@ -151,6 +151,11 @@ What this game is and where it stands. Read this first in a new session, togethe
 - The field has a soft patchy pattern. Mountains stand far away all around (colored partly like the sky, snowy tops on snowy and pine tracks). Clouds drift slowly by day; stars shine at night.
 - Near the road: grass tufts and colorful flowers on green fields, small pebbles everywhere. The cities keep their own look (stars only).
 
+## More detail: the road (`src/map.js` asphalt, corner details in `src/scenery.js`)
+
+- The road has an asphalt picture repeated every 14 m (`ribbon` now takes a `tile` size for texture coordinates): light and dark specks, a few cracks and patched spots, darker tire tracks in the lanes, and white lines along both edges.
+- At every corner (the road turning more than 0.3 radians over 12 pieces, not near the start or a stunt): two dark skid marks through the corner, two yellow chevron signs on the outside pointing the way it turns, and a metal guardrail on posts 14 m outside the road (not in the cities).
+
 ## The race (`src/race.js`)
 
 - 3 laps. Cars start just behind the line, so the first time they cross it starts lap 1, and the 4th crossing is the finish.
