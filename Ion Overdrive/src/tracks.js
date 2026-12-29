@@ -333,9 +333,10 @@ function showMenu() {
   menuEl.innerHTML = "<h2>Ion Overdrive</h2>" +
     (typeof garageButton === "function" ? `<div class="top-row">${garageButton()}` +
       `<button class="maker-btn" data-act="trackmaker"><b>Track maker</b><span>Draw a track (K)</span></button></div>` : "") +
+    (typeof showShop === "function" ? `<button class="shop-btn" data-act="shop"><b>Car Shop</b><span>Buy new cars with the coins you win (B)</span></button>` : "") +
     levelRow() +
     `<button class="levels-btn" data-act="levels"><b>Levels</b><span>${BUILT_IN} tracks, from easy to hard (L)</span></button>` +
-    `<button class="daily-btn" data-n="${DAILY_NUM}"><b>Daily level · ${DAY_NAME}</b><span>Loops and spike jumps, new every day!${bestLapText(DAILY_NUM)}</span></button>` +
+    `<button class="daily-btn" data-n="${DAILY_NUM}"><b>Daily level · ${DAY_NAME}</b><span>Loops, jumps, barrel rolls and bumps, new every day!${bestLapText(DAILY_NUM)}</span></button>` +
     (TRACKS.length > BUILT_IN ? `<button data-n="${MY_TRACK_NUM}"><b>${TRACKS[BUILT_IN].name}</b><span>${TRACKS[BUILT_IN].about}${bestLapText(MY_TRACK_NUM)}</span></button>` : "") +
     `<div class="online-row"><button data-act="host"><b>Host online race</b><span>Get a room code</span></button>` +
     `<button data-act="join"><b>Join online race</b><span>Type a room code</span></button></div>` +

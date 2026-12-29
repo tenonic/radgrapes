@@ -39,3 +39,9 @@ Instructions for the game, recorded in the order they were given.
 - Start adding more detail (first the cars, then the scenery and the road).
 - The yellow chevron signs at the corners must point the way the road turns, as the driver sees it.
 - Add more detail, one at a time: crowds and grandstands by the start line, then sparks and tire smoke, then new stunts for the daily levels.
+- Add "freestyle mode": you are in a city and can buy new cars with coins you earn when you win. Use Misha's coin image for the coins.
+- City coins are worth 7 each. The power-up box must not cover the coin counter.
+- Freestyle City: make it daytime and 120 times bigger.
+- Remove Freestyle mode (the city and its Car Shop), but keep the coins you earn in races. A copy of the removed work is kept outside the game in case it is wanted back.
+- Put the Car Shop in the menu, and add 20 more different cars to buy.
+- Some of the last cars in the Car Shop get extra upgrade bars (above 5). The final car has 10/10 speed, 10/10 grip and 10/10 drift.

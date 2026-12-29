@@ -84,7 +84,7 @@
   #menu .level-row label { font-weight: 700; color: #ffd27a; margin-right: 4px; }
   #menu .level-row small { opacity: 0.7; }
   #menu .level-row .sep { margin-left: 12px; }
-  #item { position: absolute; top: 18px; right: 24px; pointer-events: none; padding: 8px 14px; border-radius: 12px; font-size: 20px; font-weight: 900; color: #fff; background: rgba(10, 20, 40, 0.6); border: 2px solid #ffd23a; text-shadow: 0 2px 4px #000; }
+  #item { position: absolute; top: 62px; right: 18px; pointer-events: none; padding: 8px 14px; border-radius: 12px; font-size: 20px; font-weight: 900; color: #fff; background: rgba(10, 20, 40, 0.6); border: 2px solid #ffd23a; text-shadow: 0 2px 4px #000; }
   #item:empty { display: none; }
   #item small { display: block; font-size: 13px; font-weight: 600; opacity: 0.8; }
   #menu .top-row { display: flex; gap: 14px; }
@@ -118,6 +118,29 @@
   #online b { font-size: 30px; color: #ff9be9; letter-spacing: 3px; }
   #minimap { position: absolute; left: 18px; bottom: 44px; width: 200px; height: 200px; pointer-events: none; border-radius: 14px; background: rgba(5, 12, 25, 0.45); border: 2px solid rgba(106, 232, 255, 0.6); }
   #help { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; pointer-events: none; color: #fff; opacity: 0.8; text-shadow: 0 1px 3px #000; }
+  #coins { position: absolute; top: 14px; right: 18px; display: flex; align-items: center; gap: 8px; z-index: 30; font-size: 26px; font-weight: 900; color: #ffd23a; text-shadow: 0 2px 4px #000, 0 0 12px #ff9a1a; pointer-events: none; }
+  #coins img.coin { filter: drop-shadow(0 2px 4px #0008); }
+  img.coin { vertical-align: middle; }
+  #menu .shop-btn { border-color: #ffd23a; text-align: center; background: rgba(36, 28, 4, 0.85); }
+  #menu .shop-btn b { color: #ffd23a; }
+  #menu .car-grid { max-height: 46vh; overflow-y: auto; padding: 4px; }
+  #menu .shop-grid { display: grid; grid-template-columns: repeat(4, 150px); gap: 7px; max-height: 50vh; overflow-y: auto; padding: 4px; }
+  #menu .shop-grid button { width: 150px; padding: 5px 9px; text-align: left; }
+  #menu .shop-grid button b { font-size: 16px; }
+  #menu .shop-grid button span { font-size: 13px; }
+  #menu .shop-grid button.on { border-color: #fff; background: rgba(30, 90, 150, 0.95); box-shadow: 0 0 16px #6ae8ff; }
+  #menu .shop-grid button.owned b { color: #8af5b0; }
+  #menu .shop-grid .dot { width: 11px; height: 11px; margin-right: 6px; border-width: 1px; vertical-align: 0; }
+  #menu .shop-info { width: 620px; font-size: 15px; color: #dde; }
+  #menu .shop-info b { font-size: 20px; color: #fff; }
+  #menu .shop-info .bars { display: block; margin-top: 4px; }
+  #menu .btn-row button.buy { border-color: #ffd23a; }
+  #menu .btn-row button.buy b { color: #ffd23a; }
+  #menu .btn-row button:disabled { opacity: 0.55; cursor: default; }
+  #menu p.have { margin: 0 0 4px; }
+  .price { display: inline-flex; align-items: center; gap: 4px; color: #ffd23a; font-weight: 900; }
+  #menu .bars u { color: #6ae8ff; text-decoration: none; text-shadow: 0 0 6px #6ae8ff; }
+  #menu .bars.up { letter-spacing: -1px; }
 </style>
 </head>
 <body>
@@ -137,6 +160,8 @@
   <script src="lib/three.min.js"></script>
   <script src="lib/peerjs.min.js"></script>
   <script src="src/tracks.js"></script>
+  <script src="src/coinimg.js"></script>
+  <script src="src/coins.js"></script>
   <script src="src/garage.js"></script>
   <script src="src/trackmaker.js"></script>
   <script src="src/championship.js"></script>
