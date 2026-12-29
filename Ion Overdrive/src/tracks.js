@@ -181,8 +181,57 @@ const myTrack = readTrack(localStorage, "ionOverdriveMyTrack");
 if (sharedTrack) TRACKS.push({ ...trackFromData(sharedTrack, "Friend's track", "Your friend made this one."), shared: true });
 else if (myTrack) TRACKS.push(trackFromData(myTrack, "Your track", "Made in the track maker."));
 
-const TRACK_NUM = Math.max(1, Math.min(TRACKS.length, parseInt(params.get("track")) || 1));
-const TRACK = TRACKS[TRACK_NUM - 1];
+// ---- The daily level (src/stunts.js has its stunts): a new track every day, the same for everyone. ----
+// It is made from the date: its shape, its look, and where its loop-the-loops and ramps over spikes go.
+// It is always track number 50 (?track=50), so "race again" and the menu work like any other track.
+const DAILY_NUM = 50;
+const today = new Date(), DAY_KEY = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
+const DAY_NAME = today.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+function makeDaily(day) {
+  let seed = day % 2147483646 + 1;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let tries = 0; tries < 400; tries++) {
+    // A loop of 7 to 10 points around the middle, wobbly but never crossing itself.
+    const n = 7 + Math.floor(rand() * 4), R = 170 + rand() * 90, wob = 0.15 + rand() * 0.3, sx = 0.75 + rand() * 0.5, rot = rand() * Math.PI;
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + (rand() - 0.5) * 0.3, r = R * (1 - wob / 2 + rand() * wob);
+      const x = Math.cos(a) * r * sx, z = Math.sin(a) * r / sx;
+      pts.push([Math.round(x * Math.cos(rot) - z * Math.sin(rot)), Math.round(x * Math.sin(rot) + z * Math.cos(rot))]);
+    }
+    if (pts.some(([x, z]) => Math.abs(x) > 290 || Math.abs(z) > 290)) continue;
+    const curve = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, "centripetal");
+    const len = curve.getLength(); if (len < 1200 || len > 2200) continue;
+    const road = curve.getSpacedPoints(600);
+    let ok = true;                                         // (no two parts of the road closer than 60 m)
+    for (let i = 0; i < 600 && ok; i += 4) for (let j = i + 60; j < 600; j += 4) {
+      if (600 - (j - i) >= 60 && road[i].distanceTo(road[j]) < 60) { ok = false; break; }
+    }
+    if (!ok) continue;
+    // Stunts go on the straightest parts: the road may bend at most 0.15 radians over 70 m (28 pieces).
+    const tan = (i) => curve.getTangentAt(((i % 600) + 600) % 600 / 600);
+    const straight = (i) => { const a = tan(i - 10), b = tan(i + 28); return Math.acos(Math.min(1, a.x * b.x + a.z * b.z)) < 0.15; };
+    const busy = [0, 150, 300, 450];                        // (keep away from the start and the power-up boxes)
+    const spots = [];
+    for (let i = 40; i < 560 && spots.length < 4; i += 2) {
+      if (!straight(i) || busy.some((b) => Math.abs(b - i) < 36 || Math.abs(b + 600 - i) < 36)) continue;
+      if (spots.some((o) => Math.abs(o - i) < 90)) continue;
+      spots.push(i);
+    }
+    if (spots.length < 2) continue;
+    const kinds = spots.map((_, k) => (k + day) % 2 ? "loop" : "jump");
+    let look = Math.floor(rand() * 18); if (look >= 16) look++;   // (the look of one of the levels, but not the Moon: 17)
+    const t = TRACKS[look];
+    return { ...t, name: "Daily level · " + DAY_NAME, about: "A new track every day, with loop-the-loops and ramps over spikes.",
+      points: pts, song: t.name, daily: true, stunts: spots.map((at, k) => ({ kind: kinds[k], at: at / 600 })) };
+  }
+  return { ...TRACKS[0], name: "Daily level · " + DAY_NAME, daily: true, stunts: [] };
+}
+const DAILY = makeDaily(DAY_KEY);
+
+const askedNum = parseInt(params.get("track")) || 1;
+const TRACK_NUM = askedNum === DAILY_NUM ? DAILY_NUM : Math.max(1, Math.min(TRACKS.length, askedNum));
+const TRACK = TRACK_NUM === DAILY_NUM ? DAILY : TRACKS[TRACK_NUM - 1];
 let menuOpen = !params.has("go");                         // (right after picking a track or "race again" the menu is skipped)
 // Online races (src/online.js): "host" makes a room, "join" joins one by its room code.
 const ONLINE = menuOpen ? null : params.get("online");
@@ -192,7 +241,7 @@ let onlineWaiting = !!ONLINE;                              // (online, the count
 if (params.has("go")) history.replaceState(null, "", "?track=" + TRACK_NUM);
 
 // Your best lap on each track, saved in the browser (src/bestlap.js saves it).
-const bestKey = (n) => "ionOverdriveBest" + n;
+const bestKey = (n) => n === DAILY_NUM ? "ionOverdriveDaily" + DAY_KEY : "ionOverdriveBest" + n;   // (the daily best lap is for today only)
 function loadBest(n) {
   try { const b = JSON.parse(localStorage.getItem(bestKey(n))); return b && b.time > 0 ? b : null; } catch (e) { return null; }
 }
@@ -275,6 +324,7 @@ function showMenu() {
       `<button class="maker-btn" data-act="trackmaker"><b>Track maker</b><span>Draw a track (K)</span></button></div>` : "") +
     levelRow() +
     `<button class="levels-btn" data-act="levels"><b>Levels</b><span>${BUILT_IN} tracks, from easy to hard (L)</span></button>` +
+    `<button class="daily-btn" data-n="${DAILY_NUM}"><b>Daily level · ${DAY_NAME}</b><span>Loops and spike jumps, new every day!${bestLapText(DAILY_NUM)}</span></button>` +
     (TRACKS.length > BUILT_IN ? `<button data-n="${MY_TRACK_NUM}"><b>${TRACKS[BUILT_IN].name}</b><span>${TRACKS[BUILT_IN].about}${bestLapText(MY_TRACK_NUM)}</span></button>` : "") +
     `<div class="online-row"><button data-act="host"><b>Host online race</b><span>Get a room code</span></button>` +
     `<button data-act="join"><b>Join online race</b><span>Type a room code</span></button></div>` +

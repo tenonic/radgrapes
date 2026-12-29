@@ -127,6 +127,18 @@ What this game is and where it stands. Read this first in a new session, togethe
 - Driving (`WX`): rain turns 0.9x and grips back slower (follow 0.4x), top speed 0.97x; snow turns 0.84x, follow 0.28x, top speed 0.93x. AI cars use the same turn and speed factors and brake more for corners (1.15x rain, 1.3x snow). The HUD shows the weather under the song.
 - Checked: AI cars stay on the road (0 off-road frames) on Hard in rain and snow, including Snow Peak, Desert Canyon, Neon City, Crystal Caverns and Thunder Peak.
 
+## Daily level (`makeDaily` in `src/tracks.js`, stunts in `src/stunts.js`)
+
+- The user asked for daily levels with cool things like loop-the-loops and ramps over spikes. A "Daily level · <date>" button in the menu. It is always track 50 (`DAILY_NUM`), so R and T work as usual. Its best lap is saved for that day only (`ionOverdriveDaily<YYYYMMDD>`).
+- The track is made from the date (same for everyone): a wobbly loop of 7-10 points, 1200-2200 m, never closer than 60 m to itself, with the look and song of one of the levels (not Moon Base).
+- 2 to 4 stunts go on the straightest parts (bend under 0.15 rad over 70 m), away from the start and the power-up boxes, alternating loops and jumps.
+- Ramp over spikes: a 10 m orange ramp up (2.4 m high), a 22 m pit of spikes, a ramp down. At least 18 m/s (65 km/h) at the top of the ramp flies over (about 4 m higher); slower, or from the side, falls in: "Ouch! Spikes!" and you restart 55 m before it, standing still.
+- Loop-the-loop: a real road loop (9 m radius, 6.5 m wide, pink edges) that shifts one lane as it goes round, so you come out beside where you went in. The whole road goes into it. Enter at 21 m/s (75 km/h) or more and you go all the way round (the camera watches from the side). Slower: you slide back after a fifth of the way: "Too slow for the loop!" and restart before it.
+- An invisible barrier (as high as 120 cars) on both sides of the road from 100 m before every stunt to just after it, following the road edge, so nobody can drive around (the user asked for it instead of yellow walls); touching it keeps you on the road and slows you a little (`barrier`).
+- No skipping at all: every stunt is also a checkpoint. A car that gets past one without doing it (on the grass, say) is sent back before it: "No skipping the loop!" / "No skipping the spikes!" (`checkSkips`: each car's track piece, and the stunts done since it last came up to them).
+- The AI cars do the stunts too. Cars in the air or in a loop don't bump. The camera rises with the car.
+- Checked: the AI cars finish the daily level (0 off-road frames, no restarts); your car flies over the spikes, goes round the loop and lands; too slow restarts for both.
+
 ## The race (`src/race.js`)
 
 - 3 laps. Cars start just behind the line, so the first time they cross it starts lap 1, and the 4th crossing is the finish.

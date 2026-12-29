@@ -237,10 +237,10 @@ function updateCar(dt) {
   }
   // The camera: behind and above the car, catching up smoothly.
   const fx = Math.sin(moveDir), fz = Math.cos(moveDir);    // (follows the way the car moves, so you see it slide)
-  camTarget.set(car.position.x - fx * 11, 4.5, car.position.z - fz * 11);
+  camTarget.set(car.position.x - fx * 11, 4.5 + car.position.y * 0.7, car.position.z - fz * 11);   // (higher when you're in the air or in a loop)
   if (!camReady) { camera.position.copy(camTarget); camReady = true; }
   camera.position.lerp(camTarget, 1 - Math.exp(-dt * 8));
-  lookAt.set(car.position.x + fx * 4, 1.2, car.position.z + fz * 4);
+  lookAt.set(car.position.x + fx * 4, 1.2 + car.position.y, car.position.z + fz * 4);
   camera.lookAt(lookAt);
 
   if (speedEl) speedEl.textContent = Math.round(Math.abs(speed) * 3.6) + " km/h";

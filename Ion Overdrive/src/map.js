@@ -268,6 +268,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   updateCar(dt);                                          // (moves your car and the camera, in src/car.js)
   updateRacers(dt);                                       // (moves the AI racers, in src/racers.js)
+  updateStunts(dt);                                       // (loop-the-loops and ramps over spikes on the daily level, in src/stunts.js)
   updatePowerups(dt);                                     // (item boxes, turbo, shield and oil, in src/powerups.js)
   updateRace(dt);                                         // (laps, positions and the finish, in src/race.js)
   updateBestLap(dt);                                      // (best lap times, in src/bestlap.js)
