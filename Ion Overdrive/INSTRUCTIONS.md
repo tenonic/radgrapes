@@ -31,3 +31,8 @@ Instructions for the game, recorded in the order they were given.
 - Add all of these, one at a time: a track maker (draw your own track, pick a look, race it in your car), difficulty levels, power-ups, a championship, and weather.
 - Add 15 more main levels. They should all be stored in a button named "Levels".
 - Make every level have a different song.
+- Add daily levels, with cool things like loop-the-loops and ramps over spikes.
+- Daily levels: make the loop-the-loop a real loop you can drive into, and make the loops and spike ramps impossible to drive around.
+- Daily levels: you must not be able to skip a stunt from anywhere, including the grass.
+- Daily levels: remove the yellow walls and use an invisible barrier, 120 cars high, instead.
+- Daily levels: remove the big pole near the loop-the-loop.

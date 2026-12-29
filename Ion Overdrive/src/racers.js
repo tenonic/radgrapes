@@ -83,7 +83,7 @@ function bumpCars() {
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
     const a = all[i], b = all[j];
     const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz);
-    if (d >= CAR_GAP || d < 0.001) continue;
+    if (d >= CAR_GAP || d < 0.001 || a.pos.y > 0.5 || b.pos.y > 0.5) continue;   // (not while one is in the air or in a loop)
     const push = (CAR_GAP - d) / 2, nx = dx / d, nz = dz / d;
     a.pos.x -= nx * push; a.pos.z -= nz * push;
     b.pos.x += nx * push; b.pos.z += nz * push;
