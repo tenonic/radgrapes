@@ -145,6 +145,12 @@ What this game is and where it stands. Read this first in a new session, togethe
 - The cabin has a sloped windshield and back window (dark glass) and a roof in the car's color. Side mirrors, a dark underside and side skirts, a grille, glowing headlights and red taillights, and two chrome exhaust pipes.
 - Wheels have a rim and five spokes (gray, chrome or glowing), which you can see turn. Racing stripes sit on the flat top and the roof. All sizes from the car maker still work.
 
+## More detail: the scenery (`src/map.js` trees, `src/scenery.js`)
+
+- Trees are made of several parts: round trees have a bumpy top of three balls, pines three stacked cones, cactuses arms that bend up, palms a leaning trunk with drooping leaves and coconuts, rocks and crystals extra small pieces. Each tree is turned a different way and its leaves are a slightly different shade (flat-shaded, low-poly look).
+- The field has a soft patchy pattern. Mountains stand far away all around (colored partly like the sky, snowy tops on snowy and pine tracks). Clouds drift slowly by day; stars shine at night.
+- Near the road: grass tufts and colorful flowers on green fields, small pebbles everywhere. The cities keep their own look (stars only).
+
 ## The race (`src/race.js`)
 
 - 3 laps. Cars start just behind the line, so the first time they cross it starts lap 1, and the 4th crossing is the finish.
