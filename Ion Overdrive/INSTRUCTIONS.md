@@ -45,3 +45,4 @@ Instructions for the game, recorded in the order they were given.
 - Remove Freestyle mode (the city and its Car Shop), but keep the coins you earn in races. A copy of the removed work is kept outside the game in case it is wanted back.
 - Put the Car Shop in the menu, and add 20 more different cars to buy.
 - Some of the last cars in the Car Shop get extra upgrade bars (above 5). The final car has 10/10 speed, 10/10 grip and 10/10 drift.
+- Add a sign-in area: make an account with a name and password, or log in with them. In online races, each player's name floats above their car.

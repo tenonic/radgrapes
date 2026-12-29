@@ -2,6 +2,7 @@
 //  - One player presses "Host online race" and picks a track. They get a 4-letter room code.
 //  - The other presses "Join online race" and types the code. Their game loads the host's track.
 //  - When both are there, the countdown starts for both. Each player sees the car and color the other picked in the garage.
+//  - Each player's name (from their account, src/accounts.js, or "Player") floats above their car.
 //  - The computers talk straight to each other (WebRTC, using the PeerJS library in lib/peerjs.min.js).
 //    PeerJS's free public server only helps them find each other; the game itself needs no server of its own.
 //  - The host's computer drives the AI racers and sends where they are.
@@ -52,12 +53,37 @@ if (ONLINE) {
     c.on("close", () => { if (c === conn) friendLeft(); });   // (an old connection closing late doesn't count)
   }
 
-  const lookMsg = () => ({ look: myLook(), color: myColor });
+  // ---- Names floating above the cars: yours (from your account, src/accounts.js) and your friend's ----
+  function nameTag(text, color) {
+    const cv = document.createElement("canvas"); cv.width = 256; cv.height = 64;
+    const g = cv.getContext("2d");
+    g.font = "bold 34px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    const w = Math.min(248, g.measureText(text).width + 28);
+    g.fillStyle = "rgba(10, 16, 32, 0.72)"; g.beginPath(); if (g.roundRect) g.roundRect(128 - w / 2, 8, w, 48, 22); else g.rect(128 - w / 2, 8, w, 48); g.fill();
+    g.fillStyle = color; g.fillText(text, 128, 33);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, transparent: true }));
+    sp.scale.set(4, 1, 1); sp.position.y = 3.2; sp.renderOrder = 10;
+    sp.userData.keep = true;                               // (stays when the car changes, see restyleCar in src/car.js)
+    return sp;
+  }
+  const myName = userName || "Player";
+  let friendTag = null;
+  car.add(nameTag(myName, "#9ff0ff"));
+  function friendName(m) {
+    const n = cleanName(m.name) || "Friend";
+    fr.name = n;
+    if (friendTag) fc.group.remove(friendTag);
+    friendTag = nameTag(n, "#ffb0ee"); fc.group.add(friendTag);
+  }
+  friendName({});
+
+  const lookMsg = () => ({ look: myLook(), color: myColor, name: myName });   // (your name goes along, never your password)
   function friendLook(m) {                                 // (make your friend's car look like the one they picked or made)
     if (!(m.color >= 0 && m.color <= 0xffffff)) return;
     const look = typeof m.look === "string" ? (m.look in CARS ? m.look : "basic") : cleanLook(m.look);
     friend.color = Math.floor(m.color);
     restyleCar(friend, look, friend.color);
+    friendName(m);
   }
 
   // ---- Messages from the other computer ----
