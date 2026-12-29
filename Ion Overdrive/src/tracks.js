@@ -223,11 +223,24 @@ function setPowerups(on) {
   try { localStorage.setItem("ionOverdrivePowerups", on ? "on" : "off"); } catch (e) {}
   showMenu();
 }
+// Weather (src/weather.js): clear, rain or snow, or a surprise each race. Saved in the browser. No weather online or on the Moon.
+const WEATHERS = { clear: "Clear", rain: "Rain", snow: "Snow", random: "Random" };
+let weatherPick = (() => { try { return localStorage.getItem("ionOverdriveWeather"); } catch (e) { return null; } })();
+if (!(weatherPick in WEATHERS)) weatherPick = "clear";
+const WEATHER = ONLINE || TRACK.name === "Moon Base" ? "clear"
+  : weatherPick === "random" ? ["clear", "rain", "snow"][Math.floor(Math.random() * 3)] : weatherPick;
+function setWeather(w) {
+  weatherPick = w; powerupsChanged = true;                 // (the track needs building again with the new weather)
+  try { localStorage.setItem("ionOverdriveWeather", w); } catch (e) {}
+  showMenu();
+}
 function levelRow() {
   return `<div class="level-row"><label>AI cars</label>` + Object.entries(LEVELS).map(([k, l]) =>
     `<button class="opt${k === difficulty ? " on" : ""}" data-level="${k}">${l.name}</button>`).join("") + "<small>(D)</small>" +
     `<label class="sep">Power-ups</label><button class="opt${powerupsOn ? " on" : ""}" data-pu="on">On</button>` +
-    `<button class="opt${powerupsOn ? "" : " on"}" data-pu="off">Off</button><small>(P)</small></div>`;
+    `<button class="opt${powerupsOn ? "" : " on"}" data-pu="off">Off</button><small>(P)</small></div>` +
+    `<div class="level-row"><label>Weather</label>` + Object.entries(WEATHERS).map(([k, n]) =>
+    `<button class="opt${k === weatherPick ? " on" : ""}" data-wx="${k}">${n}</button>`).join("") + "<small>(Y)</small></div>";
 }
 
 // ---- The menu: the Levels button (every track), the garage, the track maker, or host / join an online race ----
@@ -275,6 +288,7 @@ if (menuEl) {
     if (b.dataset.n) pickTrack(+b.dataset.n);
     else if (b.dataset.level) setDifficulty(b.dataset.level);
     else if (b.dataset.pu) setPowerups(b.dataset.pu === "on");
+    else if (b.dataset.wx) setWeather(b.dataset.wx);
     else if (b.dataset.act === "levels") { levelsOpen = true; showMenu(); }
     else if (b.dataset.act === "back") { levelsOpen = hosting = false; showMenu(); }
     else if (b.dataset.act === "host") { hosting = true; showMenu(); }
@@ -296,6 +310,9 @@ window.addEventListener("keydown", (e) => {
     const k = Object.keys(LEVELS); setDifficulty(k[(k.indexOf(difficulty) + 1) % k.length]);
   }
   if (e.code === "KeyP" && menuOpen && !inGarage && !inTrackMaker) setPowerups(!powerupsOn);
+  if (e.code === "KeyY" && menuOpen && !inGarage && !inTrackMaker) {   // (Y: the next weather)
+    const k = Object.keys(WEATHERS); setWeather(k[(k.indexOf(weatherPick) + 1) % k.length]);
+  }
   const n = parseInt(e.key);
   if (n >= 1 && n <= TRACKS.length && (levelsOpen || hosting)) pickTrack(n);
 });
