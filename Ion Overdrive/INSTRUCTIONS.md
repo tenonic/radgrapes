@@ -38,3 +38,4 @@ Instructions for the game, recorded in the order they were given.
 - Daily levels: remove the big pole near the loop-the-loop.
 - Start adding more detail (first the cars, then the scenery and the road).
 - The yellow chevron signs at the corners must point the way the road turns, as the driver sees it.
+- Add more detail, one at a time: crowds and grandstands by the start line, then sparks and tire smoke, then new stunts for the daily levels.

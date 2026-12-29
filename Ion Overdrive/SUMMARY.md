@@ -156,6 +156,11 @@ What this game is and where it stands. Read this first in a new session, togethe
 - The road has an asphalt picture repeated every 14 m (`ribbon` now takes a `tile` size for texture coordinates): light and dark specks, a few cracks and patched spots, darker tire tracks in the lanes, and white lines along both edges.
 - At every corner (the road turning more than 0.3 radians over 12 pieces, not near the start or a stunt): two dark skid marks through the corner, two yellow chevron signs on the outside pointing the way it turns, and a metal guardrail on posts 14 m outside the road (not in the cities).
 
+## More detail: the grandstand and the crowd (`src/map.js` stand, `src/crowd.js` fans)
+
+- The grandstand by the start has 8 rows of little seats in team colors, 3 stairways with yellow step edges, railings, side walls, a back wall, and a slanted roof on steel posts with a glowing sign ("ION OVERDRIVE", "GO GO GO!", the track's name).
+- About 7 of every 10 seats have a fan (shirt, head, two arms); every 9th fan waves a flag. The fans bounce a little all the time, jump and wave during the countdown, and cheer hardest when a car is within 45 m of the stand. Everything is instanced, so it stays fast.
+
 ## The race (`src/race.js`)
 
 - 3 laps. Cars start just behind the line, so the first time they cross it starts lap 1, and the 4th crossing is the finish.

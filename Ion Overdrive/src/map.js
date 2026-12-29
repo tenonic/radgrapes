@@ -1,7 +1,7 @@
 // Ion Overdrive: the race track (the map). It builds the track picked in src/tracks.js (TRACK):
 //  - one closed track with curves, on a big field (grass, sand or snow);
 //  - red and white curbs along both edges, a checkered start/finish line;
-//  - a grandstand by the start, trees (round trees, cactuses, pines, palms, rocks or glowing crystals) around;
+//  - a grandstand by the start (seats, stairs, railings, a roof and a sign; the crowd is in src/crowd.js), trees (round trees, cactuses, pines, palms, rocks or glowing crystals) around;
 //  - Neon City and Neon Harbor: night, tall buildings with lit windows, glowing curbs and street lights.
 //  - other night tracks (Midnight Dunes, Frozen Night, Moon Base, Crystal Caverns) have glowing curbs too.
 // The car and the camera that follows it are in src/car.js, the AI racers in src/racers.js,
@@ -157,21 +157,72 @@ banner.rotation.y = yaw;                                  // (across the track)
 banner.castShadow = true;
 scene.add(banner);
 
-// ---- A grandstand beside the start (steps of seats with a roof) ----
+// ---- A grandstand beside the start: rows of seats, stairs, railings, a roof and a crowd of fans ----
+// The crowd (in src/crowd.js) bounces and waves flags, and cheers harder when cars go past.
+const standSpot = sp.clone().add(sl.clone().multiplyScalar(-(TRACK_W / 2 + 14)));
+const stand = new THREE.Group();
 {
-  const out = sl.clone().multiplyScalar(-(TRACK_W / 2 + 14)), c = sp.clone().add(out);
-  const stand = new THREE.Group();
-  const seat = new THREE.MeshStandardMaterial({ color: 0x2a6ad8, roughness: 0.7 }), concrete = new THREE.MeshStandardMaterial({ color: 0xb8bcc0, roughness: 0.9 });
-  for (let k = 0; k < 6; k++) {
-    const step = new THREE.Mesh(new THREE.BoxGeometry(60, 1.2, 2.2), k % 2 ? seat : concrete);
-    step.position.set(0, 0.6 + k * 1.2, k * 2.2);
-    step.castShadow = step.receiveShadow = true;
-    stand.add(step);
+  const W = 60, ROWS = 8, RH = 0.9, RD = 1.7;                     // (width, rows of seats, each row's height and depth)
+  const concrete = new THREE.MeshStandardMaterial({ color: 0xb8bcc0, roughness: 0.9 });
+  const darkConcrete = new THREE.MeshStandardMaterial({ color: 0x8a8e94, roughness: 0.95 });
+  const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; stand.add(m); return m; };
+  // The steps of concrete, and a wall at the front and the back.
+  for (let k = 0; k < ROWS; k++) box(W, RH, RD, concrete, 0, RH / 2 + k * RH, 1.5 + k * RD + RD / 2);
+  box(W, 1.2, 0.4, darkConcrete, 0, 0.6, 1.3);                                     // (the low wall in front)
+  box(W, ROWS * RH + 3, 0.5, darkConcrete, 0, (ROWS * RH + 3) / 2, 1.5 + ROWS * RD + 0.25);   // (the back wall)
+  for (const x of [-W / 2 - 0.25, W / 2 + 0.25]) {               // (side walls, shaped like the steps)
+    const sh = new THREE.Shape(); sh.moveTo(1.3, 0); sh.lineTo(1.5 + ROWS * RD + 0.5, 0); sh.lineTo(1.5 + ROWS * RD + 0.5, ROWS * RH + 3); sh.lineTo(1.5, 1.4); sh.lineTo(1.3, 1.4);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.5, bevelEnabled: false }); g.rotateY(-Math.PI / 2);
+    const m = new THREE.Mesh(g, darkConcrete); m.position.x = x + 0.25; m.castShadow = true; stand.add(m);
   }
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(62, 0.4, 16), new THREE.MeshStandardMaterial({ color: 0xe8ecf0, roughness: 0.5 }));
-  roof.position.set(0, 12, 5.5); roof.castShadow = true; stand.add(roof);
-  for (const x of [-29, 0, 29]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 12, 0.6), steel); p.position.set(x, 6, 12.5); stand.add(p); }
-  stand.position.copy(c);
+  // Seats: one little seat per spot, in team colors, with gaps for 3 stairways.
+  const seatColors = [0x2a6ad8, 0x2a6ad8, 0xe8ecf0, 0xe83a2a].map((c) => new THREE.Color(c));
+  const seatSpots = [];
+  for (let k = 0; k < ROWS; k++) for (let x = -W / 2 + 0.6; x < W / 2 - 0.4; x += 0.75) {
+    if ([-15, 0, 15].some((sx) => Math.abs(x - sx) < 1.0)) continue;
+    seatSpots.push([x, (k + 1) * RH, 1.5 + k * RD + 0.75, k]);
+  }
+  const seatGeo = new THREE.BoxGeometry(0.6, 0.35, 0.55); seatGeo.translate(0, 0.17, 0);
+  const backGeo = new THREE.BoxGeometry(0.6, 0.5, 0.08); backGeo.translate(0, 0.45, 0.3);
+  const seatMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
+  const seats = new THREE.InstancedMesh(seatGeo, seatMat, seatSpots.length), backs = new THREE.InstancedMesh(backGeo, seatMat, seatSpots.length);
+  const m4 = new THREE.Matrix4();
+  seatSpots.forEach(([x, y, z, k], i) => {
+    m4.makeTranslation(x, y, z); seats.setMatrixAt(i, m4); backs.setMatrixAt(i, m4);
+    const c = seatColors[(k + Math.floor((x + 30) / 15)) % 4]; seats.setColorAt(i, c); backs.setColorAt(i, c);
+  });
+  stand.add(seats, backs);
+  // Stairways: yellow-edged steps down the middle of each gap.
+  const yellow = new THREE.MeshStandardMaterial({ color: 0xffd23a, roughness: 0.6 });
+  for (const sx of [-15, 0, 15]) for (let k = 0; k < ROWS * 2; k++) box(1.4, 0.06, 0.12, yellow, sx, (Math.floor(k / 2) + 1) * RH - (k % 2 ? 0 : RH / 2) + 0.03, 1.5 + k * RD / 2 + 0.06);
+  // Railings along the front wall and down the stairs.
+  const rail = new THREE.MeshStandardMaterial({ color: 0xd8dde4, metalness: 0.8, roughness: 0.3 });
+  box(W, 0.08, 0.08, rail, 0, 2.2, 1.3);
+  for (let x = -W / 2; x <= W / 2; x += 3) box(0.06, 1.0, 0.06, rail, x, 1.7, 1.3);
+  for (const sx of [-15, 0, 15]) for (const d of [-0.75, 0.75]) {
+    const len = Math.hypot(ROWS * RD, ROWS * RH), r = box(0.07, 0.07, len, rail, sx + d, 1.0 + ROWS * RH / 2, 1.5 + ROWS * RD / 2);
+    r.rotation.x = -Math.atan2(ROWS * RH, ROWS * RD);
+  }
+  // The roof: a slanted white roof held up by steel posts at the back, with a sign along the front edge.
+  const roofY = ROWS * RH + 6;
+  const roof = box(W + 4, 0.35, ROWS * RD + 5, new THREE.MeshStandardMaterial({ color: 0xe8ecf0, roughness: 0.5 }), 0, roofY, 1.5 + (ROWS * RD) / 2 - 0.5);
+  roof.rotation.x = -0.06;
+  for (let x = -W / 2; x <= W / 2 + 0.1; x += 10) {
+    box(0.5, roofY, 0.5, steel, x, roofY / 2, 1.5 + ROWS * RD + 0.9);
+    const beam = box(0.3, 0.5, ROWS * RD + 5, steel, x, roofY - 0.4, 1.5 + (ROWS * RD) / 2 - 0.5); beam.rotation.x = -0.06;
+  }
+  const signTex = (() => {
+    const c = document.createElement("canvas"); c.width = 2048; c.height = 64; const x = c.getContext("2d");
+    x.fillStyle = "#11131a"; x.fillRect(0, 0, 2048, 64);
+    x.font = "bold 40px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+    ["ION OVERDRIVE", "GO GO GO!", TRACK.name.toUpperCase(), "ION OVERDRIVE"].forEach((t, i) => { x.fillStyle = ["#4ad8ff", "#ffd23a", "#ff6ad5", "#4ad8ff"][i]; x.fillText(t, 256 + i * 512, 34); });
+    return new THREE.CanvasTexture(c);
+  })();
+  const signMat = new THREE.MeshStandardMaterial({ map: signTex, emissive: 0xffffff, emissiveMap: signTex, emissiveIntensity: 0.5 });
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(W + 4, 1.2), signMat);
+  sign.position.set(0, roofY - 0.9, 1.5 + (ROWS * RD) / 2 - 0.5 - (ROWS * RD + 5) / 2 - 0.05); sign.rotation.y = Math.PI; stand.add(sign);
+  stand.userData = { W, ROWS, RH, RD, seatSpots };
+  stand.position.copy(standSpot);
   stand.lookAt(sp.x, 0, sp.z); stand.rotation.y += Math.PI;   // (the seats rise away from the track)
   scene.add(stand);
 }
@@ -325,6 +376,7 @@ function frame(now) {
   updateOnline(dt);                                       // (online races, in src/online.js)
   updateMinimap();                                        // (the map in the corner, in src/minimap.js)
   updateScenery(dt);                                      // (clouds drifting, in src/scenery.js)
+  updateCrowd(dt);                                        // (the fans in the grandstand, in src/crowd.js)
   updateWeather(dt);                                      // (rain or snow falling around the camera, in src/weather.js)
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
