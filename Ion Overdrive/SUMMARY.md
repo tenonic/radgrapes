@@ -161,6 +161,13 @@ What this game is and where it stands. Read this first in a new session, togethe
 - The grandstand by the start has 8 rows of little seats in team colors, 3 stairways with yellow step edges, railings, side walls, a back wall, and a slanted roof on steel posts with a glowing sign ("ION OVERDRIVE", "GO GO GO!", the track's name).
 - About 7 of every 10 seats have a fan (shirt, head, two arms); every 9th fan waves a flag. The fans bounce a little all the time, jump and wave during the countdown, and cheer hardest when a car is within 45 m of the stand. Everything is instanced, so it stays fast.
 
+## More detail: tire smoke, dust, skid marks and sparks (`src/effects.js`)
+
+- Tire smoke (soft round sprites) from the rear wheels when you drift, brake hard at speed or spin on oil; the AI cars smoke in their hardest turns.
+- Dust in the ground's color (white on snow) when a car drives fast on the grass.
+- Dark skid marks stay on the road while drifting or braking hard (the newest 900 pieces).
+- Orange sparks fly and fall when cars bump into each other, scrape the invisible barrier by a stunt, or land after a jump. (The old drift puffs in `src/car.js` are gone.)
+
 ## The race (`src/race.js`)
 
 - 3 laps. Cars start just behind the line, so the first time they cross it starts lap 1, and the 4th crossing is the finish.

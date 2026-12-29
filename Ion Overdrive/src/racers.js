@@ -85,6 +85,7 @@ function bumpCars() {
     const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz);
     if (d >= CAR_GAP || d < 0.001 || a.pos.y > 0.5 || b.pos.y > 0.5) continue;   // (not while one is in the air or in a loop)
     const push = (CAR_GAP - d) / 2, nx = dx / d, nz = dz / d;
+    if (push > 0.08 && sparkCooldown <= 0) { sparks(a.pos.x + dx / 2, 0.5, a.pos.z + dz / 2, 10); sparkCooldown = 0.08; }   // (sparks where they touch, in src/effects.js)
     a.pos.x -= nx * push; a.pos.z -= nz * push;
     b.pos.x += nx * push; b.pos.z += nz * push;
     // Whoever is behind (the other car is in front of it) slows down a bit.

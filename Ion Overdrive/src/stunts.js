@@ -118,6 +118,7 @@ function barrier(c, i) {
   if (Math.abs(lat) <= edge || Math.abs(lat) > TRACK_W / 2 + 12) return;   // (far out on the grass: the no-skipping check catches it)
   const push = Math.sign(lat) * edge - lat;
   pos.x += sx * push; pos.z += sz * push;
+  if (c.v > 10 && Math.random() < 0.5) sparks(pos.x + sx * Math.sign(lat) * 1.1, 0.4, pos.z + sz * Math.sign(lat) * 1.1, 3);   // (scraping the barrier)
   if (c.me) speed *= 0.985; else c.r.speed *= 0.985;
 }
 const markDone = (c, s) => { c.g.userData.done = c.g.userData.done || new Set(); c.g.userData.done.add(stunts.indexOf(s)); };
@@ -168,7 +169,7 @@ function updateStunts(dt) {
       let y = 0, pitch = 0;
       if (st && st.mode === "air") {
         const k = (u - RAMP_LEN) / PIT_LEN;
-        if (k >= 1) { stuntState.delete(c.g); markDone(c, s); }
+        if (k >= 1) { stuntState.delete(c.g); markDone(c, s); sparks(pos.x, 0.2, pos.z, 24); }   // (a hard landing)
         else if (u < RAMP_LEN - 1) stuntState.delete(c.g);
         else { y = RAMP_H + FLY_H * Math.sin(Math.PI * Math.max(0, k)); pitch = -Math.atan(FLY_H * Math.PI / PIT_LEN * Math.cos(Math.PI * k)) * 0.6; }
       }
