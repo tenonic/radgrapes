@@ -119,6 +119,14 @@ What this game is and where it stands. Read this first in a new session, togethe
 - Saved in localStorage: `ionOverdriveCup` (cup in progress) and `ionOverdriveTrophies` (best place in each cup).
 - Checked: a whole Rookie Cup (points add up, gold trophy saved), leaving and continuing a cup, R blocked in a cup, normal races unchanged.
 
+## Weather (`src/weather.js`)
+
+- Weather row in the menu: Clear, Rain, Snow or Random (a surprise each race); Y cycles it. Saved as `ionOverdriveWeather`. Changing it rebuilds the track on the next pick. No weather online or on Moon Base.
+- Rain: falling streaks around the camera (2600 drops in a 70 m box that follows you), a grayer sky, closer fog, dimmer sun, darker ground, a wet shiny road, and a soft rain sound (with the sound effects, N).
+- Snow: soft round flakes drifting down, a white misty sky, a frosty field and a lighter road.
+- Driving (`WX`): rain turns 0.9x and grips back slower (follow 0.4x), top speed 0.97x; snow turns 0.84x, follow 0.28x, top speed 0.93x. AI cars use the same turn and speed factors and brake more for corners (1.15x rain, 1.3x snow). The HUD shows the weather under the song.
+- Checked: AI cars stay on the road (0 off-road frames) on Hard in rain and snow, including Snow Peak, Desert Canyon, Neon City, Crystal Caverns and Thunder Peak.
+
 ## The race (`src/race.js`)
 
 - 3 laps. Cars start just behind the line, so the first time they cross it starts lap 1, and the 4th crossing is the finish.

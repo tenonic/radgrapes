@@ -183,7 +183,7 @@ function updateCar(dt) {
   const left = !spinning && (keys.KeyA || keys.ArrowLeft), right = !spinning && (keys.KeyD || keys.ArrowRight);
   const road = onRoad(car.position.x, car.position.z);
   const turbo = playerFx.turbo > 0;                        // (a turbo: higher top speed and quicker speeding up)
-  const top = (road ? ride.top : ride.grass) + (turbo ? 12 : 0);
+  const top = (road ? ride.top * WX.top : ride.grass) + (turbo ? 12 : 0);
 
   if (turbo && speed >= 0) speed += 20 * dt;
   if (gas) speed += (speed < 0 ? BRAKE : ride.accel) * dt;
@@ -202,10 +202,11 @@ function updateCar(dt) {
   if (speed > top) speed = Math.max(top, speed - 25 * dt);                          // slows down on the grass
   speed = Math.max(-MAX_REVERSE, speed);
 
-  heading += steer * ride.turn * (drifting ? ride.driftTurn : 1) * grip * Math.sign(speed) * dt;
+  // Rain and snow (WX, src/weather.js): a little less turning, and the car slides more before it follows its nose.
+  heading += steer * ride.turn * (drifting ? ride.driftTurn : 1) * grip * WX.turn * Math.sign(speed) * dt;
   // The car moves along moveDir. It follows the way the car points: quickly normally, slowly while drifting (the slide).
   let slip = Math.atan2(Math.sin(heading - moveDir), Math.cos(heading - moveDir));
-  moveDir += slip * Math.min(1, dt * (drifting ? ride.slideFollow : 12));
+  moveDir += slip * Math.min(1, dt * (drifting ? ride.slideFollow : 12 * WX.follow));
   slip = Math.atan2(Math.sin(heading - moveDir), Math.cos(heading - moveDir));
   if (Math.abs(slip) > ride.slide) moveDir = heading - Math.sign(slip) * ride.slide;  // (never slides too far: no spinning out)
 

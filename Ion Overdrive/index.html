@@ -20,6 +20,7 @@
   #toast { position: absolute; top: 22%; left: 0; right: 0; text-align: center; pointer-events: none; font-size: 40px; font-weight: 900; color: #c9b6ff; text-shadow: 0 0 18px #7a4dff, 0 3px 6px #000; }
   #menu button i { font-style: normal; color: #c9b6ff; }
   #trackname { color: #6ae8ff; }
+  #wx { font-size: 16px; font-weight: 600; opacity: 0.85; }
   #song { font-size: 16px; font-weight: 600; opacity: 0.85; }
   #menu { display: none; position: absolute; inset: 0; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding-bottom: 30px; box-sizing: border-box; background: rgba(5, 7, 13, 0.55); color: #fff; }
   #menu h2 { margin: 0 0 8px; font-size: 40px; letter-spacing: 2px; text-shadow: 0 0 14px #1a6aff; }
@@ -120,7 +121,7 @@
 <body>
   <canvas id="game"></canvas>
   <div id="title">ION OVERDRIVE</div>
-  <div id="race"><div id="trackname"></div><div id="lap">Lap 1 / 3</div><div id="place">Position 1 / 4</div><div id="time">0:00.0</div><div id="best"></div><div id="song"></div></div>
+  <div id="race"><div id="trackname"></div><div id="lap">Lap 1 / 3</div><div id="place">Position 1 / 4</div><div id="time">0:00.0</div><div id="best"></div><div id="song"></div><div id="wx"></div></div>
   <div id="countdown"></div>
   <div id="result"></div>
   <div id="toast"></div>
@@ -137,6 +138,7 @@
   <script src="src/garage.js"></script>
   <script src="src/trackmaker.js"></script>
   <script src="src/championship.js"></script>
+  <script src="src/weather.js"></script>
   <script src="src/map.js"></script>
   <script src="src/car.js"></script>
   <script src="src/racers.js"></script>

@@ -273,6 +273,7 @@ function frame(now) {
   updateBestLap(dt);                                      // (best lap times, in src/bestlap.js)
   updateOnline(dt);                                       // (online races, in src/online.js)
   updateMinimap();                                        // (the map in the corner, in src/minimap.js)
+  updateWeather(dt);                                      // (rain or snow falling around the camera, in src/weather.js)
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }

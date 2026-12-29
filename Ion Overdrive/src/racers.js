@@ -59,14 +59,14 @@ function updateRacers(dt) {
     // (hairpins, which bend more than 1.2 radians, need extra braking)
     const bend = Math.max(bendAhead(r.idx), bendAhead((r.idx + 10) % N));
     // The difficulty changes their top speed, speeding up, braking for curves and turning.
-    const slow = Math.min(0.8, L.slow * (0.22 * Math.min(1, bend / 1.2) + 0.35 * Math.max(0, Math.min(1, (bend - 1.2) / 0.6))));
+    const slow = Math.min(0.8, L.slow * WX.brake * (0.22 * Math.min(1, bend / 1.2) + 0.35 * Math.max(0, Math.min(1, (bend - 1.2) / 0.6))));
     // Power-ups: a turbo makes it faster; spinning on an oil slick slows it right down.
-    const want = !go ? 0 : r.fx.spin > 0 ? 8 : r.top * L.top * (1 - slow) + (r.fx.turbo > 0 ? 10 : 0);
+    const want = !go ? 0 : r.fx.spin > 0 ? 8 : r.top * L.top * WX.top * (1 - slow) + (r.fx.turbo > 0 ? 10 : 0);
     if (r.speed < want) r.speed = Math.min(want, r.speed + ACCEL * L.accel * (r.fx.turbo > 0 ? 2 : 1) * dt);
     else r.speed = Math.max(want, r.speed - BRAKE * dt);
 
     const grip = Math.min(1, r.speed / 8);
-    r.heading += r.steer * TURN * L.turn * grip * dt;
+    r.heading += r.steer * TURN * L.turn * grip * WX.turn * dt;
     pos.x += Math.sin(r.heading) * r.speed * dt;
     pos.z += Math.cos(r.heading) * r.speed * dt;
     r.group.rotation.y = r.heading + r.fx.spinAngle;
