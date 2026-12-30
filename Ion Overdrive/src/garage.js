@@ -79,7 +79,7 @@ const SHOP_CARS = {
   quasar:    { name: "Quasar", about: "Super fast, with long drifts", stats: [9, 7, 9], price: 1500, color: 0x8a4dff,
                look: { body: "long", wing: "tall", stripe: "gold", wheels: "glow", len: 5.6, hgt: 0.44, wsize: 0.48 } },
   blizzard:  { name: "Blizzard", about: "The ultimate car, white and gold", stats: [10, 10, 10], price: 2000, color: 0xf8fbff,
-               look: { body: "wide", wing: "tall", stripe: "gold", wheels: "chrome", len: 4.8, wid: 2.5, hgt: 0.55, wsize: 0.5 } },
+               look: { body: "wide", wing: "tall", stripe: "gold", wheels: "chrome", len: 4.8, wid: 2.25, hgt: 0.55, wsize: 0.5 } },   // (10% thinner, Misha's ask)
 };
 for (const [k, c] of Object.entries(SHOP_CARS)) CARS[k] = c.top && c.slide ? c : { ...superRide(c.stats), ...c };
 const hasCar = (k) => !CARS[k].price || ownedCars.includes(k);   // (the first three cars are free)

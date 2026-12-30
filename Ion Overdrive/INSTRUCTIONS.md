@@ -55,3 +55,4 @@ Instructions for the game, recorded in the order they were given.
 - Make the Hyper Core song 5 times longer.
 - Hyper Core is not an Ultra level, but a Bonus level.
 - Insane levels give 150 coins, Ultra levels 220, and the Bonus level 450.
+- Make Blizzard 10% thinner.
