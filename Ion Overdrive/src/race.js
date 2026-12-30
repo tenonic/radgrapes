@@ -1,4 +1,4 @@
-// Ion Overdrive: the race. 3 laps, your lap and position on screen, and a result when you finish.
+// Ion Overdrive: the race. 3 laps (1 on the final level), your lap and position on screen, and a result when you finish.
 //  - A lap counts when a car crosses the start/finish line going forward
 //    (driving back over it backwards takes the lap away again, so no cheating).
 //  - Your position: who has gone furthest (laps first, then how far along the track).
@@ -7,7 +7,8 @@
 //  - In a championship race (src/championship.js) the result also shows the cup standings, and Enter starts the next race.
 // Uses the track from src/map.js, your car from src/car.js and the racers from src/racers.js.
 
-const LAPS = 3;
+const LAPS = TRACK.laps || 3;                             // (3 laps, or 1 on the very long final level)
+if (LAPS !== 3) { const h = document.getElementById("help"); if (h) h.innerHTML = h.innerHTML.replace("3 laps", LAPS === 1 ? "1 lap" : LAPS + " laps"); }
 const NAMES = ["You", "Red", "Yellow", "Green"];
 const runners = [{ pos: car.position }, ...racers.map((r) => ({ pos: r.group.position }))].map((c, i) => ({
   ...c, name: NAMES[i], idx: nearestPiece(c.pos, 0, N), crossings: 0, finished: false, finishTime: 0, finishOrder: 0,
@@ -36,9 +37,9 @@ function updateRace(dt) {
     r.idx = nearestPiece(r.pos, r.idx, 40);
     if (before > N - 60 && r.idx < 60) r.crossings++;     // crossed the line going forward
     if (before < 60 && r.idx > N - 60) r.crossings--;     // crossed it backwards
-    if (!r.finished && r.crossings > LAPS) {               // (the first crossing is the start of lap 1)
+    if (!r.finished && (FIN ? r.crossings >= 1 && r.idx >= FIN && r.idx < FIN + 200 : r.crossings > LAPS)) {   // (the first crossing is the start of lap 1; a one-way level ends at its finish line)
       r.finished = true; r.finishTime = raceTime; r.finishOrder = ++finishers;
-      if (r === you) showResult();
+      if (r === you) { if (FIN && typeof lapDone === "function" && lapValid) lapDone(raceTime - lapStart); showResult(); }
     }
   }
 

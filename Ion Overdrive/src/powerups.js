@@ -33,7 +33,7 @@ const markTex = (() => {                                   // a "?" on each side
 const markMat = new THREE.MeshBasicMaterial({ map: markTex, transparent: true, depthWrite: false });
 if (POWERUPS) {
   for (const k of [0.25, 0.5, 0.75]) {
-    const i = Math.floor(N * k), p = along[i], t = curve.getTangentAt(i / N);
+    const i = Math.floor((FIN || N) * k), p = along[i], t = curve.getTangentAt(i / N);
     for (const d of [-4, 0, 4]) {
       const m = new THREE.Mesh(boxGeo, boxMat);
       m.add(new THREE.Mesh(new THREE.BoxGeometry(1.64, 1.64, 1.64), markMat));

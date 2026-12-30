@@ -11,8 +11,9 @@ const MAP_SIZE = mapCanvas.width, MAP_PAD = 16;
 // Fit the track into the map. Seen from above with +z at the top, +x is on the left.
 let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
 for (const p of along) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }
-const mapScale = (MAP_SIZE - MAP_PAD * 2) / Math.max(maxX - minX, maxZ - minZ);
-const midX = (minX + maxX) / 2, midZ = (minZ + maxZ) / 2;
+let mapScale = (MAP_SIZE - MAP_PAD * 2) / Math.max(maxX - minX, maxZ - minZ);
+let midX = (minX + maxX) / 2, midZ = (minZ + maxZ) / 2;
+if (FIN) mapScale = (MAP_SIZE - MAP_PAD * 2) / 900;          // (a one-way level: the map shows the 900 m around you, and moves with you)
 function toMap(x, z) { return [MAP_SIZE / 2 - (x - midX) * mapScale, MAP_SIZE / 2 - (z - midZ) * mapScale]; }
 
 // The track is drawn once into its own picture, then copied each frame.
@@ -37,7 +38,18 @@ const DOT_COLORS = racers.map((r) => "#" + r.color.toString(16).padStart(6, "0")
 
 function updateMinimap() {
   mapCtx.clearRect(0, 0, MAP_SIZE, MAP_SIZE);
-  mapCtx.drawImage(trackPic, 0, 0);
+  if (FIN) {                                              // (draw the road near you, and the finish line when it's close)
+    midX = car.position.x; midZ = car.position.z;
+    const c = mapCtx; c.lineJoin = "round"; c.beginPath(); let on = false;
+    for (let i = 0; i <= FIN + 70; i += 2) {
+      const p = along[i], far = Math.abs(p.x - midX) > 700 || Math.abs(p.z - midZ) > 700;
+      if (far) { on = false; continue; }
+      const [x, y] = toMap(p.x, p.z); if (on) c.lineTo(x, y); else c.moveTo(x, y); on = true;
+    }
+    c.strokeStyle = "rgba(255,255,255,0.9)"; c.lineWidth = 7; c.stroke(); c.strokeStyle = "#3a3d42"; c.lineWidth = 4; c.stroke();
+    const [fx, fy] = toMap(along[FIN].x, along[FIN].z);
+    c.fillStyle = "#ffd23a"; c.fillRect(Math.max(4, Math.min(MAP_SIZE - 12, fx - 4)), Math.max(4, Math.min(MAP_SIZE - 12, fy - 4)), 8, 8);   // (the finish: a gold square, at the edge while it's far away)
+  } else mapCtx.drawImage(trackPic, 0, 0);
   racers.forEach((r, i) => {                              // the AI racers: colored dots
     const [x, y] = toMap(r.group.position.x, r.group.position.z);
     mapCtx.beginPath(); mapCtx.arc(x, y, 4, 0, Math.PI * 2);

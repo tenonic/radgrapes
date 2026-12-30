@@ -223,8 +223,9 @@ function updateCar(dt) {
 
   car.position.x += Math.sin(moveDir) * speed * dt;
   car.position.z += Math.cos(moveDir) * speed * dt;
-  car.position.x = Math.max(-650, Math.min(650, car.position.x));                  // stay on the field
-  car.position.z = Math.max(-650, Math.min(650, car.position.z));
+  const FIELD = FIN ? 1e6 : 650;                                                   // (a one-way level goes on and on)
+  car.position.x = Math.max(-FIELD, Math.min(FIELD, car.position.x));              // stay on the field
+  car.position.z = Math.max(-FIELD, Math.min(FIELD, car.position.z));
   car.rotation.y = heading + playerFx.spinAngle;            // (spins round on an oil slick)
   car.rotation.z = drifting ? -steer * 0.06 : 0;                                    // leans a little in a drift
 

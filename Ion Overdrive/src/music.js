@@ -1,4 +1,4 @@
-// Ion Overdrive: a different song for each track (19 songs). Upbeat electronic, chiptune-style music, made right in the browser
+// Ion Overdrive: a different song for each track (29 songs). Upbeat electronic, chiptune-style music, made right in the browser
 // with Web Audio (no sound files). Each song is original.
 //  - The song starts at GO. It has parts: intro, verse, chorus, break and drop (32 bars, about 50 seconds),
 //    then loops back to the verse. Press M to turn the music off and on.
@@ -296,6 +296,193 @@ const SONGS = {
       "C6 - - B5 - - A5 - B5 - - C6 - - C6 -",
     ],
   },
+  // ---- Songs for levels 20 to 29 (Insane, Extreme and Ultra): faster and wilder. ----
+  "Sandstorm Run": {
+    title: "Dust Devil", bpm: 164, lead: "sawtooth",
+    bass: ["A1", "F2", "D2", "E2", "A1", "F2", "D2", "E2"],
+    chords: [["A3", "C4", "E4"], ["F4", "A4", "C5"], ["D4", "F4", "A4"], ["E4", "G4", "B4"]],
+    melody: [
+      "E5 . D5 A4 . A4 . E5 - F5 . E5 A5 . A5 -",
+      "A5 - D6 . C6 . F5 - F5 . C6 . C6 - C6 .",
+      "E5 . D5 . D5 - D5 . D5 . E5 . D5 - D5 -",
+      "A5 . E5 E5 . E5 . A5 - B5 . E6 E5 - - -",
+      "A5 - - - B5 - F5 - C6 - - - A5 - C6 -",
+      "B5 - A5 - C6 - - - F5 - F5 - G5 - - -",
+      "E6 - A5 - A5 - B5 - A5 - - - - - - -",
+      "B5 - - - F5 - E6 - F5 - - - E6 - - -",
+    ],
+  },
+  "Emerald Swamp": {
+    title: "Bog Hopper", bpm: 146, lead: "triangle",
+    bass: ["E1", "A1", "C2", "B1", "E1", "A1", "C2", "B1"],
+    chords: [["E3", "G3", "B3"], ["A3", "C4", "E4"], ["C4", "E4", "G4"], ["B3", "D4", "F#4"]],
+    melody: [
+      "G4 . G4 F#4 . E4 . G4 - E4 . G4 E5 . E5 -",
+      "E5 A5 . A5 . A5 - C5 C5 . C5 . A4 - E5 -",
+      "C6 - G5 . A5 . C6 - C6 . E5 . F#5 - E5 .",
+      "B5 . B5 B5 . F#5 . B5 - B5 . E5 B4 - - -",
+      "E5 - - - C6 - - - E6 - E6 - F#5 - E6 -",
+      "E6 - E6 - A5 - - - A5 - A5 - C6 - - -",
+      "C6 - - - C6 - C6 - C6 - - - C6 - E6 -",
+      "B5 - - - B5 - - - F#5 - B5 - B5 - - -",
+    ],
+  },
+  "Coral Reef Road": {
+    title: "Tide Turner", bpm: 154, lead: "square",
+    bass: ["F1", "C2", "D2", "A#1", "F1", "C2", "D2", "A#1"],
+    chords: [["F3", "A3", "C4"], ["C4", "E4", "G4"], ["D4", "F4", "A4"], ["A#3", "D4", "F4"]],
+    melody: [
+      "C5 . F4 G4 . F4 . F4 - A4 . A4 F4 . A4 -",
+      "G5 - G5 . E5 . E5 - E5 . G5 . C5 - E5 .",
+      "D5 F5 . D5 . D5 - F5 D5 . G5 . F5 - G5 -",
+      "A#5 . A#5 A#5 . A#5 . A#5 - C6 . A#5 A#4 - - -",
+      "C6 - - - G5 - - - C6 - F5 - A#5 - A#5 -",
+      "E6 - - - C6 - E6 - C6 - - - E6 - D6 -",
+      "D6 - D6 - E6 - D6 - D6 - - - - - - -",
+      "G5 - - - A#5 - - - D6 - F5 - A#5 - - -",
+    ],
+  },
+  "Storm Coast": {
+    title: "Gale Force", bpm: 166, lead: "sawtooth",
+    bass: ["D2", "C2", "A#1", "A1", "D2", "C2", "A#1", "A1"],
+    chords: [["D3", "F3", "A3"], ["C4", "E4", "G4"], ["A#3", "D4", "F4"], ["A3", "C4", "E4"]],
+    melody: [
+      "D5 . D5 . F4 - D5 . G4 . D5 . D5 - G4 -",
+      "C6 . E5 G5 . D6 . A5 - D6 . D6 C6 . C6 -",
+      "A#4 - D5 . C6 . A#5 - A#5 . D5 . A#4 - D5 .",
+      "A4 . A4 . A4 - A4 . F5 . E5 . A4 - - -",
+      "F5 - - - F5 - - - D5 - F5 - A5 - D6 -",
+      "E6 - - - G5 - C6 - C6 - - - C6 - C6 -",
+      "A#5 - A#5 - A#5 - A#5 - A#5 - - - - - - -",
+      "A5 - - - A5 - - - E6 - A5 - A5 - - -",
+    ],
+  },
+  "Inferno Pass": {
+    title: "Fire Line", bpm: 172, lead: "sawtooth",
+    bass: ["C2", "G#1", "A#1", "G1", "C2", "G#1", "A#1", "G1"],
+    chords: [["C3", "D#3", "G3"], ["G#3", "C4", "D#4"], ["A#3", "D4", "F4"], ["G3", "A#3", "D4"]],
+    melody: [
+      "C5 . C5 . D#5 - D5 . D#5 . D#5 . C5 - C5 -",
+      "F5 . D#5 G#5 . G#5 . G#5 - G#5 . A#5 G#5 . G#5 -",
+      "F5 - A#4 . F5 . F5 - A#4 . A#4 . A#4 - A#4 .",
+      "G#4 . G4 . G4 - G4 . G4 . C5 . G4 - - -",
+      "G5 - - - C6 - D6 - D#5 - - - C6 - C6 -",
+      "D#6 - G#5 - G#5 - G#5 - G#5 - - - - - - -",
+      "A#5 - - - C6 - - - A#5 - F5 - A#5 - A#5 -",
+      "G5 - - - A#5 - D6 - D6 - - - G5 - - -",
+    ],
+  },
+  "Aurora Fields": {
+    title: "Polar Glow", bpm: 148, lead: "triangle",
+    bass: ["G1", "E2", "C2", "D2", "G1", "E2", "C2", "D2"],
+    chords: [["G3", "B3", "D4"], ["E4", "G4", "B4"], ["C4", "E4", "G4"], ["D4", "F#4", "A4"]],
+    melody: [
+      "G4 . E5 . G5 - G5 . G5 . B4 . D5 - B4 -",
+      "B5 - F#5 . F#5 . E6 - E6 . E6 . E6 - E6 .",
+      "G5 C6 . C6 . C6 - G5 C6 . C6 . C6 - C6 -",
+      "A5 . A5 . D5 - D5 . D5 . G5 . D5 - - -",
+      "G5 - - - D6 - - - E6 - G5 - C6 - D6 -",
+      "B5 - A5 - B5 - B5 - F#5 - - - - - - -",
+      "G5 - - - D6 - E6 - E6 - - - G5 - E6 -",
+      "E6 - - - A5 - - - D6 - E6 - D6 - - -",
+    ],
+  },
+  "Cyber Grid": {
+    title: "Data Rush", bpm: 176, lead: "square",
+    bass: ["B1", "G2", "E2", "A2", "B1", "G2", "E2", "A2"],
+    chords: [["B3", "D4", "F#4"], ["G4", "B4", "D5"], ["E4", "G4", "B4"], ["A4", "C#5", "E5"]],
+    melody: [
+      "F#5 . F#5 . F#5 - B5 . B5 . B5 . B5 - D5 -",
+      "G5 - A5 . A5 . D6 - G5 . B5 . B5 - G5 .",
+      "F#5 . C#6 E6 . F#5 . B5 - E6 . G5 E6 . F#5 -",
+      "B5 . A5 . C#6 - E6 . A5 . E6 . A5 - - -",
+      "B5 - - - F#5 - B5 - B5 - - - F#5 - G5 -",
+      "G5 - - - C#6 - - - D6 - G5 - B5 - G5 -",
+      "B5 - E6 - E6 - - - G5 - E6 - E6 - - -",
+      "A5 - - - B5 - A5 - E6 - - - A5 - - -",
+    ],
+  },
+  "Black Ice": {
+    title: "Zero Degrees", bpm: 170, lead: "triangle",
+    bass: ["F#1", "B1", "E2", "C#2", "F#1", "B1", "E2", "C#2"],
+    chords: [["F#3", "A3", "C#4"], ["B3", "D4", "F#4"], ["E4", "G#4", "B4"], ["C#4", "E4", "G#4"]],
+    melody: [
+      "G#4 - F#4 . F#4 . D5 - D5 . G#5 . B4 - A4 .",
+      "F#5 . C#5 B4 . B4 . D5 - C#5 . B4 B4 . D5 -",
+      "E6 A5 . E5 . G#5 - E5 G#5 . C#6 . E6 - E6 -",
+      "F#5 - G#5 . D6 . D6 - E5 . C#5 . C#5 - - -",
+      "F#5 - - - F#5 - C#6 - D6 - - - F#5 - A5 -",
+      "F#5 - B5 - C#6 - - - C#6 - B5 - B5 - - -",
+      "E6 - G#5 - B5 - E6 - E6 - - - - - - -",
+      "G#5 - - - F#5 - G#5 - C#6 - - - C#6 - - -",
+    ],
+  },
+  "Starfall": {
+    title: "Meteor Shower", bpm: 178, lead: "square",
+    bass: ["D2", "A1", "B1", "G1", "D2", "A1", "B1", "G1"],
+    chords: [["D3", "F#3", "A3"], ["A3", "C#4", "E4"], ["B3", "D4", "F#4"], ["G3", "B3", "D4"]],
+    melody: [
+      "A4 F#4 . G4 . D5 - A4 A4 . D5 . E4 - D5 -",
+      "E5 . A5 . C#5 - A5 . E5 . A5 . C#5 - C#5 -",
+      "E5 . D5 G5 . C#6 . C#6 - B5 . B5 C#6 . D5 -",
+      "G5 G5 . B4 . B4 - E5 G5 . G5 . G4 - - -",
+      "B5 - E5 - D5 - - - D5 - D5 - F#5 - - -",
+      "F#5 - - - B5 - A5 - E6 - - - A5 - A5 -",
+      "F#5 - - - F#5 - - - E6 - D6 - D6 - C#6 -",
+      "G5 - B5 - D6 - - - A5 - G5 - G5 - - -",
+    ],
+  },
+  "Hyper Core": {
+    title: "Overdrive Max", bpm: 184, lead: "sawtooth",
+    bass: ["E1", "C2", "D2", "B1", "E1", "C2", "D2", "B1"],
+    chords: [["E3", "G3", "B3"], ["C4", "E4", "G4"], ["D4", "F#4", "A4"], ["B3", "D4", "F#4"]],
+    melody: [
+      "G4 - E4 . E4 . G4 - C5 . B4 . G4 - G4 .",
+      "G5 . E5 . A5 - C6 . C6 . D6 . A5 - G5 -",
+      "A5 F#5 . D5 . D5 - F#5 F#5 . A5 . D5 - A5 -",
+      "C5 - D5 . G5 . E5 - B5 . B5 . B4 - - -",
+      "E5 - - - G5 - C6 - E6 - - - E6 - E6 -",
+      "C6 - - - E6 - - - E6 - C6 - C6 - A5 -",
+      "G5 - D6 - D6 - B5 - E6 - - - - - - -",
+      "D6 - - - B5 - B5 - C6 - - - B5 - - -",
+      "E5 . G5 . B5 - A5 . G5 . E5 - D5 - E5 .",          // C: a new verse tune
+      "C5 . E5 . G5 - F#5 . E5 . C5 - B4 - C5 .",
+      "D5 . F#5 . A5 - G5 . F#5 . D5 - A4 - D5 .",
+      "B4 . D5 . F#5 - E5 . D5 . B4 - - - - -",
+      "B5 - - - A5 - G5 - E5 - - - G5 - A5 -",            // D: a new chorus tune, high and long
+      "G5 - - - E5 - C5 - E5 - G5 - C6 - - -",
+      "A5 - - - F#5 - D5 - F#5 - A5 - D6 - - -",
+      "F#5 - - - D5 - B4 - D5 - F#5 - B5 - - -",
+    ],
+    // (Hyper Core takes about 5 minutes, so its song is 5 times longer than the others: 160 bars, about 3.5 minutes
+    //  before it starts again. More parts, two more tunes (C and D), and it goes up in key (`up`, in semitones) as it goes.)
+    parts: [
+      { name: "intro",   bars: 4, pad: true, arp: true, hats: true },
+      { name: "verse",   bars: 8, lead: "A", kick: true, snare: true, hats: true, bass: true, crash: true },
+      { name: "chorus",  bars: 8, lead: "B", kick: true, snare: true, hats: true, openHats: true, bass: true, arp: true, pad: true, harmony: true, crash: true },
+      { name: "break",   bars: 4, chime: "A", pad: true, arp: true, hats: true },
+      { name: "drop",    bars: 8, lead: "B", kick: true, snare: true, hats: true, openHats: true, bass: true, arp: true, pad: true, harmony: true, chime: "B", crash: true },
+      { name: "verse",   bars: 8, lead: "C", kick: true, snare: true, hats: true, bass: true, crash: true },
+      { name: "chorus",  bars: 8, lead: "D", kick: true, snare: true, hats: true, openHats: true, bass: true, arp: true, pad: true, harmony: true, crash: true },
+      { name: "break",   bars: 4, chime: "C", pad: true, arp: true },
+      { name: "build",   bars: 4, kick: true, snare: true, hats: true, arp: true },
+      { name: "drop",    bars: 8, lead: "C", up: 2, kick: true, snare: true, hats: true, openHats: true, bass: true, arp: true, pad: true, harmony: true, chime: "C", crash: true },
+      { name: "chorus",  bars: 8, lead: "B", up: 2, kick: true, snare: true, hats: true, openHats: true, bass: true, arp: true, pad: true, harmony: true, crash: true },
+      { name: "bridge",  bars: 8, chime: "D", up: 2, pad: true, bass: true, hats: true },
+      { name: "verse",   bars: 8, lead: "A", up: 2, kick: true, snare: true, hats: true, bass: true, arp: true, crash: true },
+      { name: "chorus",  bars: 8, lead: "D", up: 2, kick: true, snare: true, hats: true, openHats: true, bass: true, arp: true, pad: true, harmony: true, crash: true },
+      { name: "break",   bars: 4, chime: "B", up: 2, pad: true, arp: true, hats: true },
+      { name: "solo",    bars: 8, up: 5, kick: true, snare: true, hats: true, openHats: true, bass: true, arp: true, pad: true, crash: true },
+      { name: "verse",   bars: 8, lead: "C", up: 5, kick: true, snare: true, hats: true, bass: true, crash: true },
+      { name: "drop",    bars: 8, lead: "D", up: 5, kick: true, snare: true, hats: true, openHats: true, bass: true, arp: true, pad: true, harmony: true, chime: "D", crash: true },
+      { name: "chorus",  bars: 8, lead: "B", up: 5, kick: true, snare: true, hats: true, openHats: true, bass: true, arp: true, pad: true, harmony: true, crash: true },
+      { name: "break",   bars: 4, chime: "A", up: 5, pad: true, arp: true },
+      { name: "build",   bars: 4, up: 5, kick: true, snare: true, hats: true, arp: true },
+      { name: "drop",    bars: 8, lead: "D", up: 7, kick: true, snare: true, hats: true, openHats: true, bass: true, arp: true, pad: true, harmony: true, chime: "B", crash: true },
+      { name: "chorus",  bars: 8, lead: "C", up: 7, kick: true, snare: true, hats: true, openHats: true, bass: true, arp: true, pad: true, harmony: true, crash: true },
+      { name: "break",   bars: 4, chime: "D", up: 7, pad: true, arp: true, hats: true },
+    ],
+  },
 };
 const SONG = SONGS[TRACK.song || TRACK.name];          // (your own track plays the song of the track whose look it has)
 
@@ -355,7 +542,7 @@ function noise(t, len, vol, type, hz) {
 
 // ---- The parts of the song. Each part says how many bars it lasts and which instruments play. ----
 //  lead: which melody part plays ("A" or "B", or none). The song loops from the verse (it skips the intro).
-const PARTS = [
+const PARTS = SONG.parts || [
   { name: "intro",  bars: 4, pad: true, arp: true, hats: true },
   { name: "verse",  bars: 8, lead: "A", kick: true, snare: true, hats: true, bass: true, crash: true },
   { name: "chorus", bars: 8, lead: "B", kick: true, snare: true, hats: true, openHats: true, bass: true, arp: true, pad: true, harmony: true, crash: true },
@@ -374,7 +561,7 @@ const ARP = [0, 1, 2, 3, 2, 1, 0, 1, 2, 3, 4, 3, 2, 1, 2, 3];   // chord tones g
 // Play one 16th-note step of the song.
 function playStep(step, t) {
   const stepLen = 60 / SONG.bpm / 4, s = step % 16, bar = Math.floor(step / 16);
-  const [part, inPart] = partAt(bar), chord = chordFreqs[inPart % 4];
+  const [part, inPart] = partAt(bar), up = Math.pow(2, (part.up || 0) / 12), chord = chordFreqs[inPart % 4].map((f) => f * up);
   const lastBar = inPart === part.bars - 1;
 
   // Drums
@@ -387,7 +574,7 @@ function playStep(step, t) {
   if (part.openHats && s % 4 === 2) noise(t, 0.18, 0.09, "highpass", 6000);                      // open hi-hat on the off-beat
 
   // Bass: root note, low and high, in 8ths
-  if (part.bass && s % 2 === 0) tone("square", noteFreq(SONG.bass[inPart % 8]) * (s % 4 === 2 ? 2 : 1), t, stepLen * 1.8, 0.1, 900);
+  if (part.bass && s % 2 === 0) tone("square", noteFreq(SONG.bass[inPart % 8]) * up * (s % 4 === 2 ? 2 : 1), t, stepLen * 1.8, 0.1, 900);
 
   // Pad: the chord, held soft for the whole bar
   if (part.pad && s === 0) for (const f of chord) tone("sawtooth", f, t, stepLen * 16, 0.025, 1100);
@@ -399,15 +586,15 @@ function playStep(step, t) {
   }
 
   // Lead melody, with a harmony an octave below
-  const melodyBar = (part.lead === "A" ? 0 : 4) + (inPart % 4);
+  const melodyBar = part.lead ? (part.lead.charCodeAt(0) - 65) * 4 + (inPart % 4) : 0;   // (tune A is bars 0-3, B 4-7, C 8-11, D 12-15)
   const n = part.lead ? melodySteps[melodyBar * 16 + s] : null;
   if (n) {
-    tone(SONG.lead, n.freq, t, stepLen * n.steps * 0.95, SONG.lead === "sawtooth" ? 0.06 : 0.08, SONG.lead === "sawtooth" ? 3000 : 0);
-    if (part.harmony) tone("triangle", n.freq / 2, t, stepLen * n.steps * 0.95, 0.07);
+    tone(SONG.lead, n.freq * up, t, stepLen * n.steps * 0.95, SONG.lead === "sawtooth" ? 0.06 : 0.08, SONG.lead === "sawtooth" ? 3000 : 0);
+    if (part.harmony) tone("triangle", n.freq * up / 2, t, stepLen * n.steps * 0.95, 0.07);
   }
   // Chime: a melody part played high and soft, like bells
-  const cn = part.chime ? melodySteps[((part.chime === "A" ? 0 : 4) + (inPart % 4)) * 16 + s] : null;
-  if (cn) tone("sine", cn.freq * 2, t, Math.min(0.5, stepLen * cn.steps), 0.05);
+  const cn = part.chime ? melodySteps[((part.chime.charCodeAt(0) - 65) * 4 + (inPart % 4)) * 16 + s] : null;
+  if (cn) tone("sine", cn.freq * up * 2, t, Math.min(0.5, stepLen * cn.steps), 0.05);
 }
 
 // The scheduler: every 25 ms, line up the steps that start in the next 0.15 s.

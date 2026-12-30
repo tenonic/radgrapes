@@ -3,7 +3,7 @@
 //  - Each one follows the track: it looks a bit ahead along the middle line and steers toward that point,
 //    keeping to its own side of the road.
 //  - They slow down before sharp curves. Each has its own top speed, so some are easier to beat than others.
-//  - The difficulty (Easy, Medium, Hard, picked in the menu) makes all of them slower or faster.
+//  - The difficulty (Easy, Medium, Hard, Insane, Extreme or Ultra, picked in the menu) makes all of them slower or faster.
 //  - Cars bump each other apart instead of driving through each other.
 // Uses the track from src/map.js and makeCar, gridSpot, countdown, car, speed from src/car.js.
 
@@ -61,7 +61,8 @@ function updateRacers(dt) {
     // The difficulty changes their top speed, speeding up, braking for curves and turning.
     const slow = Math.min(0.8, L.slow * WX.brake * (0.22 * Math.min(1, bend / 1.2) + 0.35 * Math.max(0, Math.min(1, (bend - 1.2) / 0.6))));
     // Power-ups: a turbo makes it faster; spinning on an oil slick slows it right down.
-    const want = !go ? 0 : r.fx.spin > 0 ? 8 : r.top * L.top * WX.top * (1 - slow) + (r.fx.turbo > 0 ? 10 : 0);
+    const done = FIN && runners[1 + racers.indexOf(r)] && runners[1 + racers.indexOf(r)].finished;   // (past the finish of a one-way level: stop)
+    const want = !go || done ? 0 : r.fx.spin > 0 ? 8 : r.top * L.top * WX.top * (1 - slow) + (r.fx.turbo > 0 ? 10 : 0);
     if (r.speed < want) r.speed = Math.min(want, r.speed + ACCEL * L.accel * (r.fx.turbo > 0 ? 2 : 1) * dt);
     else r.speed = Math.max(want, r.speed - BRAKE * dt);
 
