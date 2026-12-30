@@ -31,6 +31,7 @@ if (!city) {
   groundMat.needsUpdate = true;
 }
 
+const farGroup = new THREE.Group(); scene.add(farGroup);   // (the mountains and clouds)
 // ---- Mountains far away (they don't get foggy: they are colored partly like the sky instead) ----
 if (!city) {
   const rockCol = new THREE.Color(TRACK.hemiGround).lerp(skyColor, TRACK.night ? 0.25 : 0.45);
@@ -40,7 +41,7 @@ if (!city) {
     const a = (k / 34) * Math.PI * 2 + srand() * 0.12, d = 1150 + srand() * 200, h = 90 + srand() * 170, r = 160 + srand() * 140;
     const peak = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6 + Math.floor(srand() * 3)), mat);
     peak.position.set(Math.cos(a) * d, h / 2 - 10, Math.sin(a) * d); peak.rotation.y = srand() * 3;
-    scene.add(peak);
+    farGroup.add(peak);
     if (snowy || TRACK.trees === "pine") {                 // (a snowy top on the snowy tracks)
       const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.3, h * 0.3, peak.geometry.parameters.radialSegments), capMat);
       cap.position.set(0, h * 0.35 + 0.5, 0); peak.add(cap);
@@ -58,7 +59,7 @@ if (TRACK.night) {
     pos.set([Math.cos(a) * Math.cos(e) * d, Math.sin(e) * d, Math.sin(a) * Math.cos(e) * d], k * 3);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, fog: false })));
+  farGroup.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, fog: false })));
 } else {
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x9aa4b0, fog: false, flatShading: true });
   const puff = new THREE.IcosahedronGeometry(1, 1);
@@ -71,7 +72,7 @@ if (TRACK.night) {
     }
     const a = srand() * Math.PI * 2, d = 300 + srand() * 900;
     cloud.position.set(Math.cos(a) * d, 130 + srand() * 90, Math.sin(a) * d);
-    scene.add(cloud); clouds.push(cloud);
+    farGroup.add(cloud); clouds.push(cloud);
   }
 }
 
@@ -79,14 +80,14 @@ if (TRACK.night) {
 if (!city) {
   const near = (x, z) => {                                 // (how far from the middle of the road)
     let best = Infinity;
-    for (let i = 0; i < N; i += 2) { const d = (along[i].x - x) ** 2 + (along[i].z - z) ** 2; if (d < best) best = d; }
+    for (let i = 0; i < N; i += 2) { if (!shown(i)) continue; const d = (along[i].x - x) ** 2 + (along[i].z - z) ** 2; if (d < best) best = d; }
     return Math.sqrt(best);
   };
   const scatter = (count, geo, mat, minD, maxD, size, colors) => {
     const mesh = new THREE.InstancedMesh(geo, mat, count), m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
     for (let k = 0; k < count; k++) {
       let x, z, d, tries = 0;
-      do { const i = Math.floor(srand() * N), a = srand() * Math.PI * 2, r = minD + srand() * (maxD - minD);
+      do { const i = Math.floor(srand() * (FIN ? FIN + 60 : N)), a = srand() * Math.PI * 2, r = minD + srand() * (maxD - minD);
         x = along[i].x + Math.cos(a) * r; z = along[i].z + Math.sin(a) * r; d = near(x, z); } while ((d < minD || d > maxD + 4) && ++tries < 8);
       const s = size * (0.6 + srand() * 0.8);
       m.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), srand() * 6.3), new THREE.Vector3(s, s, s));
@@ -107,6 +108,7 @@ if (!city) {
 }
 
 function updateScenery(dt) {
+  if (FIN) farGroup.position.set(camera.position.x, 0, camera.position.z);   // (a one-way level: the far mountains and clouds stay far away)
   for (const c of clouds) {                               // (the clouds drift slowly across the sky)
     c.position.x += dt * 4;
     if (c.position.x > 1300) c.position.x -= 2600;
@@ -122,7 +124,7 @@ function updateScenery(dt) {
   const corners = [];
   for (let i = 0; i < N; i++) {
     const t = turnAt(i);
-    if (Math.abs(t) < 0.3 || i < 20 || i > N - 20 || stuntNear(i)) continue;
+    if (Math.abs(t) < 0.3 || i < 20 || i > N - 20 || stuntNear(i) || !shown(i)) continue;
     const last = corners[corners.length - 1];
     if (last && i - last.end <= 2 && Math.sign(t) === last.dir) last.end = i;
     else corners.push({ start: i, end: i, dir: Math.sign(t) });

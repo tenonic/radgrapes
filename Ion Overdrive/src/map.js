@@ -47,8 +47,12 @@ scene.add(ground);
 const TRACK_W = 14;
 const points = TRACK.points.map(([x, z]) => new THREE.Vector3(x, 0, z));
 const curve = new THREE.CatmullRomCurve3(points, true, "centripetal");
-const N = 600;                                            // how many pieces the track is cut into
+const N = TRACK.pieces || 600;                            // how many pieces the track is cut into (a very long track has more)
 const along = curve.getSpacedPoints(N);
+// A one-way level (TRACK.finishAt): the finish line is far from the start, at piece FIN. The road from there back
+// round to the start is never driven, so it isn't drawn (`shown`); the race ends at the finish line (src/race.js).
+const FIN = TRACK.finishAt ? Math.round(TRACK.finishAt * N) : 0;
+const shown = (i) => !FIN || (i % N) <= FIN + 70 || (i % N) >= N - 70;
 
 // A flat ribbon along the track from `in` to `out` (distances from the middle line; + is to the left).
 // With `tile` (meters), it also gets texture coordinates: across from 0 to 1, along the road 1 per `tile` meters.
@@ -65,7 +69,7 @@ function ribbon(inner, outer, y, material, stripes, tile) {
       const c = Math.floor(i / 2) % 2 ? c1 : c2;
       col.push(...c, ...c);
     }
-    if (i < N) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    if (i < N && shown(i) && shown(i + 1)) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
@@ -114,6 +118,7 @@ ribbon(-TRACK_W / 2, -TRACK_W / 2 - 1.6, 0.08, curbMat, true);
 // The white dashed line down the middle.
 const dashMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
 for (let i = 0; i < N; i += 6) {
+  if (!shown(i)) continue;
   const p = along[i], t = curve.getTangentAt(i / N);
   const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 3), dashMat);
   dash.rotation.set(-Math.PI / 2, 0, Math.atan2(t.x, t.z));
@@ -156,6 +161,23 @@ banner.position.set(sp.x, 8.6, sp.z);
 banner.rotation.y = yaw;                                  // (across the track)
 banner.castShadow = true;
 scene.add(banner);
+if (FIN) {                                                // (a one-way level: a second gantry, the finish, far away at the end)
+  const fp = along[FIN], ft = curve.getTangentAt(FIN / N), fl = new THREE.Vector3(-ft.z, 0, ft.x), fyaw = Math.atan2(ft.x, ft.z);
+  const fline = line.clone(); fline.rotation.set(-Math.PI / 2, 0, fyaw); fline.position.set(fp.x, 0.09, fp.z); scene.add(fline);
+  for (const s of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.6, 8, 0.6), steel);
+    post.position.set(fp.x + fl.x * s * (TRACK_W / 2 + 2.5), 4, fp.z + fl.z * s * (TRACK_W / 2 + 2.5)); scene.add(post);
+  }
+  const ft2 = (() => {
+    const c = document.createElement("canvas"); c.width = 1024; c.height = 128; const x = c.getContext("2d");
+    x.fillStyle = "#0a1428"; x.fillRect(0, 0, 1024, 128); x.font = "bold 92px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+    x.fillStyle = "#ffd23a"; x.fillText("FINISH", 512, 68);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+  })();
+  const fm = new THREE.MeshStandardMaterial({ map: ft2, emissive: 0xffffff, emissiveMap: ft2, emissiveIntensity: 0.5 });
+  const fb = new THREE.Mesh(new THREE.BoxGeometry(TRACK_W + 6, 2.2, 0.4), [steel, steel, steel, steel, fm, fm]);
+  fb.position.set(fp.x, 8.6, fp.z); fb.rotation.y = fyaw; scene.add(fb);
+}
 
 // ---- A grandstand beside the start: rows of seats, stairs, railings, a roof and a crowd of fans ----
 // The crowd (in src/crowd.js) bounces and waves flags, and cheers harder when cars go past.
@@ -261,9 +283,13 @@ if (TRACK.trees !== "buildings") {
   const spots = [];
   let seed = 7;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const nearTrack = (x, z) => { for (let i = 0; i < N; i += 3) if (Math.hypot(along[i].x - x, along[i].z - z) < TRACK_W / 2 + 12) return true; return false; };
+  const nearTrack = (x, z) => { for (let i = 0; i < N; i += 3) if (shown(i) && Math.hypot(along[i].x - x, along[i].z - z) < TRACK_W / 2 + 12) return true; return false; };
   while (spots.length < TRACK.treeCount) {
-    const x = (rand() - 0.5) * 900, z = (rand() - 0.5) * 900;
+    let x = (rand() - 0.5) * (TRACK.big ? 1300 : 900), z = (rand() - 0.5) * (TRACK.big ? 1300 : 900);
+    if (FIN) {                                            // (a one-way level: trees all along the road, up to 250 m from it)
+      const p = along[Math.floor(rand() * (FIN + 60))], a = rand() * Math.PI * 2, r = 20 + rand() * 230;
+      x = p.x + Math.cos(a) * r; z = p.z + Math.sin(a) * r;
+    }
     if (!nearTrack(x, z) && Math.hypot(x - sp.x, z - sp.z) > 60) spots.push([x, z, 0.7 + rand() * 0.7, rand() * Math.PI * 2, rand()]);
   }
   const glow = TRACK.trees === "crystal" ? 0.7 : 0;      // (crystals glow in the dark)
@@ -365,8 +391,16 @@ window.addEventListener("resize", resize);
 resize();
 
 let last = performance.now();
+let timeScale = 1;                                         // (less than 1: slow motion, for the cliff jump clips in src/stunts.js)
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const dt = Math.min(0.05, (now - last) / 1000) * timeScale; last = now;
+  if (FIN) {                                              // (a one-way level is huge: the ground goes with you, its pattern stays put)
+    ground.position.set(car.position.x, 0, car.position.z);
+    if (groundMat.map) groundMat.map.offset.set(car.position.x / (1400 / groundMat.map.repeat.x), -car.position.z / (1400 / groundMat.map.repeat.y));
+  }
+  if (TRACK.big) {                                        // (a very big track: the sun and its shadows follow your car)
+    sun.position.set(car.position.x + 150, 250, car.position.z + 100); sun.target.position.set(car.position.x, 0, car.position.z); sun.target.updateMatrixWorld();
+  }
   updateCar(dt);                                          // (moves your car and the camera, in src/car.js)
   updateRacers(dt);                                       // (moves the AI racers, in src/racers.js)
   updateStunts(dt);                                       // (loop-the-loops and ramps over spikes on the daily level, in src/stunts.js)

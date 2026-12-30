@@ -34,7 +34,7 @@
   #menu .levels-grid button b { font-size: 17px; }
   #menu .levels-grid button span { font-size: 13px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #menu em { font-style: normal; font-weight: 700; padding: 0 5px; border-radius: 5px; color: #0a1020; }
-  #menu em.easy { background: #7ce87c; } #menu em.medium { background: #ffd27a; } #menu em.hard { background: #ff7a7a; }
+  #menu em.easy { background: #7ce87c; } #menu em.medium { background: #ffd27a; } #menu em.hard { background: #ff7a7a; } #menu em.insane { background: #ff4fd8; } #menu em.extreme { background: #b07aff; } #menu em.ultra { background: #40f0ff; } #menu em.bonus { background: linear-gradient(90deg, #ffd23a, #ff8a3a); }
   #menu button.levels-btn { border-color: #ffd27a; text-align: center; }
   #menu button.levels-btn b { font-size: 28px; color: #ffd27a; letter-spacing: 2px; }
   #menu button.cup-btn { border-color: #ffd23a; text-align: center; background: rgba(40, 30, 5, 0.85); }
@@ -149,6 +149,12 @@
   #menu .acct-form input { letter-spacing: normal; text-transform: none; text-align: left; width: 210px; font: inherit; font-size: 18px; padding: 6px 10px; border-radius: 8px; border: 2px solid #3a6a9a; background: #0c1426; color: #fff; }
   #menu .acct-msg { color: #ff8a8a; min-height: 20px; margin: 2px 0; }
   #menu .acct-note { max-width: 420px; font-size: 13px; color: #aab; text-align: center; }
+  #cine { position: absolute; inset: 0; pointer-events: none; z-index: 20; display: none; }
+  #cine div { position: absolute; left: 0; right: 0; height: 11vh; background: #000; }
+  #cine div:first-child { top: 0; } #cine div:nth-child(2) { bottom: 0; }
+  #cine b { position: absolute; bottom: 13vh; left: 0; right: 0; text-align: center; font-size: 44px; font-weight: 900; letter-spacing: 6px; color: #ffd23a; text-shadow: 0 0 18px #ff5a1a, 0 3px 6px #000; }
+  body.cine #cine { display: block; }
+  body.cine #race, body.cine #minimap, body.cine #title, body.cine #help, body.cine #coins { visibility: hidden; }
 </style>
 </head>
 <body>
