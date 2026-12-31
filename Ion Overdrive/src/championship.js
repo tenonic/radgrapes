@@ -91,6 +91,7 @@ function cupFinish(places) {                               // places: each runne
   }
   const overall = 1 + order.indexOf(0);                    // (your place in the cup: ties go your way)
   saveJSON("ionOverdriveCup", null); cupState = null;
+  if (overall === 1) badgeEvent("cup");
   if (overall <= 3 && (!trophies[c.key] || overall < trophies[c.key])) { trophies[c.key] = overall; saveJSON("ionOverdriveTrophies", trophies); }
   return `<div class="cup-box final"><b>${overall === 1 ? "CHAMPION!" : c.name + ": " + ordinal(overall) + " overall"}</b>` +
     (overall <= 3 ? `<div class="trophy" style="color:${TROPHY_COLOR[overall]}">🏆</div><div class="trophy-name">${TROPHY[overall]} trophy</div>` : "<div class='trophy-name'>No trophy this time. Try again!</div>") +

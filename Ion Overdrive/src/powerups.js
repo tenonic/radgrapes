@@ -131,7 +131,7 @@ function updatePowerups(dt) {
       if (Math.hypot(c.pos.x - o.m.position.x, c.pos.z - o.m.position.z) > OIL_R + 0.6) continue;
       if (c.fx.shield > 0) continue;
       c.fx.spin = 1;
-      if (c.me) speed *= 0.45; else c.r.speed *= 0.45;
+      if (c.me) speed *= 0.45; else { c.r.speed *= 0.45; if (o.owner === "you") badgeOil(); }   // (your oil spun a car: a badge)
       scene.remove(o.m); oils.splice(k, 1);
       break;
     }
