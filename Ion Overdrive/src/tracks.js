@@ -274,7 +274,8 @@ function trackFromData(d, name, about) {
 }
 const sharedTrack = params.has("shared") ? readTrack(sessionStorage, "ionOverdriveSharedTrack") : null;
 const myTrack = readTrack(localStorage, "ionOverdriveMyTrack");
-if (sharedTrack) TRACKS.push({ ...trackFromData(sharedTrack, "Friend's track", "Your friend made this one."), shared: true });
+const sharedName = (() => { try { return String(sessionStorage.getItem("ionOverdriveSharedName") || "").replace(/[<>&"'`\\]/g, "").slice(0, 44); } catch (e) { return ""; } })();   // (an online level's name, src/onlinelevels.js)
+if (sharedTrack) TRACKS.push({ ...trackFromData(sharedTrack, sharedName || "Friend's track", sharedName ? "An online level." : "Your friend made this one."), shared: true });
 else if (myTrack) TRACKS.push(trackFromData(myTrack, "Your track", "Made in the track maker."));
 
 // ---- The daily level (src/stunts.js has its stunts): a new track every day, the same for everyone. ----

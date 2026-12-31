@@ -198,6 +198,21 @@
   #menu p.picked { margin: 6px 0 0; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; opacity: 0.75; }
   #menu .settings-panel { display: none; flex-direction: column; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 4px; background: rgba(6, 10, 20, 0.94); border: 2px solid #a8b4c8; }
   #menu .settings-panel.open { display: flex; }
+  /* Online levels (src/onlinelevels.js) */
+  #menu .olv-diffs, #menu .olv-sdiffs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin: 6px 0; }
+  #menu .olv-search { display: flex; gap: 8px; justify-content: center; align-items: center; margin: 8px 0; }
+  #menu .olv-search input, #menu .olv-share input { font: inherit; font-size: 16px; letter-spacing: normal; text-transform: none; padding: 8px 12px; border-radius: 8px; border: 1px solid #4a5a8a; background: #0e1430; color: #fff; width: 280px; }
+  #menu .olv-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: min(900px, 88vw); box-sizing: border-box; max-height: 52vh; overflow-y: auto; margin: 6px auto; }
+  #menu .olv-card { text-align: left; padding: 10px 14px; width: auto; min-width: 0; margin: 0; box-sizing: border-box; overflow: hidden; }
+  #menu.olv-sharing .tm-help { display: none; }
+  #menu .olv-card b { display: block; font-size: 17px; } #menu .olv-card span { font-size: 12px; opacity: 0.85; }
+  #menu .olv-card.d-easy { border-color: #3ac85a; } #menu .olv-card.d-medium { border-color: #f2c014; } #menu .olv-card.d-hard { border-color: #ff8a2a; }
+  #menu .olv-card.d-insane { border-color: #e83a2a; } #menu .olv-card.d-extreme { border-color: #b04aff; }
+  #menu .olv-empty, #menu .olv-note { grid-column: 1 / -1; opacity: 0.85; font-size: 14px; }
+  #menu .olv-share { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; text-align: left; }
+  #menu .olv-share input { width: auto; }
+  #menu .olv-by { font-size: 13px; margin: 0; opacity: 0.9; }
+  #menu .olv-msg { font-size: 13px; opacity: 0.9; margin: 2px 0; } #menu .olv-msg.ok { color: #7dffb0; }
   /* Badges (src/achievements.js) */
   #badge-toast { position: absolute; top: 14px; left: 50%; z-index: 30; display: flex; align-items: center; gap: 14px; padding: 10px 22px 10px 14px; pointer-events: none;
     transform: translate(-50%, -160%) skewX(-10deg); opacity: 0; transition: transform 0.35s, opacity 0.35s; border: 2px solid #ffd23a; border-radius: 4px;
@@ -252,6 +267,7 @@
   <script src="src/boss.js"></script>
   <script src="src/chase.js"></script>
   <script src="src/achievements.js"></script>
+  <script src="src/onlinelevels.js"></script>
   <script src="src/menu.js"></script>
   <script src="src/weather.js"></script>
   <script src="src/map.js"></script>
