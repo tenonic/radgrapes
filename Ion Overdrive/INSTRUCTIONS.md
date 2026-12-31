@@ -62,3 +62,5 @@ Instructions for the game, recorded in the order they were given.
 - Make the main menu neat: little icon buttons instead of big boxes.
 - Remove the emojis from the menu buttons (use our own drawn icons).
 - Make the menu look less "cute" and simple: a cool racing look.
+- Achievements: badges with coin prizes, like "win on Ultra" or "do 5 loops in one race".
+- Add a "Reset" button on the Badges screen.

@@ -407,6 +407,7 @@ function frame(now) {
   updateStunts(dt);                                       // (loop-the-loops and ramps over spikes on the daily level, in src/stunts.js)
   updatePowerups(dt);                                     // (item boxes, turbo, shield and oil, in src/powerups.js)
   updateRace(dt);                                         // (laps, positions and the finish, in src/race.js)
+  updateBadges(dt);                                       // (achievements, in src/achievements.js)
   updateChase(dt);                                        // (the police chase, in src/chase.js)
   updateBestLap(dt);                                      // (best lap times, in src/bestlap.js)
   updateOnline(dt);                                       // (online races, in src/online.js)

@@ -23,10 +23,11 @@ const ICON = {
   wave:  svg('<circle cx="24" cy="30" r="4"/><path d="M16 22 a11 11 0 0 1 16 0 M10 16 a19 19 0 0 1 28 0" fill="none" stroke-width="4"/><path d="M24 34 V43" fill="none"/>'),
   link:  svg('<rect x="5" y="18" width="20" height="12" rx="6" fill="none" stroke-width="5"/><rect x="23" y="18" width="20" height="12" rx="6" fill="none" stroke-width="5"/>'),
   gear:  svg('<path d="M21 5 H27 L28 11 L33 13 L38 9 L42 13 L38 18 L40 23 L45 24 V30 L39 31 L37 36 L41 40 L37 44 L32 40 L27 42 L26 47 H20 L19 41 L14 39 L9 43 L5 39 L9 34 L7 29 L2 28 V22 L8 21 L10 16 L6 11 L10 7 L15 11 L20 9 Z" transform="translate(0 -2) scale(1 1)"/><circle cx="24" cy="25" r="7"/>'),
+  medal: svg('<path d="M16 4 L22 18 M32 4 L26 18" fill="none"/><circle cx="24" cy="30" r="12"/><path d="M24 23 L26 28 L31 28 L27 31 L29 36 L24 33 L19 36 L21 31 L17 28 L22 28 Z" fill="currentColor" stroke-width="1.5"/>'),
   user:  svg('<circle cx="24" cy="16" r="9"/><path d="M8 42 a16 14 0 0 1 32 0 Z"/>'),
 };
 const MENU_ICONS = {                                       // which button gets which icon and short name
-  shop: [ICON.coin, "Shop"], cups: [ICON.cup, "Cups"], bosses: [ICON.crown, "Bosses"], chase: [ICON.siren, "Chase"],
+  shop: [ICON.coin, "Shop"], cups: [ICON.cup, "Cups"], bosses: [ICON.crown, "Bosses"], chase: [ICON.siren, "Chase"], badges: [ICON.medal, "Badges"],
   daily: [ICON.cal, "Daily"], host: [ICON.wave, "Host"], join: [ICON.link, "Join"],
 };
 function iconize(btn, icon, label, cls) {
@@ -55,7 +56,7 @@ if (menuEl) {
     // The small row
     const small = document.createElement("div"); small.className = "icon-row";
     const add = (b, key) => { if (b) { iconize(b, MENU_ICONS[key][0], MENU_ICONS[key][1], "ico-btn"); small.appendChild(b); } };
-    add(q(".shop-btn"), "shop"); add(q(".cup-btn:not(.boss-btn):not(.chase-btn)"), "cups"); add(q(".boss-btn"), "bosses"); add(q(".chase-btn"), "chase");
+    add(q(".shop-btn"), "shop"); add(q(".cup-btn:not(.boss-btn):not(.chase-btn)"), "cups"); add(q(".boss-btn"), "bosses"); add(q(".chase-btn"), "chase"); add(q(".badge-btn"), "badges");
     if (daily) { add(daily, "daily"); daily.classList.add("daily"); }
     add(q('[data-act="host"]'), "host"); add(q('[data-act="join"]'), "join");
     const gear = document.createElement("button"); gear.dataset.act = "settings"; gear.title = "Settings: AI cars, power-ups and weather";

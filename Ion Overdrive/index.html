@@ -191,13 +191,32 @@
   #menu .icon-row button { width: 78px; height: 66px; flex-direction: column; gap: 5px; }
   #menu .icon-row button .ico { font-size: 28px; } #menu .icon-row button em { font-size: 11px; letter-spacing: 1px; }
   #menu .icon-row .shop-btn { --c: #ffd23a; } #menu .icon-row .cup-btn { --c: #ffb02a; } #menu .icon-row .boss-btn { --c: #ff4a4a; }
-  #menu .icon-row .chase-btn { --c: #5a8aff; } #menu .icon-row .daily { --c: #ff7a3a; }
+  #menu .icon-row .chase-btn { --c: #5a8aff; } #menu .icon-row .badge-btn { --c: #ffe27a; } #menu .icon-row .daily { --c: #ff7a3a; }
   #menu .icon-row [data-act="host"], #menu .icon-row [data-act="join"] { --c: #ff4fd8; }
   #menu .icon-row [data-act="settings"] { --c: #a8b4c8; }
   #menu .icon-row [data-act="settings"].on { background: linear-gradient(160deg, #3a4458, #101622); }
   #menu p.picked { margin: 6px 0 0; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; opacity: 0.75; }
   #menu .settings-panel { display: none; flex-direction: column; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 4px; background: rgba(6, 10, 20, 0.94); border: 2px solid #a8b4c8; }
   #menu .settings-panel.open { display: flex; }
+  /* Badges (src/achievements.js) */
+  #badge-toast { position: absolute; top: 14px; left: 50%; z-index: 30; display: flex; align-items: center; gap: 14px; padding: 10px 22px 10px 14px; pointer-events: none;
+    transform: translate(-50%, -160%) skewX(-10deg); opacity: 0; transition: transform 0.35s, opacity 0.35s; border: 2px solid #ffd23a; border-radius: 4px;
+    background: linear-gradient(160deg, rgba(40, 30, 6, 0.96), rgba(8, 8, 14, 0.96)); box-shadow: 0 0 22px rgba(255, 210, 58, 0.55); color: #fff; }
+  #badge-toast.show { transform: translate(-50%, 0) skewX(-10deg); opacity: 1; }
+  #badge-toast > * { transform: skewX(10deg); }
+  #badge-toast small { display: block; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #ffd23a; }
+  #badge-toast b { display: block; font-size: 24px; font-style: italic; text-transform: uppercase; letter-spacing: 1px; }
+  #badge-toast span { font-size: 14px; opacity: 0.9; }
+  .medal { font-style: normal; display: inline-flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 50%; font-size: 26px;
+    background: radial-gradient(circle at 35% 30%, #fff2a8, #ffc23a 55%, #b07a00); color: #5a3a00; border: 2px solid #ffe27a; flex: none; }
+  #menu .badge-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; width: min(1240px, 96vw); }
+  #menu .badge { display: flex; align-items: center; gap: 8px; padding: 3px 8px; border: 2px solid #3a4458; border-radius: 4px; background: rgba(8, 12, 22, 0.9); text-align: left; }
+  #menu .badge .medal { width: 28px; height: 28px; font-size: 15px; filter: grayscale(1) brightness(0.5); }
+  #menu .badge.got { border-color: #ffd23a; } #menu .badge.got .medal { filter: none; }
+  #menu .badge div { flex: 1; } #menu .badge b { display: block; font-size: 14px; } #menu .badge span { display: block; font-size: 11px; opacity: 0.8; line-height: 1.25; }
+  #menu .online-row button.reset { border-color: #ff5a5a; } #menu .online-row button.reset b { color: #ff8a7a; }
+  #menu .online-row button.reset.ask { background: rgba(70, 10, 14, 0.95); box-shadow: 0 0 14px #ff3a3a; }
+  #menu .badge em { font-style: normal; font-size: 13px; color: #ffd23a; white-space: nowrap; }
   .bust-bar { display: inline-block; width: 90px; height: 12px; border: 2px solid #fff; border-radius: 6px; vertical-align: middle; overflow: hidden; }
   .bust-bar i { display: block; height: 100%; background: linear-gradient(90deg, #3a6aff, #ff2030); }
   #menu .boss-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -232,6 +251,7 @@
   <script src="src/championship.js"></script>
   <script src="src/boss.js"></script>
   <script src="src/chase.js"></script>
+  <script src="src/achievements.js"></script>
   <script src="src/menu.js"></script>
   <script src="src/weather.js"></script>
   <script src="src/map.js"></script>

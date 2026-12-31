@@ -229,7 +229,7 @@ function barrier(c, i) {
   if (c.v > 10 && Math.random() < 0.5) sparks(pos.x + sx * Math.sign(lat) * 1.1, 0.4, pos.z + sz * Math.sign(lat) * 1.1, 3);   // (scraping the barrier)
   if (c.me) speed *= 0.985; else c.r.speed *= 0.985;
 }
-const markDone = (c, s) => { c.g.userData.done = c.g.userData.done || new Set(); c.g.userData.done.add(stunts.indexOf(s)); };
+const markDone = (c, s) => { if (c.me) badgeStunt(s.kind); c.g.userData.done = c.g.userData.done || new Set(); c.g.userData.done.add(stunts.indexOf(s)); };
 
 // ---- The cliff jump clip: slow motion, black bars like a movie, and a camera beside the lava watching you fly ----
 const cineEl = document.createElement("div"); cineEl.id = "cine"; cineEl.innerHTML = "<div></div><div></div><b>CLIFF JUMP!</b>"; document.body.appendChild(cineEl);

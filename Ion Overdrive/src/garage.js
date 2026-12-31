@@ -260,7 +260,7 @@ if (menuEl) {
     else if (d.buy) {
       const k = d.buy;
       if (coins >= CARS[k].price && !hasCar(k)) {
-        coins -= CARS[k].price; ownedCars.push(k); saveCoins();
+        coins -= CARS[k].price; ownedCars.push(k); saveCoins(); badgeEvent("buy");
         myCar = k; myColor = CARS[k].color; saveChoice(); ride = myRide(); showShop();
         toastStunt("New car: " + CARS[k].name + "!");
       }
