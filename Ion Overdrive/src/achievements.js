@@ -1,5 +1,5 @@
 // Ion Overdrive: achievements (badges with coin prizes).
-//  - 24 badges, for winning on hard difficulties, doing stunts, long drifts, top speed, beating bosses,
+//  - 25 badges, for winning on hard difficulties, doing stunts, long drifts, top speed, beating bosses,
 //    escaping the police and more. Each one gives its coins once, the first time you earn it.
 //  - When you earn one, a banner slides in at the top: the badge, its name and the coins.
 //  - The menu's "Badges" button (key J) shows them all: the ones you have, and how to get the others.
@@ -33,6 +33,7 @@ const BADGES = [
   { key: "rich", name: "Rich", how: "Have 5000 coins at once", coins: 200 },
   { key: "online", name: "Online Racer", how: "Finish an online race", coins: 100 },
   { key: "maker", name: "Track Designer", how: "Race on a track you drew", coins: 50 },
+  { key: "shortcut", name: "Secret Finder", how: "Find a secret shortcut", coins: 150 },
 ];
 let badges = (() => { try { const b = JSON.parse(localStorage.getItem(acctKey("ionOverdriveBadges"))); return Array.isArray(b) ? b : []; } catch (e) { return []; } })();
 // Badges whose coins were already paid: they stay paid after a reset, so a badge never pays twice.

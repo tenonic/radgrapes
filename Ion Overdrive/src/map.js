@@ -56,6 +56,30 @@ const shown = (i) => !FIN || (i % N) <= FIN + 70 || (i % N) >= N - 70;
 
 // A flat ribbon along the track from `in` to `out` (distances from the middle line; + is to the left).
 // With `tile` (meters), it also gets texture coordinates: across from 0 to 1, along the road 1 per `tile` meters.
+// ---- A secret shortcut (on some levels): a narrow dirt path that leaves the road and comes back further on. ----
+// SC.pts are the points down its middle, from where it leaves the road (piece SC.a) to where it comes back (SC.b).
+// It bends left and right on the way. The hedges, rocks and how it drives are in src/shortcuts.js.
+const SC_W = 7;                                           // (how wide the dirt path is: half the road)
+const SC = TRACK.shortcut ? (() => {
+  const [fa, fb, round] = TRACK.shortcut, a = Math.round(fa * N), b = Math.round(fb * N), P = along[a], Q = along[b], d = P.distanceTo(Q);
+  const c = new THREE.CubicBezierCurve3(P, P.clone().addScaledVector(curve.getTangentAt(a / N), d * round),   // (a smooth curve that leaves and joins the road gently)
+    Q.clone().addScaledVector(curve.getTangentAt(b / N), -d * round), Q);
+  const pts = c.getSpacedPoints(Math.ceil(c.getLength() / 2));
+  const M = pts.length - 1, out = pts.map((p, k) => {           // (plus a gentle wiggle left and right in the middle)
+    const u = k / M, t = c.getTangentAt(u), w = TRACK.shortcut[3] === "tunnel" ? 0 : Math.sin(u * Math.PI * 4) * Math.sin(u * Math.PI) * 2;   // (a tunnel is smooth)
+    return p.clone().add(new THREE.Vector3(-t.z, 0, t.x).multiplyScalar(w));
+  });
+  let len = 0; for (let k = 1; k <= M; k++) len += out[k].distanceTo(out[k - 1]);
+  return { a, b, len, pts: out };
+})() : null;
+// Is (x, z) on the shortcut? Gives how far along it (0 to 1), or -1.
+function onShortcut(x, z) {
+  if (!SC) return -1;
+  let best = Infinity, k = 0;
+  for (let i = 0; i < SC.pts.length; i++) { const d = (SC.pts[i].x - x) ** 2 + (SC.pts[i].z - z) ** 2; if (d < best) { best = d; k = i; } }
+  return Math.sqrt(best) < SC_W / 2 + 0.6 ? k / (SC.pts.length - 1) : -1;
+}
+const nearShortcut = (x, z, gap) => SC && SC.pts.some((p, i) => i % 2 === 0 && Math.hypot(p.x - x, p.z - z) < SC_W / 2 + gap);
 const alongDist = [0];                                    // (how far along the road each piece is, in meters)
 for (let i = 1; i <= N; i++) alongDist.push(alongDist[i - 1] + along[i % N].distanceTo(along[i - 1]));
 function ribbon(inner, outer, y, material, stripes, tile) {
@@ -290,7 +314,7 @@ if (TRACK.trees !== "buildings") {
       const p = along[Math.floor(rand() * (FIN + 60))], a = rand() * Math.PI * 2, r = 20 + rand() * 230;
       x = p.x + Math.cos(a) * r; z = p.z + Math.sin(a) * r;
     }
-    if (!nearTrack(x, z) && Math.hypot(x - sp.x, z - sp.z) > 60) spots.push([x, z, 0.7 + rand() * 0.7, rand() * Math.PI * 2, rand()]);
+    if (!nearTrack(x, z) && !nearShortcut(x, z, 9) && Math.hypot(x - sp.x, z - sp.z) > 60) spots.push([x, z, 0.7 + rand() * 0.7, rand() * Math.PI * 2, rand()]);
   }
   const glow = TRACK.trees === "crystal" ? 0.7 : 0;      // (crystals glow in the dark)
   const flat = TRACK.trees !== "palm";                    // (flat-shaded faces: a neat low-poly look)
@@ -331,7 +355,7 @@ if (TRACK.trees === "buildings") {
   const spots = [];
   while (spots.length < TRACK.treeCount) {
     const x = (rand() - 0.5) * 1000, z = (rand() - 0.5) * 1000, w = 12 + rand() * 12, d = 12 + rand() * 12;
-    if (nearTrack(x, z, 10 + Math.max(w, d) * 0.75) || Math.hypot(x - sp.x, z - sp.z) < 70) continue;
+    if (nearTrack(x, z, 10 + Math.max(w, d) * 0.75) || nearShortcut(x, z, 6 + Math.max(w, d) * 0.75) || Math.hypot(x - sp.x, z - sp.z) < 70) continue;
     if (spots.some((o) => Math.abs(o.x - x) < (o.w + w) / 2 + 3 && Math.abs(o.z - z) < (o.d + d) / 2 + 3)) continue;   // (no overlapping)
     spots.push({ x, z, w, d });
   }
@@ -405,6 +429,7 @@ function frame(now) {
   updateRacers(dt);                                       // (moves the AI racers, in src/racers.js)
   updateBoss(dt);                                         // (a boss race's intro clip, in src/boss.js)
   updateStunts(dt);                                       // (loop-the-loops and ramps over spikes on the daily level, in src/stunts.js)
+  updateShortcuts(dt);                                    // (the secret shortcut's hedges, rocks and tunnel, in src/shortcuts.js; after the stunts, which set the car's height)
   updatePowerups(dt);                                     // (item boxes, turbo, shield and oil, in src/powerups.js)
   updateRace(dt);                                         // (laps, positions and the finish, in src/race.js)
   updateBadges(dt);                                       // (achievements, in src/achievements.js)

@@ -64,3 +64,8 @@ Instructions for the game, recorded in the order they were given.
 - Make the menu look less "cute" and simple: a cool racing look.
 - Achievements: badges with coin prizes, like "win on Ultra" or "do 5 loops in one race".
 - Add a "Reset" button on the Badges screen.
+- Secret shortcuts: hidden paths in some levels, risky but faster (they must not let you skip stunts).
+- Add a secret shortcut to Hyper Core too (after the cliff jumps, so none can be skipped).
+- Make the Hyper Core shortcut an underground secret tunnel: a hole hidden behind blue rocks, spikes to dodge inside, and touching a spike teleports you back to the start of the shortcut.
+- The tunnel was too hard and glitched at the start: make it easier and fix the glitch.
+- Bring back the smooth ramps going down and up in the tunnel, with no glitches.

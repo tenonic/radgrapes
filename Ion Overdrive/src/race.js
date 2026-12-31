@@ -36,7 +36,8 @@ function updateRace(dt) {
   for (const r of runners) {
     if (r.remote) continue;                                // (your online friend's laps come from their computer, in src/online.js)
     const before = r.idx;
-    r.idx = nearestPiece(r.pos, r.idx, 40);
+    const sk = shortcutIdx(r.pos);                         // (on the secret shortcut: counts as the road it skips, src/shortcuts.js)
+    r.idx = sk >= 0 ? sk : nearestPiece(r.pos, r.idx, 40);
     if (before > N - 60 && r.idx < 60) r.crossings++;     // crossed the line going forward
     if (before < 60 && r.idx > N - 60) r.crossings--;     // crossed it backwards
     if (!r.finished && (FIN ? r.crossings >= 1 && r.idx >= FIN && r.idx < FIN + 200 : r.crossings > LAPS)) {   // (the first crossing is the start of lap 1; a one-way level ends at its finish line)
