@@ -18,7 +18,7 @@ let raceTime = 0, finishers = 0;
 
 document.getElementById("trackname").innerHTML = TRACK.name +
   (CUP_RACE ? `<small>${CUPS[CUP_RACE.cup].name} · race ${CUP_RACE.race + 1} of 4</small>` : "") +
-  (BOSS_RACE ? `<small>Boss race: ${BOSS_RACE.name}</small>` : "");
+  (BOSS_RACE ? `<small>Boss race: ${BOSS_RACE.name}</small>` : "") + (CHASE ? "<small>Police chase</small>" : "");
 const lapEl = document.getElementById("lap"), placeEl = document.getElementById("place"), timeEl = document.getElementById("time");
 const resultEl = document.getElementById("result");
 
@@ -31,6 +31,7 @@ function clock(t) { const m = Math.floor(t / 60), s = (t % 60).toFixed(1); retur
 function updateRace(dt) {
   const go = countdown <= 0.5;
   if (go) raceTime += dt;                                  // (keeps running after you finish, to time the others)
+  if (CHASE) return;                                       // (a police chase has no laps: src/chase.js)
 
   for (const r of runners) {
     if (r.remote) continue;                                // (your online friend's laps come from their computer, in src/online.js)

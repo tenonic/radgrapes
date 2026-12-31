@@ -14,6 +14,7 @@ function showBest() { if (bestEl) bestEl.textContent = best ? "Best lap " + cloc
 showBest();
 
 function updateBestLap(dt) {
+  if (CHASE) return;                                       // (no lap times in a police chase)
   // A new lap starts each time you cross the line going forward.
   if (you.crossings !== lastCrossings) {
     if (you.crossings > lastCrossings) {
