@@ -144,7 +144,7 @@ car.position.copy(gridSpot(0, ONLINE === "join" ? -1 : 1));   // (online, the fr
 let countdown = 3.5;                                      // seconds until GO
 const countEl = document.getElementById("countdown");
 function updateCountdown(dt) {
-  if (menuOpen || onlineWaiting) return;                  // (waits while you pick a track, or for your online friend)
+  if (menuOpen || onlineWaiting || bossIntro > 0) return;   // (waits while you pick a track, for your online friend, or for a boss's intro clip)
   countdown -= dt;
   if (!countEl) return;
   if (countdown > 0.5) countEl.textContent = Math.ceil(countdown - 0.5);

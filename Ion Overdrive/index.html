@@ -154,6 +154,12 @@
   #cine div:first-child { top: 0; } #cine div:nth-child(2) { bottom: 0; }
   #cine b { position: absolute; bottom: 13vh; left: 0; right: 0; text-align: center; font-size: 44px; font-weight: 900; letter-spacing: 6px; color: #ffd23a; text-shadow: 0 0 18px #ff5a1a, 0 3px 6px #000; }
   body.cine #cine { display: block; }
+  #cine b small { display: block; font-size: 22px; letter-spacing: 1px; color: #fff; margin-top: 6px; }
+  body.boss-intro #countdown, body.boss-intro #result { visibility: hidden; }
+  #menu .boss-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #menu .boss-grid button.locked { opacity: 0.55; cursor: default; }
+  #menu .boss-grid button.beaten { border-color: #ffd23a; }
+  #menu .boss-grid i.won { color: #ffd23a; font-style: normal; }
   body.cine #race, body.cine #minimap, body.cine #title, body.cine #help, body.cine #coins { visibility: hidden; }
 </style>
 </head>
@@ -180,6 +186,7 @@
   <script src="src/garage.js"></script>
   <script src="src/trackmaker.js"></script>
   <script src="src/championship.js"></script>
+  <script src="src/boss.js"></script>
   <script src="src/weather.js"></script>
   <script src="src/map.js"></script>
   <script src="src/scenery.js"></script>

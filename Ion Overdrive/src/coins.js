@@ -23,6 +23,7 @@ showCoins();
 
 // Coins for finishing a race in place p (1 to 4).
 function raceReward(p) {
+  if (typeof BOSS_RACE !== "undefined" && BOSS_RACE) return p === 1 ? BOSS_RACE.prize : 20;   // (a boss race: its prize for a win, src/boss.js)
   const base = [50, 30, 20, 10][p - 1] || 10, times = { easy: 1, medium: 1.5, hard: 2, insane: 3, extreme: 4, ultra: 5 }[difficulty] || 1;
   // (Insane, Extreme, Ultra and the Bonus level pay at least their own prize, whatever racers you picked:
   //  1st place 150, 200, 220 and 450 coins; 2nd, 3rd and 4th get the same share of it as usual: 3/5, 2/5, 1/5.)

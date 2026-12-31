@@ -56,3 +56,5 @@ Instructions for the game, recorded in the order they were given.
 - Hyper Core is not an Ultra level, but a Bonus level.
 - Insane levels give 150 coins, Ultra levels 220, and the Bonus level 450.
 - Make Blizzard 10% thinner.
+- Add boss races, a police chase, achievements and secret shortcuts (one at a time). Boss races: after each group of levels, race one super-fast boss with its own car and an intro clip; beating it wins you that car.
+- Make the boss Inferno 10.5% slower.
