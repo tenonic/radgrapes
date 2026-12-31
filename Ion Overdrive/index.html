@@ -39,6 +39,8 @@
   #menu button.levels-btn b { font-size: 28px; color: #ffd27a; letter-spacing: 2px; }
   #menu button.cup-btn { border-color: #ffd23a; text-align: center; background: rgba(40, 30, 5, 0.85); }
   #menu button.cup-btn b { color: #ffd23a; }
+  #menu button.boss-btn { border-color: #ff5a5a; background: rgba(45, 8, 12, 0.85); } #menu button.boss-btn b { color: #ff7a6a; }
+  #menu button.chase-btn { border-color: #5a8aff; background: rgba(8, 16, 45, 0.85); } #menu button.chase-btn b { color: #8ab0ff; }
   #trackname small { display: block; font-size: 17px; color: #ffd23a; }
   #result .cup-box { display: inline-block; margin-top: 14px; padding: 12px 26px; border: 2px solid #ffd23a; border-radius: 14px; background: rgba(10, 12, 24, 0.85); font-size: 22px; color: #fff; text-shadow: none; }
   #result .cup-box b { display: block; font-size: 26px; color: #ffd23a; }
@@ -156,6 +158,48 @@
   body.cine #cine { display: block; }
   #cine b small { display: block; font-size: 22px; letter-spacing: 1px; color: #fff; margin-top: 6px; }
   body.boss-intro #countdown, body.boss-intro #result { visibility: hidden; }
+  #menu .modes-row { display: flex; gap: 6px; } #menu .modes-row button { width: 136px; padding: 6px 8px; } #menu .modes-row button b { font-size: 17px; white-space: nowrap; } #menu .modes-row button span { font-size: 12px; }
+  /* The main menu's buttons (src/menu.js): dark, slanted racing panels with neon edges and line icons */
+  #menu.main h2 { font-size: 58px; font-style: italic; font-weight: 900; text-transform: uppercase; letter-spacing: 5px; margin: 0 0 10px;
+    background: linear-gradient(180deg, #ffffff 0%, #bff6ff 45%, #2ee6ff 55%, #0a8ac8 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 3px 0 #04101c) drop-shadow(0 0 16px rgba(46, 230, 255, 0.55)); transform: skewX(-8deg); }
+  #menu.main h2::after { content: ""; display: block; height: 3px; margin: 2px auto 0; width: 70%; background: linear-gradient(90deg, transparent, #2ee6ff, #ff3ad8, transparent); }
+  #menu .icon-menu { display: flex; align-items: stretch; gap: 14px; margin: 4px 0 4px; }
+  #menu .icon-menu button, #menu .icon-row button { --c: #2ee6ff; position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0;
+    transform: skewX(-12deg); border: 2px solid var(--c); border-radius: 4px; color: #fff; text-align: center;
+    background: linear-gradient(160deg, rgba(30, 44, 66, 0.96), rgba(6, 10, 20, 0.96) 60%), #060a14;
+    box-shadow: 0 0 14px color-mix(in srgb, var(--c) 45%, transparent), inset 0 0 18px color-mix(in srgb, var(--c) 18%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    transition: transform 0.12s, box-shadow 0.12s, background 0.12s; }
+  #menu .icon-menu button > *, #menu .icon-row button > * { transform: skewX(12deg); }
+  #menu .icon-menu button:hover, #menu .icon-row button:hover { transform: skewX(-12deg) translateY(-3px);
+    box-shadow: 0 0 24px var(--c), inset 0 0 26px color-mix(in srgb, var(--c) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+  #menu .icon-menu button:active, #menu .icon-row button:active { transform: skewX(-12deg) translateY(1px); }
+  #menu .icon-menu button::before, #menu .icon-row button::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--c); transform: none; }
+  #menu .ico { font-style: normal; line-height: 1; position: relative; color: var(--c); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c) 70%, transparent)); }
+  #menu .ico svg { display: block; width: 1em; height: 1em; overflow: visible; }
+  #menu .mini-ico svg { width: 18px; height: 18px; vertical-align: -3px; margin-right: 4px; color: #6ae8ff; }
+  #menu .icon-menu em, #menu .icon-row em { font-style: italic; font-weight: 900; text-transform: uppercase; letter-spacing: 1.5px; color: #fff; }
+  #menu button.play-btn { --c: #2ee6ff; width: 280px; height: 112px; flex-direction: row;
+    background: linear-gradient(160deg, #0d4a6a, #06263e 55%, #041626); }
+  #menu button.play-btn .ico { font-size: 54px; color: #fff; filter: drop-shadow(0 0 10px #2ee6ff); }
+  #menu button.play-btn em { font-size: 34px; letter-spacing: 4px; text-shadow: 0 0 14px #2ee6ff; }
+  #menu button.side-btn { width: 150px; height: 112px; flex-direction: column; gap: 6px; }
+  #menu button.garage-btn.side-btn { --c: #ff9a2a; } #menu button.maker-btn.side-btn { --c: #3aff9a; }
+  #menu button.side-btn .ico { font-size: 44px; } #menu button.side-btn em { font-size: 15px; }
+  #menu .side-btn .ico .dot { position: absolute; right: -10px; bottom: -2px; width: 12px; height: 12px; border: 2px solid #060a14; }
+  #menu .icon-row { display: flex; gap: 8px; margin-top: 6px; }
+  #menu .icon-row button { width: 78px; height: 66px; flex-direction: column; gap: 5px; }
+  #menu .icon-row button .ico { font-size: 28px; } #menu .icon-row button em { font-size: 11px; letter-spacing: 1px; }
+  #menu .icon-row .shop-btn { --c: #ffd23a; } #menu .icon-row .cup-btn { --c: #ffb02a; } #menu .icon-row .boss-btn { --c: #ff4a4a; }
+  #menu .icon-row .chase-btn { --c: #5a8aff; } #menu .icon-row .daily { --c: #ff7a3a; }
+  #menu .icon-row [data-act="host"], #menu .icon-row [data-act="join"] { --c: #ff4fd8; }
+  #menu .icon-row [data-act="settings"] { --c: #a8b4c8; }
+  #menu .icon-row [data-act="settings"].on { background: linear-gradient(160deg, #3a4458, #101622); }
+  #menu p.picked { margin: 6px 0 0; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; opacity: 0.75; }
+  #menu .settings-panel { display: none; flex-direction: column; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 4px; background: rgba(6, 10, 20, 0.94); border: 2px solid #a8b4c8; }
+  #menu .settings-panel.open { display: flex; }
+  .bust-bar { display: inline-block; width: 90px; height: 12px; border: 2px solid #fff; border-radius: 6px; vertical-align: middle; overflow: hidden; }
+  .bust-bar i { display: block; height: 100%; background: linear-gradient(90deg, #3a6aff, #ff2030); }
   #menu .boss-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #menu .boss-grid button.locked { opacity: 0.55; cursor: default; }
   #menu .boss-grid button.beaten { border-color: #ffd23a; }
@@ -187,6 +231,8 @@
   <script src="src/trackmaker.js"></script>
   <script src="src/championship.js"></script>
   <script src="src/boss.js"></script>
+  <script src="src/chase.js"></script>
+  <script src="src/menu.js"></script>
   <script src="src/weather.js"></script>
   <script src="src/map.js"></script>
   <script src="src/scenery.js"></script>

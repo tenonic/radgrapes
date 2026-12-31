@@ -53,7 +53,8 @@ function updateMinimap() {
   racers.forEach((r, i) => {                              // the AI racers: colored dots
     const [x, y] = toMap(r.group.position.x, r.group.position.z);
     mapCtx.beginPath(); mapCtx.arc(x, y, 4, 0, Math.PI * 2);
-    mapCtx.fillStyle = DOT_COLORS[i]; mapCtx.fill();
+    mapCtx.fillStyle = DOT_COLORS[i] || "#3a6aff";   // (police cars that joined a chase later: blue)
+    mapCtx.fill();
     mapCtx.strokeStyle = "#000"; mapCtx.lineWidth = 1; mapCtx.stroke();
   });
   // Arrows in each car's color. Yours goes on top, with a white edge so you can always find it.

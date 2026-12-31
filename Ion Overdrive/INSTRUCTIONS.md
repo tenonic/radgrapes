@@ -58,3 +58,7 @@ Instructions for the game, recorded in the order they were given.
 - Make Blizzard 10% thinner.
 - Add boss races, a police chase, achievements and secret shortcuts (one at a time). Boss races: after each group of levels, race one super-fast boss with its own car and an intro clip; beating it wins you that car.
 - Make the boss Inferno 10.5% slower.
+- Police chase: get away from police cars for as long as you can, and earn coins for every second.
+- Make the main menu neat: little icon buttons instead of big boxes.
+- Remove the emojis from the menu buttons (use our own drawn icons).
+- Make the menu look less "cute" and simple: a cool racing look.

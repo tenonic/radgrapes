@@ -8,7 +8,8 @@
 // Uses the track from src/map.js and makeCar, gridSpot, countdown, car, speed from src/car.js.
 
 const LOOK_AHEAD = 10;                                     // how many track pieces ahead a racer aims (fewer when slow, so it does not cut hairpins)
-const racers = (BOSS_RACE ? [                              // (a boss race: just the boss, beside you, src/boss.js)
+const racers = CHASE ? [policeAt(gridSpot(3, 1), Math.atan2(st.x, st.z), 1), policeAt(gridSpot(3, -1), Math.atan2(st.x, st.z), -1)]   // (a police chase: the police, src/chase.js)
+  : (BOSS_RACE ? [                              // (a boss race: just the boss, beside you, src/boss.js)
   { color: CARS[BOSS_RACE.car].color, look: BOSS_RACE.car, level: BOSS_RACE.level, row: 0, side: -1, top: BOSS_RACE.top, pace: BOSS_RACE.pace || 1 },
 ] : [
   { color: 0xe83a2a, row: ONLINE ? 1 : 0, side: ONLINE ? 1 : -1, top: 44 },   // red: the fastest (online it starts behind the two players)
@@ -46,6 +47,7 @@ function updateRacers(dt) {
   }
   const go = countdown <= 0.5;
   for (const r of racers) {
+    if (r.police) { policeDrive(r, dt, go); continue; }
     const L = LEVELS[r.level || difficulty];               // (the difficulty, from src/tracks.js; a boss has its own)
     const pos = r.group.position;
     r.idx = nearestPiece(pos, r.idx, 20);
