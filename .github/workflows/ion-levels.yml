@@ -1,0 +1,102 @@
+# Ion Overdrive online levels: when someone presses "Publish" in the game's track maker, a GitHub page opens with
+# a new issue titled "Level: <name>" and the level packed in its text (ION1-...). When they press Create, this robot
+# checks the level and adds it to "Ion Overdrive/online-levels.json", which the game reads to show online levels.
+#  - It only ever ADDS a level: it can't change or delete levels that are already there.
+#  - Everything in the issue is treated as untrusted text: it is checked in JavaScript and never run as a command.
+#  - The level's name: the title after "Level:" if the person changed it there, otherwise the name packed in the level.
+#  - It also looks at all open issues with a level when it's run by hand, when this file changes, and every 6 hours,
+#    so an issue made before the robot existed (or while GitHub was busy) still gets added.
+#  - It answers on each issue (added, or what was wrong) and closes it.
+name: Ion Overdrive online levels
+
+on:
+  issues:
+    types: [opened]
+  push:
+    branches: [main]
+    paths: [".github/workflows/ion-levels.yml"]
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */6 * * *"
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: ion-levels
+  cancel-in-progress: false
+
+jobs:
+  add-levels:
+    if: github.event_name != 'issues' || contains(github.event.issue.body, 'ION1-')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the levels and add them
+        id: add
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("fs");
+            const FILE = "Ion Overdrive/online-levels.json";
+            const DIFFS = ["easy", "medium", "hard", "insane", "extreme"];
+            const clean = (s, n) => String(s || "").replace(/[<>&"'`\\|;]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
+            let issues;
+            if (context.eventName === "issues") issues = [context.payload.issue];
+            else {
+              const open = await github.paginate(github.rest.issues.listForRepo, { ...context.repo, state: "open", per_page: 100 });
+              issues = open.filter((i) => !i.pull_request && String(i.body || "").includes("ION1-"));
+            }
+            let all = [];
+            try { all = JSON.parse(fs.readFileSync(FILE, "utf8")); } catch (e) { all = []; }
+            if (!Array.isArray(all)) all = [];
+            const replies = [];
+            let added = 0;
+            for (const issue of issues) {
+              const reply = (text) => replies.push({ number: issue.number, text });
+              const m = String(issue.body || "").match(/ION1-([A-Za-z0-9_-]{10,3000})/);
+              if (!m) { reply("I couldn't find a level in this issue. Use the Publish button in the Ion Overdrive track maker."); continue; }
+              let level = null;
+              try {
+                const txt = Buffer.from(m[1].replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
+                const [v, name, by, diff, look, pts] = txt.split("|");
+                const fromTitle = /^\s*level\s*:/i.test(issue.title || "") ? clean(String(issue.title).replace(/^\s*level\s*:/i, ""), 24) : "";
+                const points = String(pts).split(";").map((p) => p.split(",").map(Number));
+                if (v === "1") level = { name: fromTitle || clean(name, 24), by: clean(by, 16) || "Someone", diff, look: Math.round(Number(look)), points };
+              } catch (e) { level = null; }
+              const ok = level && level.name && DIFFS.includes(level.diff) && level.look >= 0 && level.look <= 3 &&
+                Array.isArray(level.points) && level.points.length >= 5 && level.points.length <= 40 &&
+                level.points.every((p) => p.length === 2 && p.every((n) => Number.isFinite(n) && Math.abs(n) <= 300));
+              if (!ok) { reply("This level doesn't look right, so it wasn't added. Try Publish again from the track maker."); continue; }
+              level.points = level.points.map(([x, z]) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10]);
+              if (all.some((l) => JSON.stringify(l.points) === JSON.stringify(level.points))) { reply("This level is already online!"); continue; }
+              if (all.length >= 1000) { reply("The online list is full for now, sorry."); continue; }
+              all.push({ ...level, t: Date.now() });
+              added++;
+              reply(`Your level "${level.name}" is online! In Ion Overdrive, open Online levels to find it (it can take a few minutes to show up).`);
+            }
+            if (added) fs.writeFileSync(FILE, "[\n" + all.map((l) => JSON.stringify(l)).join(",\n") + "\n]\n");
+            fs.writeFileSync(process.env.RUNNER_TEMP + "/replies.json", JSON.stringify(replies));
+            core.setOutput("added", String(added));
+
+      - name: Save the online list
+        if: steps.add.outputs.added != '0'
+        run: |
+          git config user.name "ion-levels-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "Ion Overdrive/online-levels.json"
+          git commit -m "Ion Overdrive: add online levels"
+          git pull --rebase
+          git push
+
+      - name: Answer on the issues
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const replies = JSON.parse(require("fs").readFileSync(process.env.RUNNER_TEMP + "/replies.json", "utf8"));
+            for (const r of replies) {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: r.number, body: r.text });
+              await github.rest.issues.update({ ...context.repo, issue_number: r.number, state: "closed" });
+            }

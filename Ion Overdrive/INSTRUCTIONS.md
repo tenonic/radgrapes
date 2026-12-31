@@ -69,3 +69,4 @@ Instructions for the game, recorded in the order they were given.
 - Make the Hyper Core shortcut an underground secret tunnel: a hole hidden behind blue rocks, spikes to dodge inside, and touching a spike teleports you back to the start of the shortcut.
 - The tunnel was too hard and glitched at the start: make it easier and fix the glitch.
 - Bring back the smooth ramps going down and up in the tunnel, with no glitches.
+- Online levels: share your levels online and find levels by difficulty and name, or press Random. Show who made each level (user name), and let you name it and pick its difficulty. No codes, and no setup.

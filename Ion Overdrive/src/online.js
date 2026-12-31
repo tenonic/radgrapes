@@ -93,7 +93,7 @@ if (ONLINE) {
         const d = checkTrackData(m.custom);
         if (!d) { say("Your friend's track could not be loaded.<br><small>T: back to the menu</small>"); return; }
         if (!(TRACK.shared && JSON.stringify(TRACK.custom) === JSON.stringify(d))) {
-          sessionStorage.setItem("ionOverdriveSharedTrack", JSON.stringify(d));
+          sessionStorage.setItem("ionOverdriveSharedTrack", JSON.stringify(d)); sessionStorage.removeItem("ionOverdriveSharedName");
           location.search = `?track=${MY_TRACK_NUM}&online=join&room=${ROOM}&shared&go${extra}`; return;
         }
       } else if (m.track !== TRACK_NUM || TRACK.custom) { location.search = `?track=${m.track}&online=join&room=${ROOM}&go${extra}`; return; }
