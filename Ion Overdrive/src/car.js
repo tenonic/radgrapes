@@ -194,7 +194,8 @@ function updateCar(dt) {
   const left = !spinning && (keys.KeyA || keys.ArrowLeft), right = !spinning && (keys.KeyD || keys.ArrowRight);
   const road = onRoad(car.position.x, car.position.z);
   const turbo = playerFx.turbo > 0;                        // (a turbo: higher top speed and quicker speeding up)
-  const top = (road ? ride.top * WX.top : ride.grass) + (turbo ? 12 : 0);
+  const dirt = !road && (onShortcut(car.position.x, car.position.z) >= 0 || car.position.y < -0.3);   // (the dirt of a secret shortcut: a bit slower than the road, but the tunnel floor is as fast; src/shortcuts.js)
+  const top = (road ? ride.top * WX.top : dirt ? ride.top * WX.top * (car.position.y < -0.3 ? 1 : 0.88) : ride.grass) + (turbo ? 12 : 0);
 
   if (turbo && speed >= 0) speed += 20 * dt;
   if (gas) speed += (speed < 0 ? BRAKE : ride.accel) * dt;
@@ -248,7 +249,8 @@ function updateCar(dt) {
   }
   // The camera: behind and above the car, catching up smoothly.
   const fx = Math.sin(moveDir), fz = Math.cos(moveDir);    // (follows the way the car moves, so you see it slide)
-  camTarget.set(car.position.x - fx * 11, 4.5 + car.position.y * 0.7, car.position.z - fz * 11);   // (higher when you're in the air or in a loop)
+  camTarget.set(car.position.x - fx * 11, car.position.y < -0.3 ? car.position.y + 4 : 4.5 + car.position.y * 0.7, car.position.z - fz * 11);   // (underground in a secret tunnel: stay under the roof)   // (higher when you're in the air or in a loop)
+  if (car.position.y < -0.3 && typeof tunCamFix === "function") tunCamFix(camTarget, car.position);   // (in a secret tunnel: keep the camera inside it)
   if (!camReady) { camera.position.copy(camTarget); camReady = true; }
   camera.position.lerp(camTarget, 1 - Math.exp(-dt * 8));
   lookAt.set(car.position.x + fx * 4, 1.2 + car.position.y, car.position.z + fz * 4);

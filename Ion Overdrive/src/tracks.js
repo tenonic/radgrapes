@@ -10,6 +10,7 @@
 const TRACKS = [
   {
     name: "Green Valley",
+    shortcut: [0.3567, 0.6533, 0.5],   // (a secret shortcut: where it leaves the road, where it comes back, how round it is; src/shortcuts.js)
     about: "Grass, round trees and smooth curves.",
     points: [[0, -150], [150, -160], [230, -90], [210, 10], [120, 40], [90, 120], [160, 190], [60, 240], [-90, 210], [-140, 110], [-230, 60], [-220, -80], [-120, -140]],
     sky: 0x9fd0f5, ground: 0x5f9a45, hemiGround: 0x4a6a3a,
@@ -24,6 +25,7 @@ const TRACKS = [
   },
   {
     name: "Snow Peak",
+    shortcut: [0.23, 0.4867, 0.4],   // (a secret shortcut: where it leaves the road, where it comes back, how round it is; src/shortcuts.js)
     about: "Short and twisty, in the snow between pine trees.",
     points: [[0, -120], [110, -130], [170, -60], [100, -10], [160, 60], [120, 150], [20, 120], [-30, 180], [-130, 160], [-110, 70], [-180, 20], [-170, -90], [-90, -130]],
     sky: 0xcfdbe6, ground: 0xf0f4f8, hemiGround: 0xb8c4d0,
@@ -111,6 +113,7 @@ const TRACKS = [
   },
   {
     name: "Neon Harbor",
+    shortcut: [0.4433, 0.68, 0.4],   // (a secret shortcut: where it leaves the road, where it comes back, how round it is; src/shortcuts.js)
     about: "City lights by the water, at night.",
     points: [[-152,184],[-216,70],[-218,16],[-156,-99],[-107,-171],[-30,-218],[57,-196],[153,-168],[221,-172],[279,-39],[190,9],[143,144],[39,213],[-42,236],[-89,237]],
     sky: 0x060a1a, ground: 0x0a0e18, hemiGround: 0x0c1426,
@@ -165,6 +168,7 @@ const TRACKS = [
   },
   {
     name: "Coral Reef Road",
+    shortcut: [0.3233, 0.6933, 0.4],   // (a secret shortcut: where it leaves the road, where it comes back, how round it is; src/shortcuts.js)
     about: "A long, winding road along a bright reef.",
     points: [[226,31],[163,97],[137,122],[67,156],[-79,157],[-108,103],[-164,25],[-223,-7],[-225,-109],[-149,-125],[-42,-141],[85,-128],[153,-84],[225,-39]],
     sky: 0x5ad8e8, ground: 0xf0dca0, hemiGround: 0x3a9ab0,
@@ -179,6 +183,7 @@ const TRACKS = [
   },
   {
     name: "Inferno Pass",
+    shortcut: [0.11, 0.4333, 0.5],   // (a secret shortcut: where it leaves the road, where it comes back, how round it is; src/shortcuts.js)
     about: "Lava glows in the dark. Sharp turns!",
     points: [[160,44],[52,177],[-33,281],[-148,241],[-134,94],[-151,-70],[-82,-166],[34,-192],[104,-229],[157,-141]],
     sky: 0x1a0604, ground: 0x2a1410, hemiGround: 0x5a1a08,
@@ -203,6 +208,7 @@ const TRACKS = [
   },
   {
     name: "Black Ice",
+    shortcut: [0.35, 0.7133, 0.5],   // (a secret shortcut: where it leaves the road, where it comes back, how round it is; src/shortcuts.js)
     about: "Pitch dark and freezing. Hairpins everywhere.",
     points: [[-134,241],[-135,139],[-188,101],[-203,7],[-161,-91],[-108,-141],[-45,-135],[22,-189],[104,-203],[131,-145],[171,-111],[241,-84],[170,61],[152,112],[73,114],[20,204],[-103,264]],
     sky: 0x02040a, ground: 0x3a4658, hemiGround: 0x101a2a,
@@ -219,6 +225,7 @@ const TRACKS = [
   },
   {
     name: "Hyper Core",
+    shortcut: [0.28103, 0.30845, 0.4, "tunnel"],   // (a secret tunnel after the last cliff jump, so no jump can be skipped; src/shortcuts.js)
     about: "The final level: one long road from the start to a finish far away, with sharp turns, squiggles and cliff jumps over lava.",
     // (a one-way level: the road goes on and on to the finish line at `finishAt`; the way back round to the start is never
     //  driven and isn't drawn. About 11 km, around 5 minutes.)

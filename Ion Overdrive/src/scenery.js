@@ -88,8 +88,8 @@ if (!city) {
     for (let k = 0; k < count; k++) {
       let x, z, d, tries = 0;
       do { const i = Math.floor(srand() * (FIN ? FIN + 60 : N)), a = srand() * Math.PI * 2, r = minD + srand() * (maxD - minD);
-        x = along[i].x + Math.cos(a) * r; z = along[i].z + Math.sin(a) * r; d = near(x, z); } while ((d < minD || d > maxD + 4) && ++tries < 8);
-      const s = size * (0.6 + srand() * 0.8);
+        x = along[i].x + Math.cos(a) * r; z = along[i].z + Math.sin(a) * r; d = near(x, z); } while ((d < minD || d > maxD + 4 || nearShortcut(x, z, 1.5)) && ++tries < 8);
+      const s = size * (0.6 + srand() * 0.8) * (nearShortcut(x, z, 1.5) ? 0 : 1);   // (nothing on the secret shortcut's dirt)
       m.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), srand() * 6.3), new THREE.Vector3(s, s, s));
       mesh.setMatrixAt(k, m);
       if (colors) mesh.setColorAt(k, c.set(colors[Math.floor(srand() * colors.length)]));
@@ -164,12 +164,13 @@ function updateScenery(dt) {
     for (const off of [-0.8, 0.8]) strip(from, to, out * 2.2 + off, 0.28, 0.065, skidMat);
     // Two chevron signs on the outside, facing the cars coming into the corner.
     for (const i of [cn.start, Math.floor((cn.start + cn.end) / 2)]) {
+      if (SC && (Math.abs(i % N - SC.a) < 14 || Math.abs(i % N - SC.b) < 14)) continue;
       const p = along[i % N], l = left(i), t = tan(i), pos = p.clone().addScaledVector(l, out * (TRACK_W / 2 + 7));
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.2), signMats[cn.dir > 0 ? 1 : -1]);
       sign.position.set(pos.x, 1.9, pos.z); sign.rotation.y = Math.atan2(-t.x, -t.z); scene.add(sign);
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.4, 0.12), postMat); post.position.set(pos.x, 0.7, pos.z); scene.add(post);
     }
-    for (let i = from; i <= to; i++) railPieces.push([i, out]);
+    for (let i = from; i <= to; i++) if (!SC || (Math.abs((i + N) % N - SC.a) > 16 && Math.abs((i + N) % N - SC.b) > 16)) railPieces.push([i, out]);   // (no rail where the secret shortcut leaves or comes back)
   }
   // Guardrails: a metal rail on posts, well outside the corner (on the grass, past the curbs).
   if (!city && railPieces.length) {
