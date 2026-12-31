@@ -82,7 +82,23 @@ const SHOP_CARS = {
                look: { body: "wide", wing: "tall", stripe: "gold", wheels: "chrome", len: 4.8, wid: 2.25, hgt: 0.55, wsize: 0.5 } },   // (10% thinner, Misha's ask)
 };
 for (const [k, c] of Object.entries(SHOP_CARS)) CARS[k] = c.top && c.slide ? c : { ...superRide(c.stats), ...c };
-const hasCar = (k) => !CARS[k].price || ownedCars.includes(k);   // (the first three cars are free)
+// ---- The bosses' cars (src/boss.js): not in the shop. Beat a boss and its car is yours, in the Garage. ----
+const BOSS_CARS = {
+  scrapper:     { name: "Scrapper", about: "Rusty's car: tough and loud", stats: [6, 6, 5], color: 0xb5652b,
+                  look: { body: "wide", wing: "flat", stripe: "black", wheels: "black", hgt: 0.8, len: 4.2 } },
+  jetstream:    { name: "Jetstream", about: "Jade's car: long and low, like a jet", stats: [7, 6, 6], color: 0x00d0ff,
+                  look: { body: "long", wing: "tall", stripe: "white", wheels: "glow", len: 5.4, hgt: 0.42 } },
+  stormbreaker: { name: "Stormbreaker", about: "Thor-Max's car: wide and grippy", stats: [7, 8, 6], color: 0x2030a0,
+                  look: { body: "wide", wing: "tall", stripe: "gold", wheels: "chrome", wid: 2.6, hgt: 0.6 } },
+  venom:        { name: "Venom", about: "Viper Queen's car: drifts forever", stats: [8, 7, 8], color: 0x7aff1a,
+                  look: { body: "long", wing: "low", stripe: "black", wheels: "glow", len: 5.5, hgt: 0.4 } },
+  magma:        { name: "Magma", about: "Inferno's car: hot and very fast", stats: [9, 8, 8], color: 0xff3a00,
+                  look: { body: "classic", wing: "tall", stripe: "gold", wheels: "glow", len: 4.6, hgt: 0.5 } },
+  supernova:    { name: "Supernova", about: "Nova's car: the fastest boss car", stats: [10, 10, 10], color: 0xb84dff,
+                  look: { body: "long", wing: "tall", stripe: "white", wheels: "glow", len: 5.6, wid: 2.1, hgt: 0.44, wsize: 0.5 } },
+};
+for (const [k, c] of Object.entries(BOSS_CARS)) CARS[k] = { ...superRide(c.stats), ...c, boss: true };
+const hasCar = (k) => CARS[k].boss ? ownedCars.includes(k) : !CARS[k].price || ownedCars.includes(k);   // (the first three cars are free)
 //  top: top speed (m/s)  ·  accel: speeding up (m/s each second)  ·  turn: how fast it turns  ·  grass: top speed on the grass
 //  driftMin: speed you need to start a drift  ·  driftTurn: how much sharper it turns in a drift
 //  slide: how far it can slide sideways  ·  slideFollow: how slowly it comes out of the slide (lower = longer slide)

@@ -9,7 +9,7 @@
 
 const LAPS = TRACK.laps || 3;                             // (3 laps, or 1 on the very long final level)
 if (LAPS !== 3) { const h = document.getElementById("help"); if (h) h.innerHTML = h.innerHTML.replace("3 laps", LAPS === 1 ? "1 lap" : LAPS + " laps"); }
-const NAMES = ["You", "Red", "Yellow", "Green"];
+const NAMES = BOSS_RACE ? ["You", BOSS_RACE.name] : ["You", "Red", "Yellow", "Green"];
 const runners = [{ pos: car.position }, ...racers.map((r) => ({ pos: r.group.position }))].map((c, i) => ({
   ...c, name: NAMES[i], idx: nearestPiece(c.pos, 0, N), crossings: 0, finished: false, finishTime: 0, finishOrder: 0,
 }));
@@ -17,7 +17,8 @@ const you = runners[0];
 let raceTime = 0, finishers = 0;
 
 document.getElementById("trackname").innerHTML = TRACK.name +
-  (CUP_RACE ? `<small>${CUPS[CUP_RACE.cup].name} · race ${CUP_RACE.race + 1} of 4</small>` : "");
+  (CUP_RACE ? `<small>${CUPS[CUP_RACE.cup].name} · race ${CUP_RACE.race + 1} of 4</small>` : "") +
+  (BOSS_RACE ? `<small>Boss race: ${BOSS_RACE.name}</small>` : "");
 const lapEl = document.getElementById("lap"), placeEl = document.getElementById("place"), timeEl = document.getElementById("time");
 const resultEl = document.getElementById("result");
 
@@ -60,6 +61,7 @@ function showResult() {
     const order = runners.slice().sort((a, b) => distance(b) - distance(a));
     resultEl.innerHTML += cupFinish(runners.map((r) => 1 + order.indexOf(r)));
   }
+  if (BOSS_RACE) resultEl.innerHTML += bossFinish(p);
   resultEl.style.display = "block";
 }
 
@@ -67,6 +69,6 @@ function showResult() {
 window.addEventListener("keydown", (e) => {
   if (!you.finished) return;
   if (CUP_RACE) cupKeys(e);                                // (no racing again in a cup: Enter goes on to the next race)
-  else if (e.code === "KeyR" && !ONLINE) location.search = "?track=" + TRACK_NUM + "&go";
+  else if (e.code === "KeyR" && !ONLINE) location.search = "?track=" + TRACK_NUM + (BOSS_RACE ? "&boss=" + bossNum : "") + "&go";
   if (e.code === "KeyT") location.search = "?track=" + TRACK_NUM;
 });

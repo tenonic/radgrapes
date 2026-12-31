@@ -8,12 +8,14 @@
 // Uses the track from src/map.js and makeCar, gridSpot, countdown, car, speed from src/car.js.
 
 const LOOK_AHEAD = 10;                                     // how many track pieces ahead a racer aims (fewer when slow, so it does not cut hairpins)
-const racers = [
+const racers = (BOSS_RACE ? [                              // (a boss race: just the boss, beside you, src/boss.js)
+  { color: CARS[BOSS_RACE.car].color, look: BOSS_RACE.car, level: BOSS_RACE.level, row: 0, side: -1, top: BOSS_RACE.top, pace: BOSS_RACE.pace || 1 },
+] : [
   { color: 0xe83a2a, row: ONLINE ? 1 : 0, side: ONLINE ? 1 : -1, top: 44 },   // red: the fastest (online it starts behind the two players)
   { color: 0xf2c014, row: 1, side: ONLINE ? -1 : 1, top: 41 },  // yellow
   { color: 0x3ac85a, row: ONLINE ? 2 : 1, side: ONLINE ? 1 : -1, top: 38 },   // green: the slowest
-].map((r) => {
-  const c = makeCar(r.color);
+]).map((r) => {
+  const c = makeCar(r.color, r.look);
   const start = gridSpot(r.row, r.side);
   c.group.position.copy(start);
   return { ...c, ...r, lane: -r.side * 3.2, heading: Math.atan2(st.x, st.z), speed: 0, steer: 0, idx: nearestPiece(start, 0, N),
@@ -43,8 +45,8 @@ function updateRacers(dt) {
     return;
   }
   const go = countdown <= 0.5;
-  const L = LEVELS[difficulty];                           // (the difficulty, from src/tracks.js)
   for (const r of racers) {
+    const L = LEVELS[r.level || difficulty];               // (the difficulty, from src/tracks.js; a boss has its own)
     const pos = r.group.position;
     r.idx = nearestPiece(pos, r.idx, 20);
 
@@ -62,8 +64,8 @@ function updateRacers(dt) {
     const slow = Math.min(0.8, L.slow * WX.brake * (0.22 * Math.min(1, bend / 1.2) + 0.35 * Math.max(0, Math.min(1, (bend - 1.2) / 0.6))));
     // Power-ups: a turbo makes it faster; spinning on an oil slick slows it right down.
     const done = FIN && runners[1 + racers.indexOf(r)] && runners[1 + racers.indexOf(r)].finished;   // (past the finish of a one-way level: stop)
-    const want = !go || done ? 0 : r.fx.spin > 0 ? 8 : r.top * L.top * WX.top * (1 - slow) + (r.fx.turbo > 0 ? 10 : 0);
-    if (r.speed < want) r.speed = Math.min(want, r.speed + ACCEL * L.accel * (r.fx.turbo > 0 ? 2 : 1) * dt);
+    const want = !go || done ? 0 : r.fx.spin > 0 ? 8 : (r.top * L.top * WX.top * (1 - slow) + (r.fx.turbo > 0 ? 10 : 0)) * (r.pace || 1);   // (pace: a boss's own speed, src/boss.js)
+    if (r.speed < want) r.speed = Math.min(want, r.speed + ACCEL * L.accel * (r.pace || 1) * (r.fx.turbo > 0 ? 2 : 1) * dt);
     else r.speed = Math.max(want, r.speed - BRAKE * dt);
 
     const grip = Math.min(1, r.speed / 8);

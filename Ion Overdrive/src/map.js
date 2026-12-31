@@ -403,6 +403,7 @@ function frame(now) {
   }
   updateCar(dt);                                          // (moves your car and the camera, in src/car.js)
   updateRacers(dt);                                       // (moves the AI racers, in src/racers.js)
+  updateBoss(dt);                                         // (a boss race's intro clip, in src/boss.js)
   updateStunts(dt);                                       // (loop-the-loops and ramps over spikes on the daily level, in src/stunts.js)
   updatePowerups(dt);                                     // (item boxes, turbo, shield and oil, in src/powerups.js)
   updateRace(dt);                                         // (laps, positions and the finish, in src/race.js)
