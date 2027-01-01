@@ -1,5 +1,5 @@
 // Ion Overdrive: online levels. Share a track you drew, and play tracks other people shared.
-//  - In the track maker, "Share" asks for a name and a difficulty (Easy, Medium, Hard, Insane or Extreme), then
+//  - In the track maker, "Share" asks for a name (the game picks the difficulty: Easy to Extreme), then
 //    "Publish" opens a GitHub page with the level already filled in: press "Create" there (signed in to GitHub)
 //    and a robot in the repo (.github/workflows/ion-levels.yml) checks the level and adds it to the online list
 //    within a few minutes. Sharing is up to you: nothing is sent unless you press Create.
@@ -14,32 +14,53 @@ const LEVELS_URL = "https://raw.githubusercontent.com/tenonic/radgrapes/main/Ion
 const LEVELS_NEW = "https://github.com/tenonic/radgrapes/issues/new";   // (where Publish sends a level)
 // The starter levels (a copy of online-levels.json as it shipped), shown when the online list can't be reached.
 const OLV_STARTER = [
-{"name":"Sunny Loop","by":"Ion Team","diff":"easy","look":0,"points":[[-117,106],[-130,-26],[-63,-191],[83,-92],[133,36],[52,143]],"t":1798761600000},
-{"name":"Pebble Path","by":"Ion Team","diff":"easy","look":1,"points":[[-190,22],[-160,-146],[-152,-274],[-1,-282],[121,-245],[259,-46],[221,112],[185,271],[61,234],[-77,241],[-206,168]],"t":1798761599000},
-{"name":"Lazy River","by":"Ion Team","diff":"easy","look":2,"points":[[-214,21],[-151,-98],[-52,-164],[76,-121],[137,-29],[163,84],[54,126],[-39,175],[-144,82]],"t":1798761598000},
+{"name":"Sunny Loop","by":"Ion Team","diff":"easy","look":0,"points":[[201,0],[141,145],[0,206],[-143,147],[-201,0],[-141,-145],[0,-206],[143,-147]],"t":1798761600000},
+{"name":"Pebble Path","by":"Ion Team","diff":"medium","look":1,"points":[[235,0],[211,195],[35,216],[-115,218],[-251,100],[-190,-76],[-119,-227],[47,-290],[148,-136]],"t":1798761599000},
+{"name":"Lazy River","by":"Ion Team","diff":"easy","look":2,"points":[[162,0],[164,132],[99,219],[21,269],[-66,269],[-119,162],[-144,54],[-173,-65],[-136,-185],[-61,-245],[22,-282],[100,-223],[130,-105]],"t":1798761598000},
 {"name":"Twisty Town","by":"Ion Team","diff":"medium","look":3,"points":[[256,19],[252,160],[159,238],[-11,218],[-175,164],[-209,81],[-236,-58],[-212,-184],[-84,-269],[-14,-225],[185,-201],[257,-105]],"t":1798761597000},
 {"name":"Hill Hopper","by":"Ion Team","diff":"medium","look":0,"points":[[123,68],[14,156],[-79,208],[-177,235],[-190,110],[-201,10],[-111,-138],[20,-234],[110,-243],[133,-90],[160,-54]],"t":1798761596000},
-{"name":"Neon Noodle","by":"Ion Team","diff":"medium","look":1,"points":[[-210,171],[-205,-45],[15,-222],[175,-201],[223,17],[51,213]],"t":1798761595000},
-{"name":"Snake Bend","by":"Ion Team","diff":"hard","look":2,"points":[[102,191],[-84,223],[-189,113],[-208,-59],[-97,-228],[32,-225],[178,-95],[206,88]],"t":1798761594000},
-{"name":"Frosty Hook","by":"Ion Team","diff":"hard","look":3,"points":[[162,156],[-22,211],[-199,42],[-192,-81],[-115,-197],[59,-177],[189,22]],"t":1798761593000},
-{"name":"Turbo Tangle","by":"Ion Team","diff":"insane","look":0,"points":[[10,194],[-226,143],[-278,73],[-279,-46],[-135,-202],[32,-187],[187,-152],[261,-39],[287,80],[155,163]],"t":1798761592000},
-{"name":"Rocket Ring","by":"Ion Team","diff":"insane","look":1,"points":[[-172,41],[-101,-101],[-90,-224],[35,-262],[142,-163],[194,14],[109,134],[43,186],[-19,208],[-143,129]],"t":1798761591000},
-{"name":"Mega Knot","by":"Ion Team","diff":"extreme","look":2,"points":[[-63,158],[-88,127],[-123,12],[-109,-56],[-41,-126],[40,-236],[70,-166],[90,-86],[149,-18],[125,87],[40,178]],"t":1798761590000},
-{"name":"Last Lap Laser","by":"Ion Team","diff":"extreme","look":3,"points":[[115,7],[71,165],[-10,181],[-112,176],[-182,-1],[-88,-199],[25,-178],[148,-130]],"t":1798761589000}
+{"name":"Neon Noodle","by":"Ion Team","diff":"easy","look":1,"points":[[-210,171],[-205,-45],[15,-222],[175,-201],[223,17],[51,213]],"t":1798761595000},
+{"name":"Snake Bend","by":"Ion Team","diff":"hard","look":2,"points":[[172,0],[199,45],[208,100],[186,149],[137,176],[79,176],[29,158],[-9,141],[-43,136],[-86,142],[-141,142],[-195,122],[-228,79],[-229,26],[-199,-22],[-158,-55],[-123,-78],[-102,-104],[-86,-142],[-59,-188],[-14,-222],[42,-229],[91,-202],[120,-154],[129,-103],[132,-63],[145,-33]],"t":1798761594000},
+{"name":"Frosty Hook","by":"Ion Team","diff":"hard","look":3,"points":[[247,0],[230,48],[184,80],[136,99],[106,121],[84,158],[51,202],[0,225],[-53,209],[-88,167],[-109,124],[-133,96],[-174,76],[-222,46],[-247,0],[-230,-48],[-184,-80],[-136,-99],[-106,-121],[-84,-158],[-51,-202],[0,-225],[53,-209],[88,-167],[109,-124],[133,-96],[174,-76],[222,-46]],"t":1798761593000},
+{"name":"Turbo Tangle","by":"Ion Team","diff":"insane","look":0,"points":[[88,0],[130,61],[150,154],[120,227],[59,227],[8,164],[-16,103],[-35,90],[-75,105],[-130,94],[-163,37],[-152,-34],[-111,-80],[-74,-104],[-53,-139],[-30,-196],[12,-238],[57,-220],[79,-148],[71,-73],[65,-30]],"t":1798761592000},
+{"name":"Rocket Ring","by":"Ion Team","diff":"insane","look":1,"points":[[94,0],[113,54],[125,145],[73,206],[0,175],[-39,109],[-75,87],[-146,70],[-195,0],[-158,-76],[-80,-93],[-36,-102],[0,-162],[73,-205],[130,-152],[119,-57]],"t":1798761591000},
+{"name":"Mega Knot","by":"Ion Team","diff":"extreme","look":2,"points":[[183,0],[200,51],[133,73],[110,102],[91,142],[38,116],[7,112],[-37,191],[-93,195],[-89,107],[-97,70],[-150,59],[-146,18],[-134,-17],[-184,-72],[-170,-122],[-79,-94],[-42,-89],[-31,-162],[11,-177],[46,-142],[97,-151],[139,-129],[101,-55],[95,-24]],"t":1798761590000},
+{"name":"Last Lap Laser","by":"Ion Team","diff":"extreme","look":3,"points":[[145,0],[138,56],[165,151],[128,220],[49,188],[0,166],[-53,204],[-103,178],[-101,92],[-114,46],[-184,0],[-199,-81],[-134,-122],[-90,-155],[-61,-234],[0,-246],[41,-158],[66,-113],[132,-120],[175,-71]],"t":1798761589000}
 ];
 const OLV_DIFFS = ["easy", "medium", "hard", "insane", "extreme"];
 const OLV_DIFF_NAMES = { easy: "Easy", medium: "Medium", hard: "Hard", insane: "Insane", extreme: "Extreme" };
 const OLV_LOCAL = "ionOverdriveSharedLevels";
-let olvLastUrl = "", olvOpen = false, olvDiff = "all", olvQuery = "", olvRandom = null, olvLevels = null, olvStatus = "", olvShareOpen = false, olvShareDiff = "medium";
+let olvLastUrl = "", olvOpen = false, olvDiff = "all", olvQuery = "", olvRandom = null, olvLevels = null, olvStatus = "", olvShareOpen = false;
 
 const olvClean = (s, n) => String(s || "").replace(/[<>&"'`\\|;]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 const olvEsc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function olvCheck(id, l) {                                  // (a level from the list, checked; null if it's broken)
   if (!l || typeof l !== "object") return null;
   const d = checkTrackData({ points: l.points, look: l.look });
-  const name = olvClean(l.name, 24), diff = OLV_DIFFS.includes(l.diff) ? l.diff : null;
-  if (!d || !name || !diff) return null;
+  const name = olvClean(l.name, 24);
+  if (!d || !name) return null;
+  const diff = olvRate(d.points);                           // (the game picks it, whatever the list says)
   return { id: String(id), name, by: olvClean(l.by, 16) || "Someone", diff, points: d.points, look: d.look, t: +l.t || 0 };
+}
+// ---- The game picks each online level's difficulty from the track itself, the same way the main levels
+//      get harder: more turning per km and more sharp corners = harder. (Easy main levels score about 4-5,
+//      medium 5.4-7.2, hard 7.8-10, and Black Ice / Starfall 13+.)
+function olvRate(points) {
+  const c = new THREE.CatmullRomCurve3(points.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, "centripetal");
+  const L = c.getLength(), n = Math.max(12, Math.round(L / 5)), p = c.getSpacedPoints(n), ang = [];
+  for (let i = 0; i < n; i++) {                             // (how much the road turns every 5 m)
+    const a = p[i], b = p[(i + 1) % n], d = p[(i + 2) % n], ux = b.x - a.x, uz = b.z - a.z, vx = d.x - b.x, vz = d.z - b.z;
+    ang.push(Math.atan2(ux * vz - uz * vx, ux * vx + uz * vz));
+  }
+  let total = 0, sharp = 0, inSharp = false;
+  for (let i = 0; i < n; i++) {
+    total += Math.abs(ang[i]);
+    let s = 0; for (let k = 0; k < 6; k++) s += ang[(i + k) % n];   // (a sharp corner: turns a lot within 30 m)
+    s = Math.abs(s);
+    if (s > 0.7 && !inSharp) { sharp++; inSharp = true; } else if (s < 0.5) inSharp = false;
+  }
+  const score = 4.2 + (total - Math.PI * 2) / L * 1000 + 0.3 * sharp;   // (one plain loop turns 2 pi; only the extra twists count, so a small loop isn't harder than a big one)
+  return score < 4.8 ? "easy" : score < 7.2 ? "medium" : score < 9.6 ? "hard" : score < 12 ? "insane" : "extreme";
 }
 function olvLocal() { try { return JSON.parse(localStorage.getItem(OLV_LOCAL)) || {}; } catch (e) { return {}; } }
 
@@ -66,11 +87,12 @@ async function olvLoad() {
   olvLevels = [...mine.filter((l) => l && !seen.has(JSON.stringify(l.points))), ...online.map((l, i) => olvCheck("r" + i, l))]
     .filter((l) => l && analyzeTrack(l.points).ok).sort((a, b) => b.t - a.t);   // (only tracks a car can drive)
 }
-function olvShare(name, diff) {
+function olvShare(name) {
   const d = checkTrackData(draft);
   if (!d || !analyzeTrack(d.points).ok) return { err: "Fix the track first (it needs to be OK to race)." };
   name = olvClean(name, 24);
   if (!name) return { err: "Give your level a name." };
+  const diff = olvRate(d.points);
   const level = { name, by: olvClean(typeof userName !== "undefined" && userName ? userName : "Player", 16), diff, points: d.points, look: d.look, t: Date.now() };   // (only the user name goes online, nothing else from the account)
   try { const all = olvLocal(); all["mine" + level.t] = level; localStorage.setItem(OLV_LOCAL, JSON.stringify(all)); } catch (e) {}
   olvLevels = null;                                         // (load the list again next time)
@@ -122,9 +144,13 @@ function olvShareHtml(msg, url) {
   const by = typeof userName !== "undefined" && userName ? userName : "";
   return `<div class="olv-share"><label>Name</label><input id="olv-name" maxlength="24" placeholder="My cool level" autocomplete="off">` +
     `<p class="olv-by">Made by: <b>${olvEsc(by || "Player")}</b>${by ? "" : " (sign in on the menu to put your name on it)"}</p>` +
-    `<label>Difficulty</label><div class="olv-sdiffs">` + OLV_DIFFS.map((d) => `<button class="opt${olvShareDiff === d ? " on" : ""}" data-sdiff="${d}">${OLV_DIFF_NAMES[d]}</button>`).join("") + `</div>` +
+    `<p class="olv-by">Difficulty: <b>${olvShareRate()}</b> (the game picks it from how twisty your track is)</p>` +
     `<div class="btn-row"><button class="small" data-olv="send"><b>Publish</b></button><button class="small" data-olv="cancel"><b>Cancel</b></button></div>` +
     `<p class="olv-msg">${olvEsc(msg || "Everyone will be able to find and race it.")}</p></div>`;
+}
+function olvShareRate() {                                 // (the difficulty your track gets, for the share box)
+  const d = checkTrackData(draft);
+  return d && analyzeTrack(d.points).ok ? OLV_DIFF_NAMES[olvRate(d.points)] : "-";
 }
 function olvShareBox(msg, keepName, url) {
   const box = menuEl.querySelector("#olv-sharebox"); if (!box) return;
@@ -165,9 +191,8 @@ if (menuEl) {
     else if (b.dataset.olv === "open") { olvShareOpen = true; olvShareBox(); }
     else if (b.dataset.olv === "reopen") { if (olvLastUrl) window.open(olvLastUrl, "_blank", "noopener"); }
     else if (b.dataset.olv === "cancel") { olvShareOpen = false; olvShareBox(); }
-    else if (b.dataset.sdiff) { olvShareDiff = b.dataset.sdiff; olvShareBox("", true); }
     else if (b.dataset.olv === "send") {
-      const r = olvShare(menuEl.querySelector("#olv-name") ? menuEl.querySelector("#olv-name").value : "", olvShareDiff);
+      const r = olvShare(menuEl.querySelector("#olv-name") ? menuEl.querySelector("#olv-name").value : "");
       if (r.err) { olvShareBox(r.err, true); return; }
       olvShareOpen = false; olvLastUrl = r.url; olvShareBox("", false, r.url);
       window.open(r.url, "_blank", "noopener");
