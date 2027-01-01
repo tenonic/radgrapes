@@ -61,10 +61,14 @@ jobs:
               let level = null;
               try {
                 const txt = Buffer.from(m[1].replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
-                const [v, name, by, diff, look, pts] = txt.split("|");
+                const [v, name, by, diff, look, pts, bg, fg] = txt.split("|");
                 const fromTitle = /^\s*level\s*:/i.test(issue.title || "") ? clean(String(issue.title).replace(/^\s*level\s*:/i, ""), 24) : "";
                 const points = String(pts).split(";").map((p) => p.split(",").map(Number));
                 if (v === "1") level = { name: fromTitle || clean(name, 24), by: clean(by, 16) || "Someone", diff, look: Math.round(Number(look)), points };
+                if (level && bg !== undefined && fg !== undefined) {   // (the background and foreground picked in the track maker, if any)
+                  const b = Math.round(Number(bg)), f = Math.round(Number(fg));
+                  if (b >= 0 && b < 30 && f >= 0 && f < 30) { level.bg = b; level.fg = f; }
+                }
               } catch (e) { level = null; }
               const ok = level && level.name && DIFFS.includes(level.diff) && level.look >= 0 && level.look <= 3 &&
                 Array.isArray(level.points) && level.points.length >= 5 && level.points.length <= 40 &&

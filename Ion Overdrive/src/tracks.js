@@ -261,16 +261,44 @@ try {
     localStorage.setItem("ionOverdriveLevels19", "1");
   }
 } catch (e) {}
+// ---- Backgrounds and foregrounds for your own tracks (the track maker): pick them separately. ----
+// A background is the sky and what's far away (the horizon, drawn in src/scenery.js); it also decides day or night.
+// A foreground is the ground and what stands beside the road (trees, rocks, crystals or buildings), borrowed from a level.
+const BACKGROUNDS = [
+  { name: "Blue Sky",      sky: 0x9fd0f5, horizon: "mountains" },
+  { name: "Sunset",        sky: 0xffb48a, horizon: "mountains" },
+  { name: "Golden Dunes",  sky: 0xf4d9a6, horizon: "dunes" },
+  { name: "Snowy Peaks",   sky: 0xcfdbe6, horizon: "mountains", snow: true },
+  { name: "Ocean",         sky: 0xbfe4ff, horizon: "ocean" },
+  { name: "Starry Night",  sky: 0x0a0d24, horizon: "mountains", night: true },
+  { name: "Neon Skyline",  sky: 0x120a2a, horizon: "skyline", night: true },
+  { name: "Volcano",       sky: 0x3a1410, horizon: "volcano", night: true },
+  { name: "Outer Space",   sky: 0x04030c, horizon: "planets", night: true },
+  { name: "Brick Land",    sky: 0x8ac8ff, horizon: "bricks" },
+  { name: "Giant Mountain", sky: 0xb8d8f0, horizon: "giant", snow: true },
+];
+const FOREGROUNDS = [                                      // (name, and the level it borrows from)
+  ["Meadow", "Green Valley"], ["Autumn Forest", "Autumn Forest"], ["Cherry Blossoms", "Cherry Hills"], ["Jungle", "Jungle Run"],
+  ["Snowy Pines", "Snow Peak"], ["Ice", "Ice Lake"], ["Cactus Desert", "Desert Canyon"], ["Palm Beach", "Sunset Beach"],
+  ["Red Rocks", "Red Mesa"], ["Moon Rocks", "Moon Base"], ["Crystals", "Crystal Caverns"], ["City", "Neon City"],
+  ["Brick Land", "Green Valley", { ground: 0x3aa83a, hemiGround: 0x2a7a2a, trees: "bricks", trunk: 0x8a5a2a, leaves: 0x2fbf3a, treeCount: 300 }],   // (toy bricks, our own look)
+].map(([name, from, own]) => ({ name, from: TRACKS.findIndex((t) => t.name === from), own }));
 function checkTrackData(d) {
   if (!d || !Array.isArray(d.points) || d.points.length < 5 || d.points.length > 40) return null;
   if (!d.points.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => Math.abs(v) <= MAP_LIMIT))) return null;
-  const look = Math.round(d.look);
-  return { points: d.points.map(([x, z]) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10]), look: look >= 0 && look < MAKER_LOOKS ? look : 0 };
+  const look = Math.round(d.look), out = { points: d.points.map(([x, z]) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10]), look: look >= 0 && look < MAKER_LOOKS ? look : 0 };
+  const bg = Math.round(d.bg), fg = Math.round(d.fg);       // (a track made before backgrounds came has neither: it keeps its look)
+  if (bg >= 0 && bg < BACKGROUNDS.length && fg >= 0 && fg < FOREGROUNDS.length) { out.bg = bg; out.fg = fg; }
+  return out;
 }
 function readTrack(store, key) { try { return checkTrackData(JSON.parse(store.getItem(key))); } catch (e) { return null; } }
 function trackFromData(d, name, about) {
   const t = TRACKS[d.look];
-  return { ...t, name, about, points: d.points, song: t.name, custom: d };
+  const track = { ...t, name, about, points: d.points, song: t.name, custom: d, shortcut: undefined };   // (the level's secret shortcut doesn't fit your track)
+  if (d.bg === undefined) return track;
+  const b = BACKGROUNDS[d.bg], F = FOREGROUNDS[d.fg], f = { ...TRACKS[F.from], ...(F.own || {}) };
+  return { ...track, sky: b.sky, night: !!b.night, horizon: b.horizon, snowCaps: !!b.snow, curbs: b.night ? [[0.1, 0.9, 1], [1, 0.2, 0.85]] : undefined,
+    ground: f.ground, hemiGround: f.hemiGround, trees: f.trees, trunk: f.trunk, leaves: f.leaves, treeCount: f.treeCount, song: TRACKS[F.from].name };
 }
 const sharedTrack = params.has("shared") ? readTrack(sessionStorage, "ionOverdriveSharedTrack") : null;
 const myTrack = readTrack(localStorage, "ionOverdriveMyTrack");

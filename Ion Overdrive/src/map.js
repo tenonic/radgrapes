@@ -297,6 +297,11 @@ if (TRACK.trees !== "buildings") {
   } else if (TRACK.trees === "rock") {                     // a big lumpy rock with two smaller ones beside it
     trunkParts = [at(new THREE.DodecahedronGeometry(1.4, 0), 2.6, 0.7, 1), at(new THREE.DodecahedronGeometry(0.8, 0), -2.4, 0.4, -1.4)];
     leafParts = [at(new THREE.DodecahedronGeometry(3, 0).scale(1, 0.75, 1), 0, 1.6, 0)];
+  } else if (TRACK.trees === "bricks") {                   // toy bricks: a brick trunk and a stack of bricks with studs on top
+    trunkParts = [at(new THREE.BoxGeometry(1.2, 3, 1.2), 0, 1.5, 0)];
+    leafParts = [at(new THREE.BoxGeometry(5, 1.6, 3.4), 0, 3.8, 0), at(new THREE.BoxGeometry(3.4, 1.6, 3.4), 0, 5.4, 0), at(new THREE.BoxGeometry(1.8, 1.6, 1.8), 0, 7, 0)];
+    for (const [sx, sy, sz] of [[-1.6, 4.75, -0.8], [1.6, 4.75, 0.8], [-0.8, 6.35, 0.8], [0.8, 6.35, -0.8], [0, 7.95, 0]])
+      leafParts.push(at(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 10), sx, sy, sz));
   } else if (TRACK.trees === "crystal") {                  // a tall pointy crystal and two short ones (they glow)
     trunkParts = [at(new THREE.OctahedronGeometry(1.6, 0).scale(1, 2.2, 1), 2.4, 2.2, 0.8), at(new THREE.OctahedronGeometry(1.1, 0).scale(1, 2, 1).rotateZ(0.4), -2.2, 1.6, -0.6)];
     leafParts = [at(new THREE.OctahedronGeometry(2.2, 0).scale(1, 3.2, 1), 0, 6, 0)];
@@ -317,7 +322,8 @@ if (TRACK.trees !== "buildings") {
     if (!nearTrack(x, z) && !nearShortcut(x, z, 9) && Math.hypot(x - sp.x, z - sp.z) > 60) spots.push([x, z, 0.7 + rand() * 0.7, rand() * Math.PI * 2, rand()]);
   }
   const glow = TRACK.trees === "crystal" ? 0.7 : 0;      // (crystals glow in the dark)
-  const flat = TRACK.trees !== "palm";                    // (flat-shaded faces: a neat low-poly look)
+  const flat = TRACK.trees !== "palm";
+  const brickCols = [0xe8352a, 0x2a6ae8, 0xffcc22, 0x2fbf3a, 0xffffff].map((c) => new THREE.Color(c));   // (toy bricks come in bright colors)                    // (flat-shaded faces: a neat low-poly look)
   const trunkMat = new THREE.MeshStandardMaterial({ color: TRACK.trunk, emissive: TRACK.trunk, emissiveIntensity: glow, flatShading: flat, roughness: 0.9 });
   const leafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, emissive: TRACK.leaves, emissiveIntensity: glow, flatShading: flat });
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), base = new THREE.Color(TRACK.leaves), shade = new THREE.Color();
@@ -326,7 +332,8 @@ if (TRACK.trees !== "buildings") {
     spots.forEach(([x, z, s, turn, c], i) => {
       m.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(up, turn), new THREE.Vector3(s, s * (0.9 + c * 0.25), s));
       mesh.setMatrixAt(i, m);
-      if (tint) mesh.setColorAt(i, shade.copy(base).offsetHSL((c - 0.5) * 0.05, (c - 0.5) * 0.15, (c - 0.5) * 0.12));
+      if (tint && TRACK.trees === "bricks") mesh.setColorAt(i, brickCols[Math.floor(c * 5) % 5]);
+      else if (tint) mesh.setColorAt(i, shade.copy(base).offsetHSL((c - 0.5) * 0.05, (c - 0.5) * 0.15, (c - 0.5) * 0.12));
     });
     mesh.castShadow = true; scene.add(mesh);
   };
