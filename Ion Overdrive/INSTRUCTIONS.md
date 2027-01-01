@@ -70,3 +70,5 @@ Instructions for the game, recorded in the order they were given.
 - The tunnel was too hard and glitched at the start: make it easier and fix the glitch.
 - Bring back the smooth ramps going down and up in the tunnel, with no glitches.
 - Online levels: share your levels online and find levels by difficulty and name, or press Random. Show who made each level (user name), and let you name it and pick its difficulty. No codes, and no setup.
+- Make the online levels' difficulty match the track, like the main levels: the game chooses it (not the player).
+- Drop the Firebase idea: keep sharing levels the GitHub way (Share, Publish, then Create on GitHub).
