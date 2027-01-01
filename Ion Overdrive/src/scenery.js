@@ -32,21 +32,107 @@ if (!city) {
 }
 
 const farGroup = new THREE.Group(); scene.add(farGroup);   // (the mountains and clouds)
-// ---- Mountains far away (they don't get foggy: they are colored partly like the sky instead) ----
-if (!city) {
-  const rockCol = new THREE.Color(TRACK.hemiGround).lerp(skyColor, TRACK.night ? 0.25 : 0.45);
+// ---- What's far away: the horizon. Mountains on most tracks; your own track can pick another background
+//      (TRACK.horizon, src/tracks.js): sand dunes, the ocean, a city skyline, volcanoes, or planets in space.
+const horizon = TRACK.horizon || (city ? "none" : "mountains");
+const farMat = (col) => new THREE.MeshBasicMaterial({ color: col, fog: false });
+const around = (k, n, d0, dd) => { const a = (k / n) * Math.PI * 2 + srand() * 0.12, d = d0 + srand() * dd; return [Math.cos(a) * d, Math.sin(a) * d]; };
+if (horizon === "mountains" || horizon === "volcano" || horizon === "giant") {   // (they don't get foggy: they are colored partly like the sky instead)
+  const rockCol = horizon === "volcano" ? new THREE.Color(0x1a1010) : new THREE.Color(TRACK.hemiGround).lerp(skyColor, TRACK.night ? 0.25 : 0.45);
   const capCol = new THREE.Color(0xf4f8fc).lerp(skyColor, 0.3);
-  const mat = new THREE.MeshBasicMaterial({ color: rockCol, fog: false }), capMat = new THREE.MeshBasicMaterial({ color: capCol, fog: false });
+  const mat = farMat(rockCol), capMat = farMat(capCol);
   for (let k = 0; k < 34; k++) {
-    const a = (k / 34) * Math.PI * 2 + srand() * 0.12, d = 1150 + srand() * 200, h = 90 + srand() * 170, r = 160 + srand() * 140;
+    const [x, z] = around(k, 34, 1150, 200), h = 90 + srand() * 170, r = 160 + srand() * 140;
     const peak = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6 + Math.floor(srand() * 3)), mat);
-    peak.position.set(Math.cos(a) * d, h / 2 - 10, Math.sin(a) * d); peak.rotation.y = srand() * 3;
+    peak.position.set(x, h / 2 - 10, z); peak.rotation.y = srand() * 3;
     farGroup.add(peak);
-    if (snowy || TRACK.trees === "pine") {                 // (a snowy top on the snowy tracks)
+    if (horizon === "mountains" && (snowy || TRACK.trees === "pine" || TRACK.snowCaps)) {   // (a snowy top on the snowy tracks)
       const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.3, h * 0.3, peak.geometry.parameters.radialSegments), capMat);
       cap.position.set(0, h * 0.35 + 0.5, 0); peak.add(cap);
     }
   }
+}
+if (horizon === "giant") {                                 // (one giant snowy mountain, with a road winding round it)
+  const h = 900, r = 520, x = 0, z = -1700;
+  const mtn = new THREE.Mesh(new THREE.ConeGeometry(r, h, 10), farMat(new THREE.Color(0x6a7a8a).lerp(skyColor, 0.35)));
+  mtn.position.set(x, h / 2 - 10, z); farGroup.add(mtn);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.38, h * 0.38, 10), farMat(new THREE.Color(0xf4f8fc).lerp(skyColor, 0.2)));
+  cap.position.set(x, h * 0.81 - 10, z); farGroup.add(cap);
+  const pts = [];
+  for (let t = 0; t <= 1; t += 0.004) { const y = 20 + t * h * 0.6, rr = r * (1 - y / h) + 4, a = t * Math.PI * 2 * 2.5; pts.push(new THREE.Vector3(x + Math.cos(a) * rr, y, z + Math.sin(a) * rr)); }
+  farGroup.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 400, 3, 4), farMat(0x2a2c30)));
+}
+if (horizon === "bricks") {                                // (towers of toy bricks far away, with studs on top)
+  const cols = [0xe8352a, 0x2a6ae8, 0xffcc22, 0x2fbf3a, 0xffffff, 0xff8a1a];
+  const mats = cols.map((c) => farMat(new THREE.Color(c).lerp(skyColor, 0.3)));
+  const stud = new THREE.CylinderGeometry(9, 9, 6, 12);
+  for (let k = 0; k < 46; k++) {
+    const [x, z] = around(k, 46, 1050, 250), w = 50 + Math.floor(srand() * 3) * 30, layers = 2 + Math.floor(srand() * 7);
+    const tower = new THREE.Group(); tower.position.set(x, -5, z); tower.lookAt(0, -5, 0);
+    let y = 0, bw = w;
+    for (let l = 0; l < layers; l++) {
+      const m = mats[Math.floor(srand() * mats.length)], brick = new THREE.Mesh(new THREE.BoxGeometry(bw, 38, bw * 0.6), m);
+      brick.position.y = y + 19; tower.add(brick); y += 38;
+      if (l === layers - 1) for (let a = -1; a <= 1; a += 2) { const s = new THREE.Mesh(stud, m); s.position.set(a * bw * 0.22, y + 3, 0); tower.add(s); }
+      if (srand() < 0.4 && bw > 50) bw -= 30;
+    }
+    farGroup.add(tower);
+  }
+}
+if (horizon === "volcano") {                               // (a few big volcanoes with glowing lava tops and smoke)
+  const mat = farMat(0x241414), lava = farMat(0xff5a1a), smoke = new THREE.MeshBasicMaterial({ color: 0x3a2a2a, fog: false, transparent: true, opacity: 0.55 });
+  for (let k = 0; k < 4; k++) {
+    const [x, z] = around(k + 0.5, 4, 1150, 100), h = 420 + srand() * 120, r = 320;
+    const v = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.16, r, h, 9, 1, true), mat); v.position.set(x, h / 2 - 10, z); farGroup.add(v);
+    const top = new THREE.Mesh(new THREE.CircleGeometry(r * 0.16, 9), lava); top.rotation.x = -Math.PI / 2; top.position.set(x, h - 11, z); farGroup.add(top);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.165, r * 0.27, h * 0.13, 9, 1, true), lava);   // (glowing lava spilling over the top)
+    rim.position.set(x, h * 0.935 - 10, z); farGroup.add(rim);
+    for (let b = 0; b < 6; b++) {
+      const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(40 + b * 14, 1), smoke);
+      puff.position.set(x + (srand() - 0.5) * 60, h + 20 + b * 55, z + (srand() - 0.5) * 60); farGroup.add(puff);
+    }
+  }
+}
+if (horizon === "dunes") {                                 // (low, wide, smooth sand hills)
+  const mat = farMat(new THREE.Color(0xe0b878).lerp(skyColor, 0.35));
+  for (let k = 0; k < 40; k++) {
+    const [x, z] = around(k, 40, 1050, 250), r = 180 + srand() * 160;
+    const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat);
+    hill.scale.set(r, 40 + srand() * 60, r * 0.6); hill.position.set(x, -10, z); hill.rotation.y = srand() * 3; farGroup.add(hill);
+  }
+}
+if (horizon === "ocean") {                                 // (blue water all the way to the sky, with a few white sails)
+  const water = new THREE.Mesh(new THREE.RingGeometry(620, 2500, 64), farMat(new THREE.Color(0x2a7ab8).lerp(skyColor, 0.25)));
+  water.rotation.x = -Math.PI / 2; water.position.y = 0.3; farGroup.add(water);
+  const sail = farMat(0xffffff);
+  for (let k = 0; k < 7; k++) {
+    const [x, z] = around(k, 7, 1100, 500), m = new THREE.Mesh(new THREE.ConeGeometry(8, 26, 3), sail);
+    m.position.set(x, 12, z); farGroup.add(m);
+  }
+}
+if (horizon === "skyline") {                               // (tall buildings far away, with lit windows)
+  const c = document.createElement("canvas"); c.width = 32; c.height = 64;
+  const x = c.getContext("2d"); x.fillStyle = "#0a0818"; x.fillRect(0, 0, 32, 64);
+  for (let r = 0; r < 16; r++) for (let q = 0; q < 8; q++) if (srand() < 0.4) { x.fillStyle = srand() < 0.7 ? "#ffd98a" : "#ff6ae8"; x.fillRect(q * 4 + 1, r * 4 + 1, 2, 2); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  for (let k = 0; k < 90; k++) {
+    const [px, pz] = around(k, 90, 1100, 250), w = 40 + srand() * 60, h = 80 + srand() * 260;
+    const tex = t.clone(); tex.needsUpdate = true; tex.repeat.set(Math.round(w / 20), Math.round(h / 40));
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), new THREE.MeshBasicMaterial({ map: tex, fog: false }));
+    b.position.set(px, h / 2 - 5, pz); b.lookAt(0, h / 2 - 5, 0); farGroup.add(b);
+  }
+}
+if (horizon === "planets") {                               // (big planets hanging in the sky, one with a ring)
+  const cols = [0xd87a4a, 0x6a9ae8, 0xc8a8ff];
+  cols.forEach((col, k) => {
+    const [x, z] = around(k * 1.3 + 0.4, 4, 1700, 300), r = 90 + k * 60;
+    const p = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 16), new THREE.MeshBasicMaterial({ color: col, fog: false }));
+    p.position.set(x, 260 + k * 170, z); farGroup.add(p);
+    if (k === 1) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(r * 1.4, r * 2, 48), new THREE.MeshBasicMaterial({ color: 0xe8d8b0, fog: false, side: THREE.DoubleSide, transparent: true, opacity: 0.8 }));
+      ring.position.copy(p.position); ring.rotation.set(1.2, 0.3, 0); farGroup.add(ring);
+    }
+  });
 }
 camera.far = 2600; camera.updateProjectionMatrix();       // (so the far mountains and the sky are drawn)
 

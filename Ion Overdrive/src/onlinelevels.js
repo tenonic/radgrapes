@@ -36,11 +36,11 @@ const olvClean = (s, n) => String(s || "").replace(/[<>&"'`\\|;]/g, "").replace(
 const olvEsc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function olvCheck(id, l) {                                  // (a level from the list, checked; null if it's broken)
   if (!l || typeof l !== "object") return null;
-  const d = checkTrackData({ points: l.points, look: l.look });
+  const d = checkTrackData({ points: l.points, look: l.look, bg: l.bg, fg: l.fg });
   const name = olvClean(l.name, 24);
   if (!d || !name) return null;
   const diff = olvRate(d.points);                           // (the game picks it, whatever the list says)
-  return { id: String(id), name, by: olvClean(l.by, 16) || "Someone", diff, points: d.points, look: d.look, t: +l.t || 0 };
+  return { id: String(id), name, by: olvClean(l.by, 16) || "Someone", diff, points: d.points, look: d.look, bg: d.bg, fg: d.fg, t: +l.t || 0 };
 }
 // ---- The game picks each online level's difficulty from the track itself, the same way the main levels
 //      get harder: more turning per km and more sharp corners = harder. (Easy main levels score about 4-5,
@@ -67,7 +67,7 @@ function olvLocal() { try { return JSON.parse(localStorage.getItem(OLV_LOCAL)) |
 // ---- A level packed as text ("ION1-" and then the level), for the GitHub page that publishes it ----
 // (.github/workflows/ion-levels.yml unpacks it the same way.)
 function olvToCode(l) {
-  const txt = ["1", l.name, l.by, l.diff, l.look, l.points.map(([x, z]) => x + "," + z).join(";")].join("|");
+  const txt = ["1", l.name, l.by, l.diff, l.look, l.points.map(([x, z]) => x + "," + z).join(";"), ...(l.bg === undefined ? [] : [l.bg, l.fg])].join("|");   // (background and foreground at the end, if it has them)
   return "ION1-" + btoa(unescape(encodeURIComponent(txt))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
@@ -93,7 +93,7 @@ function olvShare(name) {
   name = olvClean(name, 24);
   if (!name) return { err: "Give your level a name." };
   const diff = olvRate(d.points);
-  const level = { name, by: olvClean(typeof userName !== "undefined" && userName ? userName : "Player", 16), diff, points: d.points, look: d.look, t: Date.now() };   // (only the user name goes online, nothing else from the account)
+  const level = { name, by: olvClean(typeof userName !== "undefined" && userName ? userName : "Player", 16), diff, points: d.points, look: d.look, bg: d.bg, fg: d.fg, t: Date.now() };   // (only the user name goes online, nothing else from the account)
   try { const all = olvLocal(); all["mine" + level.t] = level; localStorage.setItem(OLV_LOCAL, JSON.stringify(all)); } catch (e) {}
   olvLevels = null;                                         // (load the list again next time)
   const body = "Please add my level to the Ion Overdrive online levels!\n\n" + olvToCode(level) +
@@ -102,7 +102,7 @@ function olvShare(name) {
 }
 function olvPlay(l) {
   try {
-    sessionStorage.setItem("ionOverdriveSharedTrack", JSON.stringify({ points: l.points, look: l.look }));
+    sessionStorage.setItem("ionOverdriveSharedTrack", JSON.stringify({ points: l.points, look: l.look, bg: l.bg, fg: l.fg }));
     sessionStorage.setItem("ionOverdriveSharedName", l.name + " by " + l.by);
   } catch (e) {}
   location.search = "?track=" + MY_TRACK_NUM + "&shared&go" + extra;
@@ -120,7 +120,7 @@ function olvListHtml() {
   const list = olvShown();
   if (!list.length) return `<p class="olv-empty">${olvQuery ? "No level with that name." : "No levels here yet. Draw one in the Track maker and share it!"}</p>`;
   return list.map((l) => `<button class="olv-card d-${l.diff}" data-oid="${olvEsc(l.id)}"><b>${olvEsc(l.name)}</b>` +
-    `<span>by ${olvEsc(l.by)}${l.mine ? (l.waiting ? " (yours, going online soon)" : " (yours)") : ""} · ${OLV_DIFF_NAMES[l.diff]} · ${olvEsc(TRACKS[l.look].name)}</span></button>`).join("");
+    `<span>by ${olvEsc(l.by)}${l.mine ? (l.waiting ? " (yours, going online soon)" : " (yours)") : ""} · ${OLV_DIFF_NAMES[l.diff]} · ${olvEsc(l.bg === undefined ? TRACKS[l.look].name : BACKGROUNDS[l.bg].name + ", " + FOREGROUNDS[l.fg].name)}</span></button>`).join("");
 }
 function showOnlineLevels() {
   menuEl.innerHTML = `<h2>Online levels</h2>` +

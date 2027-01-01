@@ -72,3 +72,5 @@ Instructions for the game, recorded in the order they were given.
 - Online levels: share your levels online and find levels by difficulty and name, or press Random. Show who made each level (user name), and let you name it and pick its difficulty. No codes, and no setup.
 - Make the online levels' difficulty match the track, like the main levels: the game chooses it (not the player).
 - Drop the Firebase idea: keep sharing levels the GitHub way (Share, Publish, then Create on GitHub).
+- The Ultimate Upgrade of the track maker, building like a toy-car track set: accessories, custom backgrounds, foregrounds and more. Start with backgrounds and foregrounds.
+- Add Brick Land (a world of toy bricks, our own look) and a giant mountain. Later: a track piece that loops around the mountain, then a spring that launches the car down to the ground.

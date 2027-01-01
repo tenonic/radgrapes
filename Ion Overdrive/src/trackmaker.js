@@ -2,7 +2,9 @@
 //  - Open it from the menu ("Track maker", or press K there).
 //  - Click to add a point. The road goes from point 1 (the start line) through the points in order and back to 1.
 //    Click near the road to add a point in between. Drag a point to move it. Right-click a point to remove it.
-//  - Pick a look: Green Valley, Desert Canyon, Snow Peak or Neon City (sky, ground, trees or buildings, and song).
+//  - Pick a background (the sky and what's far away: mountains, dunes, the ocean, a city skyline, volcanoes, planets,
+//    Brick Land or a giant mountain; some are at night) and a foreground (the ground and what's beside the road:
+//    trees, pines, palms, cactuses, rocks, crystals, buildings or toy bricks). The song comes with the foreground.
 //  - The maker checks your track: at least 5 points, the road may not cross or come too close to itself (shown red),
 //    no corner too sharp for a car (shown orange), and between 500 and 3000 m long.
 //  - "Race it!" saves your track as track 5 ("Your track") and starts a race on it against the AI cars.
@@ -45,8 +47,8 @@ function analyzeTrack(points) {
 // ---- Drawing the map ----
 function drawMaker() {
   const cv = document.getElementById("tm-canvas"); if (!cv) return;
-  const c = cv.getContext("2d"), pts = draft.points, look = TRACKS[draft.look];
-  c.fillStyle = look.night ? "#0a0d1c" : "#" + look.ground.toString(16).padStart(6, "0");
+  const c = cv.getContext("2d"), pts = draft.points, fg = FOREGROUNDS[draft.fg], ground = (fg.own && fg.own.ground) || TRACKS[fg.from].ground;
+  c.fillStyle = BACKGROUNDS[draft.bg].night ? "#0a0d1c" : "#" + ground.toString(16).padStart(6, "0");
   c.fillRect(0, 0, TM_SIZE, TM_SIZE);
   c.strokeStyle = "rgba(0,0,0,0.18)"; c.lineWidth = 1;     // a grid line every 50 m
   for (let m = -MAP_LIMIT; m <= MAP_LIMIT; m += 50) {
@@ -103,15 +105,20 @@ function showTrackMaker() {
     let d = null;
     try { d = JSON.parse(localStorage.getItem("ionOverdriveTrackDraft")); } catch (e) {}
     draft = (d && Array.isArray(d.points) && { points: d.points.filter((p) => Array.isArray(p) && p.length === 2 && p.every((v) => Math.abs(v) <= MAP_LIMIT)).slice(0, 40), look: TRACKS[d.look] && d.look < MAKER_LOOKS ? d.look : 0 })
-      || (myTrack ? { points: myTrack.points.map((p) => p.slice()), look: myTrack.look } : { points: [], look: 0 });
+      || (myTrack ? { points: myTrack.points.map((p) => p.slice()), look: myTrack.look, bg: myTrack.bg, fg: myTrack.fg } : { points: [], look: 0 });
+    if (d && BACKGROUNDS[d.bg] && FOREGROUNDS[d.fg]) { draft.bg = d.bg; draft.fg = d.fg; }
+    if (!BACKGROUNDS[draft.bg] || !FOREGROUNDS[draft.fg]) [draft.bg, draft.fg] = [[0, 0], [2, 6], [3, 4], [6, 11]][draft.look] || [0, 0];   // (a track from before: the nearest background and foreground)
   }
+  draft.look = Math.max(0, [0, 6, 4, 11].indexOf(draft.fg));   // (older games only know the 4 looks: the nearest one)
   menuEl.classList.add("trackmaker"); document.body.classList.add("in-garage");
   menuEl.innerHTML = `<div class="tm"><canvas id="tm-canvas" width="${TM_SIZE}" height="${TM_SIZE}"></canvas><div class="tm-side">` +
     "<h2>Track maker</h2>" +
     "<p class='tm-help'>Click to add a point. The road goes from point 1 (the start) through the points in order.<br>" +
     "Click near the road to add a point in between. Drag a point to move it. Right-click a point to remove it.</p>" +
-    "<div class='opt-row'><label>Look</label></div><div class='tm-looks'>" + TRACKS.slice(0, MAKER_LOOKS).map((t, i) =>
-      `<button class="opt${draft.look === i ? " on" : ""}" data-look="${i}">${t.name}</button>`).join("") + "</div>" +
+    "<div class='opt-row'><label>Background</label></div><div class='tm-looks'>" + BACKGROUNDS.map((b, i) =>
+      `<button class="opt${draft.bg === i ? " on" : ""}" data-bg="${i}">${b.name}</button>`).join("") + "</div>" +
+    "<div class='opt-row'><label>Foreground</label></div><div class='tm-looks'>" + FOREGROUNDS.map((f, i) =>
+      `<button class="opt${draft.fg === i ? " on" : ""}" data-fg="${i}">${f.name}</button>`).join("") + "</div>" +
     "<div id='tm-status'></div>" +
     `<button id="tm-race" class="small" data-tm="race"><b>Race it!</b></button>` +
     `<div class="btn-row"><button class="small" data-tm="clear"><b>Start over</b></button><button class="small" data-tm="back"><b>Back</b></button></div>` +
@@ -181,7 +188,8 @@ if (menuEl) {
   menuEl.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.act === "trackmaker") showTrackMaker();
-    else if (b.dataset.look) { draft.look = +b.dataset.look; showTrackMaker(); }
+    else if (b.dataset.bg) { draft.bg = +b.dataset.bg; showTrackMaker(); }
+    else if (b.dataset.fg) { draft.fg = +b.dataset.fg; showTrackMaker(); }
     else if (b.dataset.tm === "clear") { draft.points = []; drawMaker(); }
     else if (b.dataset.tm === "back") closeTrackMaker();
     else if (b.dataset.tm === "race") raceMyTrack();

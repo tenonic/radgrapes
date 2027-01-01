@@ -98,9 +98,10 @@
   #menu.trackmaker { background: rgba(5, 7, 13, 0.82); }
   #menu .tm { display: flex; gap: 28px; align-items: center; }
   #menu #tm-canvas { width: min(560px, 80vh); height: min(560px, 80vh); border-radius: 14px; border: 2px solid #6ae8ff; cursor: crosshair; }
-  #menu .tm-side { width: 340px; display: flex; flex-direction: column; gap: 10px; }
-  #menu .tm-help { margin: 0; font-size: 15px; line-height: 1.45; }
-  #menu .tm-looks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: -6px; }
+  #menu .tm-side { width: 360px; display: flex; flex-direction: column; gap: 8px; max-height: 96vh; overflow-y: auto; }
+  #menu .tm-help { margin: 0; font-size: 13px; line-height: 1.35; }
+  #menu .tm-looks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: -6px; }
+  #menu .tm-looks .opt { padding: 3px 8px; font-size: 12px; }
   #menu #tm-status { min-height: 44px; font-size: 16px; color: #ffb4a8; }
   #menu #tm-status.ok { color: #fff; }
   #menu #tm-status b { display: inline; font-size: 17px; color: #3ae87a; }
